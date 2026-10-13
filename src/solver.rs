@@ -79,6 +79,8 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Search only one of several equivalent pass moves.
+    pub pass_prune: bool,
     /// Use the generalised odd-threat rule (see `odd_threat2_wins`).
     pub oddthreat2: bool,
     /// ... with aftereven for X.
@@ -102,11 +104,11 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Stats {
     pub nodes: u64,
     pub tt_queries: u64,
@@ -118,6 +120,10 @@ pub struct Stats {
     /// attacker-to-move nodes refuted statically by the pairing rule
     pub pairing_hits: u64,
     pub oddthreat_hits: u64,
+    /// nodes per number of stones on the board
+    pub by_moves: [u64; 65],
+    /// expanded attacker / defender nodes per number of stones
+    pub exp_by_moves: [[u64; 65]; 2],
     pub es_hits: u64,
     /// subtree sizes (log2 histogram) of attacker-to-move nodes that failed
     pub fail_work: [u64; 32],
@@ -171,6 +177,13 @@ pub fn move_score_parity(pos: &Pos, cell: usize, playable: u64) -> u32 {
         score += 200;
     }
     score
+}
+
+impl Default for Stats {
+    fn default() -> Self {
+        // SAFETY: all fields are plain integers / arrays of integers.
+        unsafe { std::mem::zeroed() }
+    }
 }
 
 /// Move-order score of `cell` for the side to move (Romen's heuristic).
@@ -724,6 +737,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
 
     pub fn search(&mut self, pos: &Pos) -> bool {
         self.stats.nodes += 1;
+        self.stats.by_moves[pos.moves as usize] += 1;
         if self.stats.nodes & 0x3FF == 0 {
             if let Some(sh) = self.shared {
                 if sh.stop.load(Relaxed) {
@@ -772,9 +786,24 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             return self.search(&pos.play(opp_open.trailing_zeros() as usize));
         }
         // moves not directly below an opponent threat
-        let cand = playable & !(thr[opp] >> 16);
+        let mut cand = playable & !(thr[opp] >> 16);
         if cand == 0 {
             return opp == a;
+        }
+        // Pass-move pruning: playable cells in the dead top run of a column are
+        // pure tempo moves; all of them lead to equivalent positions
+        // (tempo pooling theorem), so only one needs to be searched.
+        if self.cfg.pass_prune && pos.moves >= 24 {
+            let live = crate::ntt::live_cells(pos.stones[0], pos.stones[1]);
+            let d = !live;
+            let t3 = d & 0xFFFF_0000_0000_0000;
+            let t2 = d & (t3 >> 16);
+            let t1 = d & (t2 >> 16);
+            let t0 = d & (t1 >> 16);
+            let passes = cand & (t3 | t2 | t1 | t0);
+            if passes & (passes - 1) != 0 {
+                cand &= !passes | (passes & passes.wrapping_neg());
+            }
         }
         // 5. attacker has no line left
         if !has_line(pos.stones[a] | !pos.occ()) {
@@ -839,6 +868,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let mut result = !want;
         let kind = (!want) as usize;
         self.stats.expanded[kind] += 1;
+        self.stats.exp_by_moves[kind][pos.moves as usize] += 1;
         let parallel = self.shared.is_some() && pos.moves < self.busy_moves;
         if parallel {
             result = self.expand_abdada(pos, &moves[..n], want);
@@ -944,6 +974,11 @@ pub fn solve_parallel<T: Table + ?Sized>(
                 shared.stop.store(true, Relaxed);
                 let mut t = total.lock().unwrap();
                 t.nodes += s.stats.nodes;
+                for d in 0..65 {
+                    t.by_moves[d] += s.stats.by_moves[d];
+                    t.exp_by_moves[0][d] += s.stats.exp_by_moves[0][d];
+                    t.exp_by_moves[1][d] += s.stats.exp_by_moves[1][d];
+                }
                 t.tt_queries += s.stats.tt_queries;
                 t.tt_hits += s.stats.tt_hits;
             });
@@ -1004,16 +1039,17 @@ mod tests {
             for (claimeven, pairing, oddthreat, pairing2, aftereven) in [(false, false, false, 0, false), (true, false, false, 0, false), (false, true, true, 0, true), (false, true, false, 2, false)] {
                 let es = pairing2 == 2;
                 let oddthreat2 = aftereven;
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
+                let pass_prune = aftereven || claimeven;
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
                 let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
                 let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
-                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
-                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
+                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
+                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
                 assert_eq!(t0.solve(&pos).unwrap(), exact == 1, "tempo X");
                 assert_eq!(t1.solve(&pos).unwrap(), exact == -1, "tempo O");
             }

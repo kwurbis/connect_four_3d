@@ -100,7 +100,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -264,6 +264,13 @@ fn suite(a: &Args) {
         let t = Instant::now();
         let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, 0), &p, threads, a.get("busy-depth", 64), None);
         let el = t.elapsed().as_secs_f64();
+        if a.flag("profile") {
+            for d in 0..65 {
+                if st.by_moves[d] > 0 {
+                    eprintln!("  stones {d:2}: nodes {:>12}  expanded attacker {:>10} defender {:>10}", st.by_moves[d], st.exp_by_moves[0][d], st.exp_by_moves[1][d]);
+                }
+            }
+        }
         total_t += el;
         total_n += st.nodes;
         println!("{m} {:?} {el:.2}s {} nodes", r.unwrap(), st.nodes);
