@@ -14,3 +14,23 @@ debug = 1
 
 [profile.test]
 opt-level = 3
+
+[[example]]
+name = "ramsey"
+path = "ideas/04-ramsey-hales-jewett/experiment.rs"
+
+[[example]]
+name = "stealing"
+path = "ideas/05-strategy-stealing/experiment.rs"
+
+[[example]]
+name = "erdos_selfridge"
+path = "ideas/03-erdos-selfridge/experiment.rs"
+
+[[example]]
+name = "maker_breaker"
+path = "ideas/06-maker-breaker/experiment.rs"
+
+[[example]]
+name = "pairing"
+path = "ideas/02-pairing-and-zugzwang/experiment.rs"

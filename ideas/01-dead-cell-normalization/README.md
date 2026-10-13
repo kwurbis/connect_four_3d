@@ -1,0 +1,68 @@
+# Idea 1 — Dead-cell normalization ("positions without an active threat are irrelevant")
+
+Code: `src/ntt.rs` (`KeyMode::Normalized`, `KeyMode::Tempo`), table option
+`--table norm` / `--table tempo`. Tests: `ntt::tests`, `ntt::tempo_tests`,
+`solver::tests::matches_brute_force` (all against brute force / the plain
+solver).
+
+## Definitions
+
+A line is **live** if it does not contain stones of both players; a cell is
+**live** if some live line passes through it, otherwise **dead**. A line that
+is dead stays dead forever, so the set of live cells only shrinks.
+
+## Theorem 1 (dead stones)
+
+The game value of a position depends only on (a) the occupancy, and (b) the
+colours of the stones on live cells.
+
+*Proof.* Wins happen only on lines that are live at the moment they are
+completed, and a live line consists of live cells only. Legal moves depend
+only on occupancy. Let `P, Q` have equal occupancy, the same set `N` of
+"neutral" (occupied dead) cells and equal colours on all other occupied
+cells. Take any line `L`. If `L` contains a cell of `N`, that cell is dead in
+`P` and in `Q`, so no live line passes through it: `L` is dead in both. If
+`L` avoids `N`, all its occupied cells have the same colours in `P` and `Q`,
+so `L` has the same liveness and contents in both. Hence `P` and `Q` have the
+same live lines with the same contents, and since dead lines stay dead, any
+strategy transfers move by move. ∎
+
+The key therefore stores (occupancy, X-stones ∩ live, neutral set); exactness
+is kept with Romen's 80-bit compact board plus one neutral flag per stone (up
+to 40 stones) or a per-column base-3 code (121 states per column).
+
+## Theorem 2 (tempo pooling)
+
+Let `T` be the maximal run of dead cells at the top of each column. Positions
+with the same live structure, the same `T`-regions and the same *number* of
+empty cells in `T` (not their location) have the same value.
+
+*Proof.* Cells in `T` are dead and every cell above a `T` cell is in `T`, so
+filling a `T` cell never completes a line and never makes a live cell
+playable. Such a move is a pure "pass". The game is the live game plus a pool
+of `t` passes; only `t` matters (the side to move is `(stones − t) mod 2`,
+still determined by the key). ∎
+
+## Results
+
+| measurement | plain key | normalized | + tempo pooling |
+|---|---|---|---|
+| nodes, 300 positions @ 31 stones | 147.3 M | 113.3 M (−23 %) | – |
+| hard suite (9 positions, 18–24 stones) | 585.4 M | 585.4 M | 557.2 M (−5 %) |
+| soundness checks | – | 5005 equal-key pairs, 0 differences | 3000 positions vs plain solver, 0 differences |
+
+The gain grows as the table saturates (more distinct positions fit). It is a
+constant-factor gain: it shrinks the DAG but does not change its growth rate.
+
+## Ideas for going further
+
+* **Residual-hypergraph isomorphism.** Late in the game the live structure is
+  a small hypergraph with gravity constraints; positions with isomorphic
+  residual games are equivalent even if no board symmetry maps one to the
+  other (Qubic has 192 symmetries, gravity keeps only 8, but a residual game
+  can have many more automorphisms). A canonical labelling of the residual
+  game would merge far more positions.
+* **Decomposition.** If the live cells split into column-disjoint components
+  that share no line, the game is a sum of independent games (with a common
+  tempo). Combinatorial game theory for such "hot/cold" Maker games with
+  zugzwang is non-trivial, but small components could be tabulated.

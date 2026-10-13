@@ -79,6 +79,17 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Use the generalised odd-threat rule (see `odd_threat2_wins`).
+    pub oddthreat2: bool,
+    /// ... with aftereven for X.
+    pub xae: bool,
+    /// Maker–Breaker relaxation: ignore the defender's lines. "Attacker cannot
+    /// win the relaxed game" implies "attacker cannot win the real game".
+    pub maker_breaker: bool,
+    /// Use the sound flat Erdős–Selfridge test (see `es_flat_refutes`).
+    pub es: bool,
+    /// Extend the pairing rule by aftereven refutations.
+    pub aftereven: bool,
     /// Max. number of even-column zips in the pairing rule (0: plain rule).
     pub pairing2: u32,
     /// Parity-aware move ordering (see `move_score_parity`).
@@ -91,7 +102,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -107,6 +118,7 @@ pub struct Stats {
     /// attacker-to-move nodes refuted statically by the pairing rule
     pub pairing_hits: u64,
     pub oddthreat_hits: u64,
+    pub es_hits: u64,
     /// subtree sizes (log2 histogram) of attacker-to-move nodes that failed
     pub fail_work: [u64; 32],
 }
@@ -211,6 +223,33 @@ pub fn claimeven_refutes(pos: &Pos, attacker: usize) -> bool {
     !has_line(pos.stones[attacker] | (!occ & EVEN_LAYERS))
 }
 
+/// Sound Erdős–Selfridge test under gravity ("flat" case). Let R be the
+/// empty cells of the attacker's live lines (lines without defender stones).
+/// If every cell of R is playable now, no move can ever unlock a cell of R,
+/// so on the live lines the game is gravity-free and the classical
+/// Maker–Breaker potential argument applies: with
+/// Phi = sum_L 2^-(empty cells of L), the defender (ignoring its own wins)
+/// blocks every attacker line if Phi < 1/2 (attacker to move) or Phi < 1
+/// (defender to move). Blocking all lines means the attacker cannot win.
+#[inline]
+pub fn es_flat_refutes(pos: &Pos, attacker: usize) -> bool {
+    let empty = !pos.occ();
+    let opp = pos.stones[attacker ^ 1];
+    let mut relevant = 0u64;
+    let mut phi16 = 0u32; // 16 * Phi
+    for &l in &geo().lines {
+        if l & opp == 0 {
+            let e = l & empty;
+            relevant |= e;
+            phi16 += 16 >> e.count_ones();
+        }
+    }
+    if relevant & !pos.playable() != 0 {
+        return false;
+    }
+    phi16 < if pos.side() == attacker { 8 } else { 16 }
+}
+
 /// Zugzwang ("odd threat") win test for player 0 (X, the first player).
 /// O to move. Column `c` holds exactly one stone and X threatens (c, z=2);
 /// every other column has an even number of empty cells. X answers every O
@@ -236,6 +275,64 @@ pub fn odd_threat_wins(pos: &Pos) -> bool {
     const EVEN_LAYERS: u64 = 0x0000_FFFF_0000_FFFF;
     let o_cells = pos.stones[1] | (!occ & EVEN_LAYERS & !rep(1 << c)) | bit(c + 16);
     !has_line(o_cells)
+}
+
+/// Generalised odd-threat rule: like `odd_threat_wins`, but the other
+/// columns with an odd number of empties may exist; X matches them pairwise
+/// and zips them (horizontal pairs: O chooses one cell, X takes the other),
+/// exactly as the defender does in `pairing_refutes`, with the roles of the
+/// players swapped. X is the follow-up player everywhere except in the
+/// zugzwang column `c`. X wins if O cannot complete a line with its stones,
+/// the lower cells of the vertical pairs, one cell of each horizontal pair
+/// and (c, z=1).
+pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
+    if pos.side() != 1 {
+        return false;
+    }
+    let occ = pos.occ();
+    let empty = !occ;
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    if odd.count_ones() > 9 {
+        return false;
+    }
+    const ODD_LAYERS: u64 = 0xFFFF_0000_FFFF_0000;
+    // candidate zugzwang columns: height exactly 1 and an X threat at z = 2
+    let cands = odd & occ & !(occ >> 16) & (pos.threats[0] >> 32);
+    let mut m = cands;
+    while m != 0 {
+        let c = m.trailing_zeros() as usize;
+        m &= m - 1;
+        let guard = (empty & ODD_LAYERS & rep(!odd & 0xFFFF)) | bit(c + 32) | bit(c + 48);
+        let reach = pos.stones[1] | (empty & !guard);
+        if !has_line(reach) {
+            return true;
+        }
+        let others = odd & !(1 << c);
+        let max_guard = guard | (empty & 0xFFFF_0000_0000_0000 & rep(others) & (occ << 48) & !(occ << 32));
+        if xae && has_line(pos.stones[0] | (empty & max_guard)) {
+            // aftereven for X: O lines that need cells above all empty cells
+            // of an X line made of X stones and X-guaranteed cells are too late
+            let fixed = lines_within(reach & !(empty & rep(others)));
+            let max_cover = aftereven_refuted(pos, 1, max_guard);
+            if fixed & !max_cover != 0 {
+                continue;
+            }
+            if zip_ae(pos, 1, occ, others, lines_within(reach), guard, max_cover) {
+                return true;
+            }
+            continue;
+        }
+        if others == 0 {
+            continue;
+        }
+        if has_line(reach & !(empty & rep(others))) {
+            continue;
+        }
+        if zip_odd(occ, others, lines_within(reach)) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Generalised follow-up ("pairing") test. Attacker to move, even number of
@@ -273,6 +370,134 @@ pub fn pairing_refutes(pos: &Pos, attacker: usize) -> bool {
     }
     let rem = lines_within(reach);
     zip_odd(occ, odd, rem)
+}
+
+/// Aftereven (Allis): under the defender's follow-up the defender gets all
+/// cells in `guard`. A defender line consisting of its stones and guard cells
+/// is completed as soon as all of its empty cells are filled. An attacker line
+/// that needs, for every empty cell g of such a defender line, some cell
+/// above g, can only be completed after the defender has already won.
+/// Returns true if every line in `lines` is refuted that way.
+fn aftereven_covers(pos: &Pos, attacker: usize, guard: u64, lines: u128) -> bool {
+    lines == 0 || lines & !aftereven_refuted(pos, attacker, guard) == 0
+}
+
+/// Mask of attacker lines refuted by aftereven (see `aftereven_covers`).
+fn aftereven_refuted(pos: &Pos, attacker: usize, guard: u64) -> u128 {
+    let g = geo();
+    let empty = !pos.occ();
+    let mut dl = lines_within(pos.stones[attacker ^ 1] | (empty & guard));
+    let mut all = 0u128;
+    while dl != 0 {
+        let li = dl.trailing_zeros() as usize;
+        dl &= dl - 1;
+        let mut gs = g.lines[li] & empty;
+        if gs == 0 {
+            continue;
+        }
+        // attacker lines with a cell above every empty cell of the defender line
+        let mut refuted = !0u128;
+        while gs != 0 {
+            let c = gs.trailing_zeros() as usize;
+            gs &= gs - 1;
+            refuted &= g.col_above_mask[c & 15][(c >> 4) + 1];
+        }
+        all |= refuted;
+    }
+    all
+}
+
+/// Pairing test extended with aftereven refutations.
+pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
+    if pos.side() != attacker || pos.moves & 1 != 0 {
+        return false;
+    }
+    let occ = pos.occ();
+    let empty = !occ;
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    const ODD_LAYERS: u64 = 0xFFFF_0000_FFFF_0000;
+    let guard = empty & ODD_LAYERS & rep(!odd & 0xFFFF);
+    let reach = pos.stones[attacker] | (empty & !guard);
+    if !has_line(reach) {
+        return true;
+    }
+    if odd.count_ones() > 8 {
+        return false;
+    }
+    // upper bound of the guard cells zipping can add (top cell of 3-empty odd columns)
+    let max_guard = guard | (empty & 0xFFFF_0000_0000_0000 & rep(odd) & (occ << 48) & !(occ << 32));
+    // aftereven needs a defender line of stones and guaranteed cells
+    if !has_line(pos.stones[attacker ^ 1] | (empty & max_guard)) {
+        return pairing_refutes(pos, attacker);
+    }
+    let fixed = lines_within(reach & !(empty & rep(odd)));
+    let max_cover = aftereven_refuted(pos, attacker, max_guard);
+    if fixed & !max_cover != 0 {
+        return false;
+    }
+    let rem = lines_within(reach);
+    zip_ae(pos, attacker, occ, odd, rem, guard, max_cover)
+}
+
+fn zip_ae(pos: &Pos, attacker: usize, occ: u64, odd: u64, rem: u128, guard: u64, max_cover: u128) -> bool {
+    if rem == 0 {
+        return true;
+    }
+    if odd == 0 {
+        // cheap necessary test with the maximal guard set first
+        return rem & !max_cover == 0 && aftereven_covers(pos, attacker, guard, rem);
+    }
+    let g = geo();
+    let mut touch = 0u128;
+    let mut m = odd;
+    while m != 0 {
+        let c = m.trailing_zeros() as usize;
+        m &= m - 1;
+        touch |= g.col_above_mask[c][((occ >> c) & 0x0001_0001_0001_0001).count_ones() as usize];
+    }
+    if rem & !touch & !max_cover != 0 {
+        return false;
+    }
+    let a = odd.trailing_zeros() as usize;
+    let rest = odd & (odd - 1);
+    let (la, ea) = col_low(occ, a);
+    let mut m = rest;
+    while m != 0 {
+        let b = m.trailing_zeros() as usize;
+        m &= m - 1;
+        let (lb, eb) = col_low(occ, b);
+        let mut r = rem;
+        let pl = g.pair_line[la * 64 + lb];
+        if pl != 255 {
+            r &= !(1u128 << pl);
+        }
+        let mut r1 = r;
+        let mut g1 = guard;
+        if ea == 3 {
+            r1 &= !g.cell_line_mask[la + 32];
+            g1 |= bit(la + 32);
+        }
+        if eb == 3 {
+            r1 &= !g.cell_line_mask[lb + 32];
+            g1 |= bit(lb + 32);
+        }
+        if zip_ae(pos, attacker, occ, rest & !(1 << b), r1, g1, max_cover) {
+            return true;
+        }
+        if ea == 3 && eb == 3 {
+            let mut r3 = r;
+            for t in 1..3 {
+                let pl = g.pair_line[(la + 16 * t) * 64 + lb + 16 * t];
+                if pl != 255 {
+                    r3 &= !(1u128 << pl);
+                }
+            }
+            if zip_ae(pos, attacker, occ, rest & !(1 << b), r3, guard, max_cover) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Lowest empty cell of column `c` and the number of empties above it (incl.).
@@ -523,26 +748,31 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let me = pos.side();
         let opp = me ^ 1;
         let playable = pos.playable();
+        // Maker–Breaker relaxation: the defender's lines do not count
+        let mut thr = pos.threats;
+        if self.cfg.maker_breaker {
+            thr[a ^ 1] = 0;
+        }
         // 1. the player to move has an opening
-        if pos.threats[me] & playable != 0 {
+        if thr[me] & playable != 0 {
             return me == a;
         }
         if pos.moves >= 63 {
             return false; // last stone cannot win (checked above) => draw
         }
         // 2./3. the opponent has openings
-        let opp_open = pos.threats[opp] & playable;
+        let opp_open = thr[opp] & playable;
         if opp_open != 0 {
             if opp_open & (opp_open - 1) != 0 {
                 return opp == a;
             }
-            if (opp_open << 16) & pos.threats[opp] != 0 {
+            if (opp_open << 16) & thr[opp] != 0 {
                 return opp == a; // blocking creates an opening above
             }
             return self.search(&pos.play(opp_open.trailing_zeros() as usize));
         }
         // moves not directly below an opponent threat
-        let cand = playable & !(pos.threats[opp] >> 16);
+        let cand = playable & !(thr[opp] >> 16);
         if cand == 0 {
             return opp == a;
         }
@@ -562,11 +792,26 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 return r;
             }
         }
-        if self.cfg.pairing && (if self.cfg.pairing2 > 0 { pairing2_refutes(pos, a, self.cfg.pairing2) } else { pairing_refutes(pos, a) }) {
+        if self.cfg.pairing
+            && (if self.cfg.aftereven {
+                pairing_ae_refutes(pos, a)
+            } else if self.cfg.pairing2 > 0 {
+                pairing2_refutes(pos, a, self.cfg.pairing2)
+            } else {
+                pairing_refutes(pos, a)
+            })
+        {
             self.stats.pairing_hits += 1;
             return false;
         }
-        if self.cfg.oddthreat && odd_threat_wins(pos) {
+        if self.cfg.es && es_flat_refutes(pos, a) {
+            self.stats.es_hits += 1;
+            return false;
+        }
+        if self.cfg.oddthreat
+            && !(self.cfg.maker_breaker && a == 1)
+            && (if self.cfg.oddthreat2 { odd_threat2_wins(pos, self.cfg.xae) } else { odd_threat_wins(pos) })
+        {
             self.stats.oddthreat_hits += 1;
             return a == 0;
         }
@@ -756,22 +1001,94 @@ mod tests {
             let pos = random_position(&mut rng, d);
             let exact = brute_force(&pos);
             counts[(exact + 1) as usize] += 1;
-            for (claimeven, pairing, oddthreat, pairing2) in [(false, false, false, 0), (true, false, false, 0), (false, true, true, 0), (false, true, false, 2)] {
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
+            for (claimeven, pairing, oddthreat, pairing2, aftereven) in [(false, false, false, 0, false), (true, false, false, 0, false), (false, true, true, 0, true), (false, true, false, 2, false)] {
+                let es = pairing2 == 2;
+                let oddthreat2 = aftereven;
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
                 let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
                 let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
-                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
-                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
+                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
+                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, ..Default::default() });
                 assert_eq!(t0.solve(&pos).unwrap(), exact == 1, "tempo X");
                 assert_eq!(t1.solve(&pos).unwrap(), exact == -1, "tempo O");
             }
         }
         eprintln!("value distribution (O win, draw, X win): {counts:?}");
         assert!(counts.iter().all(|&c| c > 0));
+    }
+}
+
+#[cfg(test)]
+mod aftereven_tests {
+    use super::*;
+    use crate::board::Pos;
+
+    /// Builds a position from explicit stone sets (threats recomputed).
+    fn make(x: u64, o: u64) -> Pos {
+        let mut p = Pos { stones: [x, o], threats: [0, 0], moves: (x | o).count_ones() };
+        p.threats = p.recompute_threats();
+        p
+    }
+
+    #[test]
+    fn aftereven_fires() {
+        // Layer 0 completely filled without a line for anyone; every column has
+        // height 1, so... use height 2: fill layers 0 and 1 drawn-ish.
+        // Layer 0: X O X O / O X O X / X O X O / O X O X  (checkerboard: no line? diagonals!)
+        // Simpler: search random positions for a case where the plain pairing
+        // test fails but the aftereven version succeeds.
+        let mut rng = crate::rng::Rng::new(5);
+        let mut fired = 0;
+        let mut checked = 0;
+        for _ in 0..200000 {
+            let d = 2 * (6 + rng.below(16) as u32);
+            let p = crate::positions::random_position(&mut rng, d);
+            let _ = make(0, 0);
+            if pairing_refutes(&p, 0) {
+                assert!(pairing_ae_refutes(&p, 0));
+                continue;
+            }
+            checked += 1;
+            if pairing_ae_refutes(&p, 0) {
+                fired += 1;
+            }
+        }
+        eprintln!("checked {checked} aftereven fired {fired}");
+        assert!(fired > 0);
+    }
+}
+
+#[cfg(test)]
+mod oddthreat2_tests {
+    use super::*;
+    use crate::tt::{PaperTT, Replace};
+
+    #[test]
+    fn oddthreat2_sound() {
+        let tt = PaperTT::new(1 << 29, Replace::TwoBig);
+        let mut rng = crate::rng::Rng::new(99);
+        let (mut claims, mut new_claims) = (0, 0);
+        for _ in 0..400_000 {
+            let d = 2 * (12 + rng.below(13) as u32) + 1; // O to move
+            let p = crate::positions::random_position(&mut rng, d);
+            let with_ae = odd_threat2_wins(&p, true);
+            assert!(!odd_threat2_wins(&p, false) || with_ae);
+            if !with_ae {
+                continue;
+            }
+            claims += 1;
+            if !odd_threat2_wins(&p, false) {
+                new_claims += 1;
+            }
+            let mut s = Solver::new(&tt, Config { attacker: 0, ..Default::default() });
+            assert!(s.solve(&p).unwrap(), "{}", p.to_string_board());
+        }
+        eprintln!("odd-threat2+aftereven claims {claims}, beyond odd-threat2 {new_claims}");
+        assert!(new_claims > 0);
     }
 }
