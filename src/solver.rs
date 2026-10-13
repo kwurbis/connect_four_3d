@@ -1128,3 +1128,38 @@ mod oddthreat2_tests {
         assert!(new_claims > 0);
     }
 }
+
+#[cfg(test)]
+mod twothreat_probe {
+    use super::*;
+    use crate::ntt::{KeyMode, NormTT};
+
+    #[test]
+    #[ignore]
+    fn probe_two_odd_threats() {
+        let tt = NormTT::new(1 << 30, KeyMode::Tempo);
+        let mut rng = crate::rng::Rng::new(12);
+        let cfg = Config { attacker: 0, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, ..Default::default() };
+        let (mut xwins, mut caught, mut two, mut two_missed) = (0, 0, 0, 0);
+        for i in 0..20000 {
+            let d = 2 * (15 + (i % 10) as u32) + 1;
+            let p = crate::positions::random_position(&mut rng, d);
+            let mut s = Solver::new(&tt, cfg);
+            if !s.solve(&p).unwrap() {
+                continue;
+            }
+            xwins += 1;
+            let c = odd_threat2_wins(&p, true);
+            caught += c as u32;
+            let occ = p.occ();
+            let cols = occ & !(occ >> 16) & (p.threats[0] >> 32) & 0xFFFF;
+            if cols.count_ones() >= 2 {
+                two += 1;
+                if !c {
+                    two_missed += 1;
+                }
+            }
+        }
+        eprintln!("O to move, X wins: {xwins}; caught by rule 5: {caught}; with >=2 odd-threat columns: {two}, of which not caught: {two_missed}");
+    }
+}

@@ -1,0 +1,13 @@
+[64s] root Unknown pn=15 dn=15 dag_nodes=1 effort=2.416e8
+
+[130s] root Unknown pn=15 dn=29 dag_nodes=3 effort=7.256e8
+  0fc3484b79a944652    Unknown pn=15 dn=15
+
+[202s] root Unknown pn=15 dn=36 dag_nodes=27 effort=1.207e9
+  0fc3484b79a944652    Unknown pn=71 dn=8
+  0fc3484b79a94465e    Unknown pn=15 dn=15
+
+[262s] root Unknown pn=65 dn=28 dag_nodes=52 effort=1.701e9
+  0fc3484b79a944652    Unknown pn=71 dn=8
+  0fc3484b79a94465e    Unknown pn=65 dn=7
+
