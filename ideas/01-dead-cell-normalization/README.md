@@ -54,6 +54,21 @@ still determined by the key). ∎
 The gain grows as the table saturates (more distinct positions fit). It is a
 constant-factor gain: it shrinks the DAG but does not change its growth rate.
 
+## Corollary: pass-move pruning (tested, no gain)
+
+By Theorem 2 all moves into dead top runs lead to equivalent positions, so the
+search may try only one of them (flag `--passes`). Measured: −0.3 % nodes and
+slightly slower (300 positions at difficulty 31; 20-stone hard position).
+The tempo-pooled table key already turns the duplicate pass branches into
+immediate table hits, so pruning them explicitly saves almost nothing.
+
+## Where the nodes are
+
+Per-depth profile (`suite --profile`) of a 20-stone hard position with all
+rules: 85 % of the 45 M nodes have 44–58 stones, peaking at 51. Whatever
+merges or prunes endgame positions acts on most of the tree, but the root's
+branching growth is unaffected.
+
 ## Ideas for going further
 
 * **Residual-hypergraph isomorphism.** Late in the game the live structure is

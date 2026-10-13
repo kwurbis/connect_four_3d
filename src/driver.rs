@@ -36,6 +36,9 @@ pub struct Node {
     /// node budget of the last solver attempt on this leaf
     pub budget: u64,
     pub effort: u64,
+    /// Attacker nodes (guided mode): further candidate moves, best first,
+    /// instantiated only when the existing children look hopeless.
+    pub pending: Vec<(Pos, String)>,
 }
 
 pub struct Driver<'a, T: Table + ?Sized> {
@@ -50,6 +53,12 @@ pub struct Driver<'a, T: Table + ?Sized> {
     pub log: Option<std::fs::File>,
     pub known: HashMap<u128, bool>,
     pub total_effort: u64,
+    /// Guided mode: attacker nodes start with one child (best by the move
+    /// heuristic) and widen only when it looks hopeless.
+    pub guided: bool,
+    /// Widen an attacker node when its best proof number exceeds this times
+    /// the number of children it already has.
+    pub widen_factor: u64,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -66,6 +75,8 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             log: None,
             known: HashMap::new(),
             total_effort: 0,
+            guided: false,
+            widen_factor: 64,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -107,6 +118,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             dn: 1,
             budget: 0,
             effort: 0,
+            pending: Vec::new(),
         };
         if let Some(&r) = self.known.get(&key) {
             n.state = if r { State::Proven } else { State::Disproven };
@@ -135,8 +147,12 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             State::Unknown => {
                 let cs = &n.children;
                 if or {
-                    let pn = cs.iter().map(|&c| self.nodes[c].pn).min().unwrap_or(INF);
-                    let dn = cs.iter().map(|&c| self.nodes[c].dn).fold(0u64, |a, b| (a + b).min(INF));
+                    let np = n.pending.len() as u64;
+                    let mut pn = cs.iter().map(|&c| self.nodes[c].pn).min().unwrap_or(INF);
+                    if pn == INF && np > 0 {
+                        pn = 1; // an untried candidate remains
+                    }
+                    let dn = cs.iter().map(|&c| self.nodes[c].dn).fold(np, |a, b| (a + b).min(INF));
                     (pn, dn)
                 } else {
                     let pn = cs.iter().map(|&c| self.nodes[c].pn).fold(0u64, |a, b| (a + b).min(INF));
@@ -189,33 +205,66 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
         let forced = pos.threats[me ^ 1] & pl;
         let cand = if forced != 0 { forced } else { pl & !(pos.threats[me ^ 1] >> 16) };
         let mut c = if cand == 0 { pl } else { cand };
-        let mut kids = Vec::new();
+        // candidates, best first by the move-ordering heuristic
+        let mut list: Vec<(u32, usize)> = Vec::new();
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let child = pos.play(cell);
-            let mut m = self.nodes[i].moves.clone();
-            m.push(char::from_digit((cell & 15) as u32, 16).unwrap());
-            let k = self.add(child, m, Some(i));
-            if !kids.contains(&k) {
-                kids.push(k);
-            }
+            list.push((crate::solver::move_score(&pos, cell, pl), cell));
         }
-        self.nodes[i].children = kids;
+        list.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let mut cands: Vec<(Pos, String)> = list
+            .iter()
+            .map(|&(_, cell)| {
+                let mut m = self.nodes[i].moves.clone();
+                m.push(char::from_digit((cell & 15) as u32, 16).unwrap());
+                (pos.play(cell), m)
+            })
+            .collect();
         self.nodes[i].expanded = true;
+        if self.guided && self.is_or(i) {
+            let rest = cands.split_off(1);
+            self.nodes[i].pending = rest.into_iter().rev().collect(); // pop() yields the best
+        }
+        for (p, m) in cands {
+            self.instantiate(i, p, m);
+        }
     }
 
-    /// Most-proving leaf.
+    fn instantiate(&mut self, i: usize, p: Pos, m: String) {
+        let k = self.add(p, m, Some(i));
+        if !self.nodes[i].children.contains(&k) {
+            self.nodes[i].children.push(k);
+        }
+    }
+
+    /// Instantiates the next pending candidate of attacker node `i`.
+    fn widen(&mut self, i: usize) {
+        if let Some((p, m)) = self.nodes[i].pending.pop() {
+            self.instantiate(i, p, m);
+        }
+    }
+
+    /// Most-proving leaf, or an attacker node that should be widened.
     fn select(&self) -> usize {
         let mut i = 0;
         while self.nodes[i].expanded {
             let or = self.is_or(i);
-            let cs = &self.nodes[i].children;
-            i = *cs
+            let n = &self.nodes[i];
+            let best = n
+                .children
                 .iter()
                 .filter(|&&c| self.nodes[c].state == State::Unknown)
-                .min_by_key(|&&c| if or { self.nodes[c].pn } else { self.nodes[c].dn })
-                .expect("unknown node without unknown children");
+                .min_by_key(|&&c| if or { self.nodes[c].pn } else { self.nodes[c].dn });
+            if or && !n.pending.is_empty() {
+                let k = n.children.len() as u64;
+                match best {
+                    None => return i,
+                    Some(&c) if self.nodes[c].pn >= self.widen_factor * k => return i,
+                    _ => {}
+                }
+            }
+            i = *best.expect("unknown node without unknown children");
         }
         i
     }
@@ -229,6 +278,11 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             }
             let i = self.select();
             let n = &self.nodes[i];
+            if n.expanded {
+                self.widen(i);
+                self.propagate(i);
+                continue;
+            }
             if n.budget >= self.expand_after {
                 self.expand(i);
                 self.propagate(i);
@@ -273,5 +327,32 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             s += &format!("  {:<20} {:?} pn={} dn={}\n", n.moves, n.state, n.pn, n.dn);
         }
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ntt::{KeyMode, NormTT};
+    use crate::solver::Solver;
+
+    #[test]
+    fn driver_matches_solver() {
+        let mut rng = crate::rng::Rng::new(4);
+        for i in 0..40 {
+            let p = crate::positions::random_position(&mut rng, 34 + (i % 6));
+            for guided in [false, true] {
+                let tt = NormTT::new(1 << 26, KeyMode::Tempo);
+                let cfg = Config { attacker: 0, pairing: true, ..Default::default() };
+                let mut d = Driver::new(&tt, cfg, p, "");
+                d.guided = guided;
+                d.first_budget = 64;
+                d.expand_after = 256;
+                let st = d.run(None, |_| {});
+                let tt2 = NormTT::new(1 << 26, KeyMode::Tempo);
+                let r = Solver::new(&tt2, cfg).solve(&p).unwrap();
+                assert_eq!(st == State::Proven, r);
+            }
+        }
     }
 }

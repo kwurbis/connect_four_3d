@@ -292,6 +292,8 @@ fn driver(a: &Args) {
     d.busy_depth = a.get("busy-depth", 64);
     d.first_budget = a.get("first-budget", 1u64 << 20);
     d.expand_after = a.get("expand-after", 1u64 << 30);
+    d.guided = a.flag("guided");
+    d.widen_factor = a.get("widen", 64);
     let log: String = a.get("log", "results/driver_log.txt".to_string());
     d.load_log(&log);
     let hours: f64 = a.get("hours", 1.0);
