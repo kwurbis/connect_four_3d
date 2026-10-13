@@ -1,0 +1,379 @@
+//! Transposition table with exact 128-bit keys and *normalised* positions.
+//!
+//! Normalisation (dead-stone erasure): a line containing stones of both
+//! players is dead forever. A stone whose lines are all dead can never matter
+//! again except for gravity (it fills its cell). The value of a position only
+//! depends on the occupancy and on the contents of the live lines, so we key
+//! the table on (occupancy, colours of the stones in live lines, which other
+//! stones are "neutral"). Two positions with the same key have the same live
+//! lines with the same contents (a line through a neutral stone is dead in
+//! both), hence the same game value.
+//!
+//! Keys are canonicalised over the 8 symmetries, encoded per column into
+//! 7 bits (121 states: height 0..4 and one of {X, O, neutral} per stone),
+//! mixed with a bijection on 128 bits; the top bits index the table and the
+//! rest is stored as a tag, so lookups are exact (no hash collisions).
+
+use crate::board::{apply_sym, Pos, GROUPS};
+use crate::solver::Table;
+
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::{__m128i, _mm_load_si128, _mm_store_si128};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyMode {
+    /// Plain canonical position (same information as Romen's compact key).
+    Plain,
+    /// Dead stones erased.
+    Normalized,
+}
+
+/// Union of all live lines (lines that do not contain stones of both players).
+#[inline(always)]
+pub fn live_cells(x: u64, o: u64) -> u64 {
+    let mut r = 0u64;
+    for &(base, s) in &GROUPS {
+        let hx = (x | (x >> s) | (x >> (2 * s)) | (x >> (3 * s))) & base;
+        let ho = (o | (o >> s) | (o >> (2 * s)) | (o >> (3 * s))) & base;
+        let alive = base & !(hx & ho);
+        r |= alive | (alive << s) | (alive << (2 * s)) | (alive << (3 * s));
+    }
+    r
+}
+
+/// Normalised triple (occupancy, X stones, neutral stones).
+#[inline(always)]
+pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64) {
+    let (x, o) = (pos.stones[0], pos.stones[1]);
+    let occ = x | o;
+    match mode {
+        KeyMode::Plain => (occ, x, 0),
+        KeyMode::Normalized => {
+            let live = live_cells(x, o);
+            (occ, x & live, occ & !live)
+        }
+    }
+}
+
+/// Canonical 128-bit key of a position.
+///
+/// Up to 47 stones: low 80 bits are Romen's compact board of (occupancy, live
+/// X stones), the bits above are the neutral flags of the stones (pext over
+/// the occupancy, one bit per stone), bit 127 is clear.
+/// From 48 stones on (with neutral stones): per-column base-3 encoding (7 bits
+/// per column, 112 bits) with bit 127 set.
+#[inline(always)]
+pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
+    let (occ, x, n) = normalized(pos, mode);
+    let compact = |s: usize| -> u128 {
+        let o = apply_sym(s, occ);
+        let board = apply_sym(s, x) | (!o & ((o << 16) | 0xFFFF));
+        ((o >> 48) as u128) << 64 | board as u128
+    };
+    let mut best = compact(0);
+    let mut best_s = 0;
+    let mut tie = false;
+    for s in 1..8 {
+        let k = compact(s);
+        if k < best {
+            best = k;
+            best_s = s;
+            tie = false;
+        } else if k == best {
+            tie = true;
+        }
+    }
+    if n == 0 {
+        return best;
+    }
+    if pos.moves >= 48 {
+        let enc = |s: usize| key_columns(apply_sym(s, occ), apply_sym(s, x), apply_sym(s, n));
+        let mut k = enc(best_s);
+        if tie {
+            for s in 0..8 {
+                if s != best_s && compact(s) == best {
+                    k = k.min(enc(s));
+                }
+            }
+        }
+        return k | 1u128 << 127;
+    }
+    let nflags = |s: usize| pext(apply_sym(s, n), apply_sym(s, occ));
+    let mut nf = nflags(best_s);
+    if tie {
+        for s in 0..8 {
+            if s != best_s && compact(s) == best {
+                nf = nf.min(nflags(s));
+            }
+        }
+    }
+    best | (nf as u128) << 80
+}
+
+fn code_table() -> &'static [u8; 4096] {
+    static T: std::sync::OnceLock<[u8; 4096]> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut t = [0u8; 4096];
+        let offset = [0u32, 1, 4, 13, 40];
+        for h in 0..=4usize {
+            let o = (1u32 << h) - 1;
+            for xn in 0..16u32 {
+                for nn in 0..16u32 {
+                    if xn & !o != 0 || nn & !o != 0 || xn & nn != 0 {
+                        continue;
+                    }
+                    let mut v = 0;
+                    for z in (0..h).rev() {
+                        let d = if nn >> z & 1 == 1 { 2 } else { xn >> z & 1 };
+                        v = v * 3 + d;
+                    }
+                    t[((o << 8) | (xn << 4) | nn) as usize] = (offset[h] + v) as u8;
+                }
+            }
+        }
+        t
+    })
+}
+
+/// Column-major reordering: bit (column c, layer z) -> bit 4c + z.
+#[inline(always)]
+fn column_major(b: u64) -> u64 {
+    #[cfg(target_feature = "bmi2")]
+    unsafe {
+        use std::arch::x86_64::_pdep_u64;
+        let m = 0x1111_1111_1111_1111u64;
+        _pdep_u64(b & 0xFFFF, m)
+            | _pdep_u64((b >> 16) & 0xFFFF, m << 1)
+            | _pdep_u64((b >> 32) & 0xFFFF, m << 2)
+            | _pdep_u64(b >> 48, m << 3)
+    }
+    #[cfg(not(target_feature = "bmi2"))]
+    {
+        let mut r = 0;
+        for i in 0..64 {
+            if b >> i & 1 == 1 {
+                r |= 1 << (4 * (i & 15) + (i >> 4));
+            }
+        }
+        r
+    }
+}
+
+/// Exact per-column encoding (121 states per column) of (occupancy, X, neutral).
+#[inline(always)]
+fn key_columns(occ: u64, x: u64, n: u64) -> u128 {
+    let (o, x, n) = (column_major(occ), column_major(x), column_major(n));
+    let tab = code_table();
+    let mut k = 0u128;
+    for c in 0..16 {
+        let idx = ((o >> (4 * c) & 15) << 8) | ((x >> (4 * c) & 15) << 4) | (n >> (4 * c) & 15);
+        k |= (tab[idx as usize] as u128) << (7 * c);
+    }
+    k
+}
+
+#[inline(always)]
+fn pext(v: u64, mask: u64) -> u64 {
+    #[cfg(target_feature = "bmi2")]
+    unsafe {
+        std::arch::x86_64::_pext_u64(v, mask)
+    }
+    #[cfg(not(target_feature = "bmi2"))]
+    {
+        let (mut r, mut m, mut k) = (0u64, mask, 0);
+        while m != 0 {
+            let i = m.trailing_zeros();
+            r |= (v >> i & 1) << k;
+            k += 1;
+            m &= m - 1;
+        }
+        r
+    }
+}
+
+const M1: u128 = 0x9E37_79B9_7F4A_7C15_F39C_C060_5CED_C835;
+const M2: u128 = 0xD6E8_FEB8_6659_FD93_3C6E_F372_FE94_F82B;
+
+/// Bijective mixing of 128-bit values (odd multipliers and xor-shifts).
+#[inline(always)]
+fn mix(mut k: u128) -> u128 {
+    k = k.wrapping_mul(M1);
+    k ^= k >> 64;
+    k = k.wrapping_mul(M2);
+    k ^= k >> 59;
+    k
+}
+
+#[repr(C, align(32))]
+#[derive(Clone, Copy, Default)]
+struct Bucket {
+    e: [u128; 2],
+}
+
+pub struct NormTT {
+    data: Vec<Bucket>,
+    bits: u32,
+    pub mode: KeyMode,
+}
+
+// entry layout: [tag: 128-bits-of-index ... low part] | valid | result | work(6)
+const META_BITS: u32 = 8;
+
+impl NormTT {
+    pub fn new(bytes: usize, mode: KeyMode) -> Self {
+        let n = (bytes / std::mem::size_of::<Bucket>()).max(2);
+        let bits = 63 - (n as u64).leading_zeros();
+        let len = 1usize << bits;
+        // zeroed allocation (lazily mapped)
+        let v = unsafe {
+            let layout = std::alloc::Layout::array::<Bucket>(len).unwrap();
+            let p = std::alloc::alloc_zeroed(layout) as *mut Bucket;
+            assert!(!p.is_null());
+            Vec::from_raw_parts(p, len, len)
+        };
+        assert!(bits >= META_BITS, "table too small");
+        NormTT { data: v, bits, mode }
+    }
+
+    #[inline(always)]
+    fn slot(&self, key: u128) -> (usize, u128) {
+        let m = mix(key);
+        let idx = (m >> (128 - self.bits)) as usize;
+        let tag = m & ((1u128 << (128 - self.bits)) - 1);
+        // store tag in the upper part, metadata in the low 8 bits
+        (idx, (tag << META_BITS) | 0x80)
+    }
+
+    #[inline(always)]
+    fn load(&self, i: usize, j: usize) -> u128 {
+        // 16-byte aligned SSE loads/stores are atomic on AVX-capable CPUs.
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            let p = &self.data[i].e[j] as *const u128 as *const __m128i;
+            std::mem::transmute::<__m128i, u128>(_mm_load_si128(p))
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        self.data[i].e[j]
+    }
+
+    #[inline(always)]
+    fn store(&self, i: usize, j: usize, v: u128) {
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            let p = &self.data[i].e[j] as *const u128 as *mut __m128i;
+            _mm_store_si128(p, std::mem::transmute::<u128, __m128i>(v));
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        unsafe {
+            let p = &self.data[i].e[j] as *const u128 as *mut u128;
+            std::ptr::write_volatile(p, v);
+        }
+    }
+}
+
+const TAGMASK: u128 = !0xFFu128 | 0x80;
+
+impl Table for NormTT {
+    #[inline(always)]
+    fn key(&self, pos: &Pos) -> u128 {
+        key(pos, self.mode)
+    }
+    #[inline(always)]
+    fn get(&self, key: u128) -> Option<bool> {
+        let (i, t) = self.slot(key);
+        for j in 0..2 {
+            let e = self.load(i, j);
+            if e & TAGMASK == t {
+                return Some(e & 0x40 != 0);
+            }
+        }
+        None
+    }
+
+    /// TWOBIG replacement.
+    #[inline(always)]
+    fn put(&self, key: u128, result: bool, work: u32) {
+        let (i, t) = self.slot(key);
+        let e = t | if result { 0x40 } else { 0 } | work.min(63) as u128;
+        let old = self.load(i, 0);
+        if old & TAGMASK == t || old & 0x80 == 0 {
+            self.store(i, 0, e);
+        } else if (e & 63) >= (old & 63) {
+            self.store(i, 0, e);
+            self.store(i, 1, old);
+        } else {
+            self.store(i, 1, e);
+        }
+    }
+}
+
+// SAFETY: concurrent access goes through atomic 16-byte loads/stores.
+unsafe impl Sync for NormTT {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rng::Rng;
+
+    #[test]
+    fn plain_key_is_injective_up_to_symmetry() {
+        let mut rng = Rng::new(5);
+        let mut seen = std::collections::HashMap::new();
+        for _ in 0..20000 {
+            let d = 10 + rng.below(40) as u32;
+            let p = crate::positions::random_position(&mut rng, d);
+            let k = key(&p, KeyMode::Plain);
+            let canon = (0..8)
+                .map(|s| (apply_sym(s, p.stones[0]), apply_sym(s, p.stones[1])))
+                .min()
+                .unwrap();
+            if let Some(&c) = seen.get(&k) {
+                assert_eq!(c, canon);
+            }
+            seen.insert(k, canon);
+        }
+    }
+
+    #[test]
+    fn normalized_positions_have_equal_values() {
+        // Flip the colour of neutral stones and check the value is unchanged.
+        let mut rng = Rng::new(9);
+        let mut checked = 0;
+        let tts = [
+            crate::tt::PaperTT::new(1 << 29, crate::tt::Replace::TwoBig),
+            crate::tt::PaperTT::new(1 << 29, crate::tt::Replace::TwoBig),
+        ];
+        fn value(tts: &[crate::tt::PaperTT; 2], p: &Pos) -> (bool, bool) {
+            let r = |a| {
+                let cfg = crate::solver::Config { attacker: a, ..Default::default() };
+                crate::solver::Solver::new(&tts[a], cfg).solve(p).unwrap()
+            };
+            (r(0), r(1))
+        }
+        for _ in 0..20000 {
+            let d = 44 + rng.below(10) as u32;
+            let p = crate::positions::random_position(&mut rng, d);
+            let (occ, _, n) = normalized(&p, KeyMode::Normalized);
+            if n == 0 {
+                continue;
+            }
+            let mut q = p;
+            let cells: Vec<u64> = (0..64).filter(|&i| n >> i & 1 == 1).collect();
+            let flip = 1u64 << cells[rng.below(cells.len() as u64) as usize];
+            q.stones[0] ^= flip;
+            q.stones[1] ^= flip;
+            if crate::board::has_line(q.stones[0]) || crate::board::has_line(q.stones[1]) {
+                continue;
+            }
+            q.threats = q.recompute_threats();
+            assert_eq!(q.occ(), occ);
+            if key(&q, KeyMode::Normalized) != key(&p, KeyMode::Normalized) {
+                continue;
+            }
+            assert_eq!(value(&tts, &p), value(&tts, &q));
+            checked += 1;
+        }
+        eprintln!("checked {checked}");
+        assert!(checked > 50, "{checked}");
+    }
+}
