@@ -26,6 +26,9 @@ pub enum KeyMode {
     Plain,
     /// Dead stones erased.
     Normalized,
+    /// Dead stones erased, and the dead cells at the top of every column
+    /// (pure tempo moves) pooled: only their number matters.
+    Tempo,
 }
 
 /// Union of all live lines (lines that do not contain stones of both players).
@@ -41,30 +44,50 @@ pub fn live_cells(x: u64, o: u64) -> u64 {
     r
 }
 
-/// Normalised triple (occupancy, X stones, neutral stones).
+/// Normalised (occupancy, X stones, neutral stones, pooled tempo moves).
+///
+/// Tempo pooling: a cell is dead if no live line passes through it. The
+/// maximal run of dead cells at the top of a column can never influence a
+/// line, and filling it never enables a live cell, so its empty cells are
+/// just "pass" moves. They are marked occupied+neutral and only their total
+/// number `t` is kept (the side to move is then (stones - t) mod 2, still
+/// derivable from the key).
 #[inline(always)]
-pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64) {
+pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64, u32) {
     let (x, o) = (pos.stones[0], pos.stones[1]);
     let occ = x | o;
     match mode {
-        KeyMode::Plain => (occ, x, 0),
+        KeyMode::Plain => (occ, x, 0, 0),
         KeyMode::Normalized => {
             let live = live_cells(x, o);
-            (occ, x & live, occ & !live)
+            (occ, x & live, occ & !live, 0)
+        }
+        KeyMode::Tempo => {
+            let live = live_cells(x, o);
+            let d = !live;
+            let t3 = d & 0xFFFF_0000_0000_0000;
+            let t2 = d & (t3 >> 16);
+            let t1 = d & (t2 >> 16);
+            let t0 = d & (t1 >> 16);
+            let td = t3 | t2 | t1 | t0;
+            let t = (td & !occ).count_ones();
+            (occ | td, x & live, (occ & !live) | td, t)
         }
     }
 }
 
 /// Canonical 128-bit key of a position.
 ///
-/// Up to 47 stones: low 80 bits are Romen's compact board of (occupancy, live
-/// X stones), the bits above are the neutral flags of the stones (pext over
-/// the occupancy, one bit per stone), bit 127 is clear.
-/// From 48 stones on (with neutral stones): per-column base-3 encoding (7 bits
-/// per column, 112 bits) with bit 127 set.
+/// Up to 40 (normalised) stones: low 80 bits are Romen's compact board of
+/// (occupancy, live X stones), bits 80.. are the neutral flags of the stones
+/// (pext over the occupancy, one bit per stone), bits 120..126 the pooled
+/// tempo count, bit 127 clear. With more stones (and some neutral ones):
+/// per-column base-3 encoding (7 bits per column, 112 bits), tempo count in
+/// bits 112..118, bit 127 set.
 #[inline(always)]
 pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
-    let (occ, x, n) = normalized(pos, mode);
+    let (occ, x, n, t) = normalized(pos, mode);
+    let small = occ.count_ones() <= 40;
     let compact = |s: usize| -> u128 {
         let o = apply_sym(s, occ);
         let board = apply_sym(s, x) | (!o & ((o << 16) | 0xFFFF));
@@ -84,9 +107,9 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
         }
     }
     if n == 0 {
-        return best;
+        return best | (t as u128) << 120;
     }
-    if pos.moves >= 48 {
+    if !small {
         let enc = |s: usize| key_columns(apply_sym(s, occ), apply_sym(s, x), apply_sym(s, n));
         let mut k = enc(best_s);
         if tie {
@@ -96,7 +119,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
                 }
             }
         }
-        return k | 1u128 << 127;
+        return k | (t as u128) << 112 | 1u128 << 127;
     }
     let nflags = |s: usize| pext(apply_sym(s, n), apply_sym(s, occ));
     let mut nf = nflags(best_s);
@@ -107,7 +130,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
             }
         }
     }
-    best | (nf as u128) << 80
+    best | (nf as u128) << 80 | (t as u128) << 120
 }
 
 fn code_table() -> &'static [u8; 4096] {
@@ -353,7 +376,7 @@ mod tests {
         for _ in 0..20000 {
             let d = 44 + rng.below(10) as u32;
             let p = crate::positions::random_position(&mut rng, d);
-            let (occ, _, n) = normalized(&p, KeyMode::Normalized);
+            let (occ, _, n, _) = normalized(&p, KeyMode::Normalized);
             if n == 0 {
                 continue;
             }
@@ -375,5 +398,33 @@ mod tests {
         }
         eprintln!("checked {checked}");
         assert!(checked > 50, "{checked}");
+    }
+}
+
+#[cfg(test)]
+mod tempo_tests {
+    use super::*;
+    use crate::solver::{Config, Solver};
+
+    #[test]
+    fn tempo_matches_plain() {
+        let mut rng = crate::rng::Rng::new(77);
+        let plain = [crate::tt::PaperTT::new(1 << 29, crate::tt::Replace::TwoBig), crate::tt::PaperTT::new(1 << 29, crate::tt::Replace::TwoBig)];
+        let tempo = [NormTT::new(1 << 24, KeyMode::Tempo), NormTT::new(1 << 24, KeyMode::Tempo)];
+        let mut pooled = 0;
+        for _ in 0..3000 {
+            let d = 34 + rng.below(24) as u32;
+            let p = crate::positions::random_position(&mut rng, d);
+            if normalized(&p, KeyMode::Tempo).3 > 0 {
+                pooled += 1;
+            }
+            for a in 0..2 {
+                let cfg = Config { attacker: a, ..Default::default() };
+                let r1 = Solver::new(&plain[a], cfg).solve(&p).unwrap();
+                let r2 = Solver::new(&tempo[a], cfg).solve(&p).unwrap();
+                assert_eq!(r1, r2, "{}", p.to_string_board());
+            }
+        }
+        assert!(pooled > 50, "{pooled}");
     }
 }

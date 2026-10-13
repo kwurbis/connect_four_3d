@@ -79,6 +79,8 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Max. number of even-column zips in the pairing rule (0: plain rule).
+    pub pairing2: u32,
     /// Parity-aware move ordering (see `move_score_parity`).
     pub parity_order: bool,
     /// Abort after this many nodes (0: unlimited).
@@ -89,7 +91,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -343,6 +345,146 @@ fn zip_odd(occ: u64, odd: u64, rem: u128) -> bool {
     false
 }
 
+/// Extended pairing test: like `pairing_refutes`, but additionally allows up
+/// to `max_even` pairs of even columns to be zipped (k = 2 or 4 levels)
+/// instead of being split into claimeven pairs.
+pub fn pairing2_refutes(pos: &Pos, attacker: usize, max_even: u32) -> bool {
+    if pos.side() != attacker || pos.moves & 1 != 0 {
+        return false;
+    }
+    let occ = pos.occ();
+    let empty = !occ;
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    const ODD_LAYERS: u64 = 0xFFFF_0000_FFFF_0000;
+    let even_full = !odd & 0xFFFF;
+    // even columns that still have empty cells
+    let even = even_full & !(occ >> 48);
+    let guard = empty & ODD_LAYERS & rep(even_full);
+    let reach = pos.stones[attacker] | (empty & !guard);
+    if !has_line(reach) {
+        return true;
+    }
+    if odd.count_ones() > 8 {
+        return false;
+    }
+    // lines avoiding odd-column empties can only be blocked by even zips
+    let fixed = lines_within(reach & !(empty & rep(odd)));
+    if fixed.count_ones() > 4 * max_even {
+        return false;
+    }
+    zip_general(pos, attacker, occ, odd, even, guard, 0, max_even)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard: u64, blocked: u128, even_left: u32) -> bool {
+    let g = geo();
+    let reach = pos.stones[attacker] | (!occ & !guard);
+    let rem = lines_within(reach) & !blocked;
+    if rem == 0 {
+        return true;
+    }
+    if odd != 0 {
+        if even_left == 0 {
+            let mut touch = 0u128;
+            let mut m = odd;
+            while m != 0 {
+                let c = m.trailing_zeros() as usize;
+                m &= m - 1;
+                touch |= g.col_above_mask[c][((occ >> c) & 0x0001_0001_0001_0001).count_ones() as usize];
+            }
+            if rem & !touch != 0 {
+                return false;
+            }
+        }
+        let a = odd.trailing_zeros() as usize;
+        let rest = odd & (odd - 1);
+        let (la, ea) = col_low(occ, a);
+        let mut m = rest;
+        while m != 0 {
+            let b = m.trailing_zeros() as usize;
+            m &= m - 1;
+            let (lb, eb) = col_low(occ, b);
+            for k in [1usize, 3] {
+                if k > ea.min(eb) {
+                    break;
+                }
+                let mut bl = blocked;
+                for t in 0..k {
+                    let pl = g.pair_line[(la + 16 * t) * 64 + lb + 16 * t];
+                    if pl != 255 {
+                        bl |= 1u128 << pl;
+                    }
+                }
+                let mut gd = guard;
+                if ea > k {
+                    gd |= bit(la + 16 * (k + 1));
+                }
+                if eb > k {
+                    gd |= bit(lb + 16 * (k + 1));
+                }
+                if zip_general(pos, attacker, occ, rest & !(1 << b), even, gd, bl, even_left) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    if even_left == 0 {
+        return false;
+    }
+    // pick one remaining line and try to block it by zipping two even columns
+    let li = rem.trailing_zeros() as usize;
+    let l = g.lines[li];
+    let mut cells = l & !occ;
+    while cells != 0 {
+        let p = cells.trailing_zeros() as usize;
+        cells &= cells - 1;
+        let a = p & 15;
+        if even >> a & 1 == 0 {
+            continue;
+        }
+        let (la, ea) = col_low(occ, a);
+        let t = (p - la) / 16;
+        let mut rest = cells;
+        while rest != 0 {
+            let q = rest.trailing_zeros() as usize;
+            rest &= rest - 1;
+            let b = q & 15;
+            if b == a || even >> b & 1 == 0 {
+                continue;
+            }
+            let (lb, eb) = col_low(occ, b);
+            if q < lb || (q - lb) / 16 != t {
+                continue;
+            }
+            for k in [2usize, 4] {
+                if k <= t || k > ea.min(eb) {
+                    continue;
+                }
+                let mut bl = blocked;
+                for u in 0..k {
+                    let pl = g.pair_line[(la + 16 * u) * 64 + lb + 16 * u];
+                    if pl != 255 {
+                        bl |= 1u128 << pl;
+                    }
+                }
+                // replace the claimeven guards of a and b by those above the zip
+                let mut gd = guard & !rep((1 << a) | (1 << b));
+                for u in (k + 1..ea).step_by(2) {
+                    gd |= bit(la + 16 * u);
+                }
+                for u in (k + 1..eb).step_by(2) {
+                    gd |= bit(lb + 16 * u);
+                }
+                if zip_general(pos, attacker, occ, 0, even & !(1 << a) & !(1 << b), gd, bl, even_left - 1) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
         Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0 }
@@ -420,7 +562,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 return r;
             }
         }
-        if self.cfg.pairing && pairing_refutes(pos, a) {
+        if self.cfg.pairing && (if self.cfg.pairing2 > 0 { pairing2_refutes(pos, a, self.cfg.pairing2) } else { pairing_refutes(pos, a) }) {
             self.stats.pairing_hits += 1;
             return false;
         }
@@ -606,6 +748,7 @@ mod tests {
         let tt1 = PaperTT::new(1 << 29, Replace::TwoBig);
         use crate::ntt::{KeyMode, NormTT};
         let nt = [NormTT::new(1 << 26, KeyMode::Normalized), NormTT::new(1 << 26, KeyMode::Normalized)];
+        let tt_tempo = [NormTT::new(1 << 26, KeyMode::Tempo), NormTT::new(1 << 26, KeyMode::Tempo)];
         let mut rng = crate::rng::Rng::new(3);
         let mut counts = [0; 3];
         for i in 0..600 {
@@ -613,15 +756,19 @@ mod tests {
             let pos = random_position(&mut rng, d);
             let exact = brute_force(&pos);
             counts[(exact + 1) as usize] += 1;
-            for (claimeven, pairing, oddthreat) in [(false, false, false), (true, false, false), (false, true, true)] {
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
+            for (claimeven, pairing, oddthreat, pairing2) in [(false, false, false, 0), (true, false, false, 0), (false, true, true, 0), (false, true, false, 2)] {
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
                 let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
                 let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
+                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
+                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, ..Default::default() });
+                assert_eq!(t0.solve(&pos).unwrap(), exact == 1, "tempo X");
+                assert_eq!(t1.solve(&pos).unwrap(), exact == -1, "tempo O");
             }
         }
         eprintln!("value distribution (O win, draw, X win): {counts:?}");

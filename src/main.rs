@@ -94,12 +94,13 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
         "paper" => Box::new(PaperTT::new(mb << 20, a.get("replace", Replace::TwoBig))),
         "plain" => Box::new(NormTT::new(mb << 20, KeyMode::Plain)),
         "norm" => Box::new(NormTT::new(mb << 20, KeyMode::Normalized)),
+        "tempo" => Box::new(NormTT::new(mb << 20, KeyMode::Tempo)),
         t => panic!("unknown table {t}"),
     }
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -173,7 +174,7 @@ fn solve(a: &Args) {
         let cfg = config(a, attacker);
         let t = Instant::now();
         let threads: usize = a.get("threads", 1);
-        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, &pos, threads, a.get("busy-depth", 12), None);
+        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, &pos, threads, a.get("busy-depth", 64), None);
         let r = r.unwrap();
         println!(
             "{} wins: {r}  ({} nodes, {:.2}s)",
@@ -218,7 +219,7 @@ fn line(a: &Args) {
         let tt = make_table(a, mb);
         let t = Instant::now();
         let threads: usize = a.get("threads", 1);
-        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, p, threads, a.get("busy-depth", 12), Some(t + Duration::from_secs_f64(limit)));
+        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, p, threads, a.get("busy-depth", 64), Some(t + Duration::from_secs_f64(limit)));
         println!("{},{m},{:?},{},{:.2}", p.moves, r, st.nodes, t.elapsed().as_secs_f64());
         std::io::stdout().flush().unwrap();
         if r.is_none() { break; }
@@ -261,7 +262,7 @@ fn suite(a: &Args) {
         let p = Pos::from_moves(m).unwrap();
         let tt = make_table(a, a.get("tt-mb", 2048));
         let t = Instant::now();
-        let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, 0), &p, threads, a.get("busy-depth", 12), None);
+        let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, 0), &p, threads, a.get("busy-depth", 64), None);
         let el = t.elapsed().as_secs_f64();
         total_t += el;
         total_n += st.nodes;
@@ -281,7 +282,7 @@ fn driver(a: &Args) {
     let attacker: usize = a.get("attacker", 0);
     let mut d = Driver::new(&*tt, config(a, attacker), pos, &moves);
     d.threads = a.get("threads", 4);
-    d.busy_depth = a.get("busy-depth", 12);
+    d.busy_depth = a.get("busy-depth", 64);
     d.first_budget = a.get("first-budget", 1u64 << 20);
     d.expand_after = a.get("expand-after", 1u64 << 30);
     let log: String = a.get("log", "results/driver_log.txt".to_string());
