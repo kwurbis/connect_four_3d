@@ -3,7 +3,31 @@
 //! wins" from "attacker does not win" (draw and loss are merged).
 
 use crate::board::{bit, geo, has_line, lines_within, rep, Pos};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
+
+/// State shared between the threads of a parallel search (ABDADA style).
+pub struct Shared {
+    /// Approximate set of nodes currently being searched (hash per slot).
+    busy: Vec<AtomicU64>,
+    /// Set once the root is solved (or on abort): all threads stop.
+    pub stop: AtomicBool,
+}
+
+impl Shared {
+    pub fn new(bits: u32) -> Self {
+        Shared { busy: crate::tt::zeroed_atomics(1 << bits), stop: AtomicBool::new(false) }
+    }
+    #[inline(always)]
+    fn hash(pos: &Pos) -> u64 {
+        let h = (pos.stones[0] ^ pos.stones[1].rotate_left(32)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        (h ^ pos.stones[1].wrapping_mul(0xD6E8_FEB8_6659_FD93)) | 1
+    }
+    #[inline(always)]
+    fn slot(&self, h: u64) -> &AtomicU64 {
+        &self.busy[(h >> 20) as usize & (self.busy.len() - 1)]
+    }
+}
 
 /// A transposition table keyed by position. Results are for a fixed attacker.
 pub trait Table: Sync {
@@ -53,13 +77,19 @@ pub struct Config {
     pub claimeven: bool,
     /// Use the generalised pairing rule (see `pairing_refutes`).
     pub pairing: bool,
+    /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
+    pub oddthreat: bool,
+    /// Parity-aware move ordering (see `move_score_parity`).
+    pub parity_order: bool,
+    /// Abort after this many nodes (0: unlimited).
+    pub node_limit: u64,
     /// Do not probe/store the TT with this many stones or more.
     pub tt_max_moves: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -72,6 +102,11 @@ pub struct Stats {
     pub expanded: [u64; 2],
     pub cut_index_sum: [u64; 2],
     pub no_cut: [u64; 2],
+    /// attacker-to-move nodes refuted statically by the pairing rule
+    pub pairing_hits: u64,
+    pub oddthreat_hits: u64,
+    /// subtree sizes (log2 histogram) of attacker-to-move nodes that failed
+    pub fail_work: [u64; 32],
 }
 
 pub struct Solver<'a, T: Table + ?Sized> {
@@ -80,6 +115,48 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pub stats: Stats,
     pub deadline: Option<Instant>,
     pub aborted: bool,
+    pub shared: Option<&'a Shared>,
+    /// ABDADA deferral is applied to nodes with fewer stones than this.
+    pub busy_moves: u32,
+}
+
+/// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
+/// zugzwang parity (X: z = 0, 2; O: z = 1, 3) scores 300 instead of 100, and
+/// blocking an opponent threat directly above a reply is rewarded.
+#[inline(always)]
+pub fn move_score_parity(pos: &Pos, cell: usize, playable: u64) -> u32 {
+    let g = geo();
+    let me = pos.side();
+    let own = pos.stones[me];
+    let opp = pos.stones[me ^ 1];
+    let after = (playable & !bit(cell)) | (bit(cell) << 16);
+    const EVEN_LAYERS: u64 = 0x0000_FFFF_0000_FFFF;
+    let good = if me == 0 { EVEN_LAYERS } else { !EVEN_LAYERS };
+    let mut score = 0;
+    for &l in &g.cell_lines[cell][..g.cell_nlines[cell] as usize] {
+        if l & opp != 0 {
+            continue;
+        }
+        score += match (l & own).count_ones() {
+            0 => 1,
+            1 => 10,
+            _ => {
+                let rest = l & !own & !bit(cell);
+                if rest & after != 0 {
+                    1000
+                } else if rest & good != 0 {
+                    300
+                } else {
+                    100
+                }
+            }
+        };
+    }
+    // occupying a cell that is an opponent threat (not immediately winning) is valuable
+    if pos.threats[me ^ 1] & bit(cell) != 0 {
+        score += 200;
+    }
+    score
 }
 
 /// Move-order score of `cell` for the side to move (Romen's heuristic).
@@ -130,6 +207,33 @@ pub fn claimeven_refutes(pos: &Pos, attacker: usize) -> bool {
     }
     const EVEN_LAYERS: u64 = 0x0000_FFFF_0000_FFFF;
     !has_line(pos.stones[attacker] | (!occ & EVEN_LAYERS))
+}
+
+/// Zugzwang ("odd threat") win test for player 0 (X, the first player).
+/// O to move. Column `c` holds exactly one stone and X threatens (c, z=2);
+/// every other column has an even number of empty cells. X answers every O
+/// move in the same column (follow-up) and never plays in column `c`; O
+/// eventually has to play (c, z=1), after which X completes the threat. O
+/// only ever gets its stones, the cells on layers 0/2 of the other columns
+/// and (c, z=1); if no O line fits in there, X wins.
+#[inline(always)]
+pub fn odd_threat_wins(pos: &Pos) -> bool {
+    if pos.side() != 1 {
+        return false;
+    }
+    let occ = pos.occ();
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    // exactly one odd column, of height 1
+    if odd.count_ones() != 1 {
+        return false;
+    }
+    let c = odd.trailing_zeros() as usize;
+    if occ >> (c + 16) & 1 != 0 || pos.threats[0] >> (c + 32) & 1 == 0 {
+        return false;
+    }
+    const EVEN_LAYERS: u64 = 0x0000_FFFF_0000_FFFF;
+    let o_cells = pos.stones[1] | (!occ & EVEN_LAYERS & !rep(1 << c)) | bit(c + 16);
+    !has_line(o_cells)
 }
 
 /// Generalised follow-up ("pairing") test. Attacker to move, even number of
@@ -241,7 +345,7 @@ fn zip_odd(occ: u64, odd: u64, rem: u128) -> bool {
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0 }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -253,10 +357,20 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
 
     pub fn search(&mut self, pos: &Pos) -> bool {
         self.stats.nodes += 1;
-        if self.stats.nodes & 0xFFFFF == 0 {
-            if let Some(d) = self.deadline {
-                if Instant::now() > d {
+        if self.stats.nodes & 0x3FF == 0 {
+            if let Some(sh) = self.shared {
+                if sh.stop.load(Relaxed) {
                     self.aborted = true;
+                }
+            }
+            if self.cfg.node_limit != 0 && self.stats.nodes > self.cfg.node_limit {
+                self.aborted = true;
+            }
+            if self.stats.nodes & 0xFFFFF == 0 {
+                if let Some(d) = self.deadline {
+                    if Instant::now() > d {
+                        self.aborted = true;
+                    }
                 }
             }
         }
@@ -307,7 +421,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
         }
         if self.cfg.pairing && pairing_refutes(pos, a) {
+            self.stats.pairing_hits += 1;
             return false;
+        }
+        if self.cfg.oddthreat && odd_threat_wins(pos) {
+            self.stats.oddthreat_hits += 1;
+            return a == 0;
         }
         let start = self.stats.nodes;
 
@@ -318,7 +437,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let s = move_score(pos, cell, playable);
+            let s = if self.cfg.parity_order { move_score_parity(pos, cell, playable) } else { move_score(pos, cell, playable) };
             // insertion sort, best first
             let mut j = n;
             while j > 0 && moves[j - 1].0 < s {
@@ -333,19 +452,31 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let mut result = !want;
         let kind = (!want) as usize;
         self.stats.expanded[kind] += 1;
-        for (i, &(_, cell)) in moves[..n].iter().enumerate() {
-            let r = self.search(&pos.play(cell as usize));
+        let parallel = self.shared.is_some() && pos.moves < self.busy_moves;
+        if parallel {
+            result = self.expand_abdada(pos, &moves[..n], want);
             if self.aborted {
                 return false;
             }
-            if r == want {
-                result = want;
-                self.stats.cut_index_sum[kind] += i as u64 + 1;
-                break;
+        } else {
+            for (i, &(_, cell)) in moves[..n].iter().enumerate() {
+                let r = self.search(&pos.play(cell as usize));
+                if self.aborted {
+                    return false;
+                }
+                if r == want {
+                    result = want;
+                    self.stats.cut_index_sum[kind] += i as u64 + 1;
+                    break;
+                }
             }
         }
         if result != want {
             self.stats.no_cut[kind] += 1;
+            if kind == 0 {
+                let w = 64 - (self.stats.nodes - start).leading_zeros();
+                self.stats.fail_work[w.min(31) as usize] += 1;
+            }
         }
         if use_tt {
             let work = 64 - (self.stats.nodes - start).leading_zeros();
@@ -353,6 +484,85 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
         result
     }
+}
+
+impl<'a, T: Table + ?Sized> Solver<'a, T> {
+    /// Expansion with ABDADA deferral: children currently searched by another
+    /// thread are postponed to a second pass (by then often in the TT).
+    fn expand_abdada(&mut self, pos: &Pos, moves: &[(u32, u8)], want: bool) -> bool {
+        let sh = self.shared.unwrap();
+        let h = Shared::hash(pos);
+        sh.slot(h).store(h, Relaxed);
+        let mut deferred = [0u8; 16];
+        let mut nd = 0;
+        let mut result = !want;
+        for (i, &(_, cell)) in moves.iter().enumerate() {
+            let child = pos.play(cell as usize);
+            let ch = Shared::hash(&child);
+            // the eldest brother is always searched (ABDADA)
+            if i > 0 && sh.slot(ch).load(Relaxed) == ch {
+                deferred[nd] = cell;
+                nd += 1;
+                continue;
+            }
+            let r = self.search(&child);
+            if self.aborted {
+                break;
+            }
+            if r == want {
+                result = want;
+                break;
+            }
+        }
+        if result != want && !self.aborted {
+            for &cell in &deferred[..nd] {
+                let r = self.search(&pos.play(cell as usize));
+                if self.aborted {
+                    break;
+                }
+                if r == want {
+                    result = want;
+                    break;
+                }
+            }
+        }
+        let _ = sh.slot(h).compare_exchange(h, 0, Relaxed, Relaxed);
+        result
+    }
+}
+
+/// Parallel solve with `threads` threads sharing the table.
+pub fn solve_parallel<T: Table + ?Sized>(
+    tt: &T,
+    cfg: Config,
+    pos: &Pos,
+    threads: usize,
+    busy_depth: u32,
+    deadline: Option<Instant>,
+) -> (Option<bool>, Stats) {
+    let shared = Shared::new(20);
+    let result = std::sync::Mutex::new(None);
+    let total = std::sync::Mutex::new(Stats::default());
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| {
+                let mut s = Solver::new(tt, cfg);
+                s.shared = Some(&shared);
+                s.busy_moves = pos.moves + busy_depth;
+                s.deadline = deadline;
+                let r = s.solve(pos);
+                if let Some(r) = r {
+                    *result.lock().unwrap() = Some(r);
+                }
+                shared.stop.store(true, Relaxed);
+                let mut t = total.lock().unwrap();
+                t.nodes += s.stats.nodes;
+                t.tt_queries += s.stats.tt_queries;
+                t.tt_hits += s.stats.tt_hits;
+            });
+        }
+    });
+    (result.into_inner().unwrap(), total.into_inner().unwrap())
 }
 
 /// Exact game value by plain minimax without any pruning tricks or tables.
@@ -403,13 +613,13 @@ mod tests {
             let pos = random_position(&mut rng, d);
             let exact = brute_force(&pos);
             counts[(exact + 1) as usize] += 1;
-            for (claimeven, pairing) in [(false, false), (true, false), (false, true)] {
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, ..Default::default() });
+            for (claimeven, pairing, oddthreat) in [(false, false, false), (true, false, false), (false, true, true)] {
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
-                let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, ..Default::default() });
-                let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, ..Default::default() });
+                let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
+                let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
             }

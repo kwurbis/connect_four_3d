@@ -52,6 +52,9 @@ fn main() {
         "bench" => bench(&a),
         "solve" => solve(&a),
         "line" => line(&a),
+        "harvest" => harvest(&a),
+        "driver" => driver(&a),
+        "suite" => suite(&a),
         _ => eprintln!(
             "usage:\n  c43d gen [--dir data] [--from 63] [--to 20] [--count 1000] [--seed 1]\n  \
              c43d bench [--dir data] [--from 63] [--to 20] [--limit 600] [--tt-mb 1024] [--replace twobig] [--claimeven]\n  \
@@ -96,7 +99,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -139,6 +142,8 @@ fn bench(a: &Args) {
             st.tt_hits as f64 / st.tt_queries.max(1) as f64
         );
         if a.flag("verbose") {
+            eprintln!("  oddthreat hits {}", st.oddthreat_hits);
+            eprintln!("  pairing hits {}  attacker fail-node work histogram (log2): {:?}", st.pairing_hits, &st.fail_work[..32]);
             for k in 0..2 {
                 let cut = st.expanded[k] - st.no_cut[k];
                 eprintln!(
@@ -166,13 +171,14 @@ fn solve(a: &Args) {
     for attacker in [0, 1] {
         let tt = make_table(a, mb);
         let cfg = config(a, attacker);
-        let mut s = Solver::new(&*tt, cfg);
         let t = Instant::now();
-        let r = s.solve(&pos).unwrap();
+        let threads: usize = a.get("threads", 1);
+        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, &pos, threads, a.get("busy-depth", 12), None);
+        let r = r.unwrap();
         println!(
             "{} wins: {r}  ({} nodes, {:.2}s)",
             ["X (first)", "O (second)"][attacker],
-            s.stats.nodes,
+            st.nodes,
             t.elapsed().as_secs_f64()
         );
         if r {
@@ -210,12 +216,81 @@ fn line(a: &Args) {
     for (p, m) in line.iter().rev() {
         if p.moves < down { break; }
         let tt = make_table(a, mb);
-        let mut s = Solver::new(&*tt, cfg);
         let t = Instant::now();
-        s.deadline = Some(t + Duration::from_secs_f64(limit));
-        let r = s.solve(p);
-        println!("{},{m},{:?},{},{:.2}", p.moves, r, s.stats.nodes, t.elapsed().as_secs_f64());
+        let threads: usize = a.get("threads", 1);
+        let (r, st) = c43d::solver::solve_parallel(&*tt, cfg, p, threads, a.get("busy-depth", 12), Some(t + Duration::from_secs_f64(limit)));
+        println!("{},{m},{:?},{},{:.2}", p.moves, r, st.nodes, t.elapsed().as_secs_f64());
         std::io::stdout().flush().unwrap();
         if r.is_none() { break; }
     }
+}
+
+/// Collects random positions whose single-thread solve time lies in [min, max] seconds.
+fn harvest(a: &Args) {
+    let d: u32 = a.get("stones", 20);
+    let want: usize = a.get("count", 10);
+    let (tmin, tmax): (f64, f64) = (a.get("min", 5.0), a.get("max", 60.0));
+    let mut rng = Rng::new(a.get("seed", 42));
+    let mut found = 0;
+    while found < want {
+        let (p, m) = random_game(&mut rng, d);
+        let tt = make_table(a, a.get("tt-mb", 2048));
+        let mut s = Solver::new(&*tt, config(a, 0));
+        let t = Instant::now();
+        s.deadline = Some(t + Duration::from_secs_f64(tmax));
+        let r = s.solve(&p);
+        let el = t.elapsed().as_secs_f64();
+        if let Some(r) = r {
+            if el >= tmin {
+                println!("{m} {r} {el:.1}");
+                std::io::stdout().flush().unwrap();
+                found += 1;
+            }
+        }
+    }
+}
+
+/// Solves every position of a suite file (lines "moves ..."), reporting time and nodes.
+fn suite(a: &Args) {
+    let file = a.pos.first().cloned().expect("suite file");
+    let threads: usize = a.get("threads", 1);
+    let mut total_t = 0.0;
+    let mut total_n = 0u64;
+    for l in std::fs::read_to_string(&file).unwrap().lines() {
+        let Some(m) = l.split_whitespace().next() else { continue };
+        let p = Pos::from_moves(m).unwrap();
+        let tt = make_table(a, a.get("tt-mb", 2048));
+        let t = Instant::now();
+        let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, 0), &p, threads, a.get("busy-depth", 12), None);
+        let el = t.elapsed().as_secs_f64();
+        total_t += el;
+        total_n += st.nodes;
+        println!("{m} {:?} {el:.2}s {} nodes", r.unwrap(), st.nodes);
+        std::io::stdout().flush().unwrap();
+    }
+    println!("TOTAL {total_t:.2}s {total_n} nodes");
+}
+
+/// Job-level proof-number search on a position (default: the empty board).
+fn driver(a: &Args) {
+    use c43d::driver::Driver;
+    let moves = a.pos.first().cloned().unwrap_or_default();
+    let moves = if moves == "-" { String::new() } else { moves };
+    let pos = Pos::from_moves(&moves).unwrap();
+    let tt = make_table(a, a.get("tt-mb", 4096));
+    let attacker: usize = a.get("attacker", 0);
+    let mut d = Driver::new(&*tt, config(a, attacker), pos, &moves);
+    d.threads = a.get("threads", 4);
+    d.busy_depth = a.get("busy-depth", 12);
+    d.first_budget = a.get("first-budget", 1u64 << 20);
+    d.expand_after = a.get("expand-after", 1u64 << 30);
+    let log: String = a.get("log", "results/driver_log.txt".to_string());
+    d.load_log(&log);
+    let hours: f64 = a.get("hours", 1.0);
+    let start = Instant::now();
+    let st = d.run(Some(start + Duration::from_secs_f64(hours * 3600.0)), |d| {
+        println!("[{:.0}s] {}", start.elapsed().as_secs_f64(), d.summary());
+        std::io::stdout().flush().unwrap();
+    });
+    println!("RESULT {:?} for attacker {attacker} after {:.0}s", st, start.elapsed().as_secs_f64());
 }
