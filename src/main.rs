@@ -262,7 +262,7 @@ fn suite(a: &Args) {
         let p = Pos::from_moves(m).unwrap();
         let tt = make_table(a, a.get("tt-mb", 2048));
         let t = Instant::now();
-        let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, 0), &p, threads, a.get("busy-depth", 64), None);
+        let (r, st) = c43d::solver::solve_parallel(&*tt, config(a, a.get("attacker", 0)), &p, threads, a.get("busy-depth", 64), None);
         let el = t.elapsed().as_secs_f64();
         if a.flag("profile") {
             for d in 0..65 {

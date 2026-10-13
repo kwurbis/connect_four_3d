@@ -11,3 +11,20 @@
   0fc3484b79a944652    Unknown pn=71 dn=8
   0fc3484b79a94465e    Unknown pn=65 dn=7
 
+[332s] root Unknown pn=43 dn=41 dag_nodes=52 effort=2.205e9
+  0fc3484b79a944652    Unknown pn=43 dn=21
+  0fc3484b79a94465e    Unknown pn=105 dn=7
+
+[398s] root Unknown pn=29 dn=55 dag_nodes=54 effort=2.728e9
+  0fc3484b79a944652    Unknown pn=29 dn=35
+  0fc3484b79a94465e    Unknown pn=105 dn=7
+
+[459s] root Unknown pn=25 dn=55 dag_nodes=62 effort=3.220e9
+  0fc3484b79a944652    Unknown pn=25 dn=35
+  0fc3484b79a94465e    Unknown pn=105 dn=7
+
+[491s] root Proven pn=0 dn=4611686018427387903 dag_nodes=62 effort=3.467e9
+  0fc3484b79a944652    Proven pn=0 dn=4611686018427387903
+  0fc3484b79a94465e    Unknown pn=105 dn=7
+
+RESULT Proven for attacker 0 after 491s
