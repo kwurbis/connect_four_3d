@@ -88,9 +88,11 @@ pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64, u32) {
 pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
     let (occ, x, n, t) = normalized(pos, mode);
     let small = occ.count_ones() <= 40;
+    let os = all_syms(occ);
+    let xs = all_syms(x);
     let compact = |s: usize| -> u128 {
-        let o = apply_sym(s, occ);
-        let board = apply_sym(s, x) | (!o & ((o << 16) | 0xFFFF));
+        let o = os[s];
+        let board = xs[s] | (!o & ((o << 16) | 0xFFFF));
         ((o >> 48) as u128) << 64 | board as u128
     };
     let mut best = compact(0);
@@ -110,7 +112,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
         return best | (t as u128) << 120;
     }
     if !small {
-        let enc = |s: usize| key_columns(apply_sym(s, occ), apply_sym(s, x), apply_sym(s, n));
+        let enc = |s: usize| key_columns(os[s], xs[s], apply_sym(s, n));
         let mut k = enc(best_s);
         if tie {
             for s in 0..8 {
@@ -121,7 +123,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
         }
         return k | (t as u128) << 112 | 1u128 << 127;
     }
-    let nflags = |s: usize| pext(apply_sym(s, n), apply_sym(s, occ));
+    let nflags = |s: usize| pext(apply_sym(s, n), os[s]);
     let mut nf = nflags(best_s);
     if tie {
         for s in 0..8 {
@@ -131,6 +133,16 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
         }
     }
     best | (nf as u128) << 80 | (t as u128) << 120
+}
+
+/// The 8 symmetric images, indexed like `apply_sym`.
+#[inline(always)]
+fn all_syms(b: u64) -> [u64; 8] {
+    use crate::board::{flip_lr, flip_ud, transpose};
+    let l = flip_lr(b);
+    let u = flip_ud(b);
+    let lu = flip_ud(l);
+    [b, l, u, lu, transpose(b), transpose(l), transpose(u), transpose(lu)]
 }
 
 fn code_table() -> &'static [u8; 4096] {
@@ -227,14 +239,10 @@ fn mix(mut k: u128) -> u128 {
     k
 }
 
-#[repr(C, align(32))]
-#[derive(Clone, Copy, Default)]
-struct Bucket {
-    e: [u128; 2],
-}
-
 pub struct NormTT {
-    data: Vec<Bucket>,
+    /// Two 16-byte entries per bucket; `off` aligns buckets to 32 bytes.
+    data: Vec<u128>,
+    off: usize,
     bits: u32,
     pub mode: KeyMode,
 }
@@ -244,18 +252,14 @@ const META_BITS: u32 = 8;
 
 impl NormTT {
     pub fn new(bytes: usize, mode: KeyMode) -> Self {
-        let n = (bytes / std::mem::size_of::<Bucket>()).max(2);
+        let n = (bytes / 32).max(2);
         let bits = 63 - (n as u64).leading_zeros();
         let len = 1usize << bits;
-        // zeroed allocation (lazily mapped)
-        let v = unsafe {
-            let layout = std::alloc::Layout::array::<Bucket>(len).unwrap();
-            let p = std::alloc::alloc_zeroed(layout) as *mut Bucket;
-            assert!(!p.is_null());
-            Vec::from_raw_parts(p, len, len)
-        };
+        // vec! of zeros goes through calloc: pages are mapped lazily
+        let v = vec![0u128; 2 * len + 2];
+        let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
-        NormTT { data: v, bits, mode }
+        NormTT { data: v, off, bits, mode }
     }
 
     #[inline(always)]
@@ -272,23 +276,23 @@ impl NormTT {
         // 16-byte aligned SSE loads/stores are atomic on AVX-capable CPUs.
         #[cfg(target_arch = "x86_64")]
         unsafe {
-            let p = &self.data[i].e[j] as *const u128 as *const __m128i;
+            let p = &self.data[self.off + 2 * i + j] as *const u128 as *const __m128i;
             std::mem::transmute::<__m128i, u128>(_mm_load_si128(p))
         }
         #[cfg(not(target_arch = "x86_64"))]
-        self.data[i].e[j]
+        self.data[self.off + 2 * i + j]
     }
 
     #[inline(always)]
     fn store(&self, i: usize, j: usize, v: u128) {
         #[cfg(target_arch = "x86_64")]
         unsafe {
-            let p = &self.data[i].e[j] as *const u128 as *mut __m128i;
+            let p = &self.data[self.off + 2 * i + j] as *const u128 as *mut __m128i;
             _mm_store_si128(p, std::mem::transmute::<u128, __m128i>(v));
         }
         #[cfg(not(target_arch = "x86_64"))]
         unsafe {
-            let p = &self.data[i].e[j] as *const u128 as *mut u128;
+            let p = &self.data[self.off + 2 * i + j] as *const u128 as *mut u128;
             std::ptr::write_volatile(p, v);
         }
     }
