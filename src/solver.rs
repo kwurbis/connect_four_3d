@@ -79,6 +79,9 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Allis-style rule evaluation (src/allis.rs) at attacker nodes with fewer
+    /// stones than this (0: off).
+    pub allis_max_moves: u32,
     /// Iterative widening at attacker nodes with fewer stones than this.
     pub probe_moves: u32,
     /// Initial node budget per move for iterative widening.
@@ -110,7 +113,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -126,6 +129,7 @@ pub struct Stats {
     /// attacker-to-move nodes refuted statically by the pairing rule
     pub pairing_hits: u64,
     pub oddthreat_hits: u64,
+    pub allis_hits: u64,
     /// nodes per number of stones on the board
     pub by_moves: [u64; 65],
     /// expanded attacker / defender nodes per number of stones
@@ -911,6 +915,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.stats.pairing_hits += 1;
             return false;
         }
+        if self.cfg.allis_max_moves > pos.moves && a == 0 && me == 0 && crate::allis::defender_holds(pos) {
+            self.stats.allis_hits += 1;
+            return false;
+        }
         if self.cfg.es && es_flat_refutes(pos, a) {
             self.stats.es_hits += 1;
             return false;
@@ -1163,16 +1171,17 @@ mod tests {
                 let oddthreat2 = aftereven;
                 let pass_prune = aftereven || claimeven;
                 let probe_moves = if pairing2 == 2 { 64 } else { 0 };
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
+                let allis_max_moves = if aftereven { 64 } else { 0 };
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, allis_max_moves, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, allis_max_moves, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
                 let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
                 let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
-                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
-                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
+                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, allis_max_moves, ..Default::default() });
+                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, allis_max_moves, ..Default::default() });
                 assert_eq!(t0.solve(&pos).unwrap(), exact == 1, "tempo X");
                 assert_eq!(t1.solve(&pos).unwrap(), exact == -1, "tempo O");
             }

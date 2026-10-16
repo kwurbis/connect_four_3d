@@ -6,3 +6,4 @@ pub mod tt;
 pub mod ntt;
 pub mod driver;
 pub mod bdd;
+pub mod allis;

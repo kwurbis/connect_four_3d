@@ -9,3 +9,8 @@ stones,value,bdd_s,bdd_peak_nodes,max_layer_nodes,dfs_s,dfs_nodes
 40,1,65.81,594773,211600,0.00,2
 40,-1,129.16,936111,203300,0.03,15840
 36,1,72.81,574111,138863,0.00,6
+
+thread 'main' (507) panicked at src/bdd.rs:88:9:
+BDD node table full
+stack backtrace:
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.

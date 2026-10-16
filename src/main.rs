@@ -100,7 +100,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -143,7 +143,7 @@ fn bench(a: &Args) {
             st.tt_hits as f64 / st.tt_queries.max(1) as f64
         );
         if a.flag("verbose") {
-            eprintln!("  oddthreat hits {}  es hits {}", st.oddthreat_hits, st.es_hits);
+            eprintln!("  oddthreat hits {}  es hits {}  allis hits {}", st.oddthreat_hits, st.es_hits, st.allis_hits);
             eprintln!("  pairing hits {}  attacker fail-node work histogram (log2): {:?}", st.pairing_hits, &st.fail_work[..32]);
             for k in 0..2 {
                 let cut = st.expanded[k] - st.no_cut[k];
