@@ -93,7 +93,7 @@ fn main() {
             let limit: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(60_000_000);
             for (name, order) in orders() {
                 let board = Board::cube(&order);
-                let mut b = Bdd::new(board.nvars(), 28, 23);
+                let mut b = Bdd::new(board.nvars(), 27, 22);
                 let t = Instant::now();
                 let mut lines: Vec<&Vec<(usize, usize)>> = board.lines.iter().collect();
                 lines.sort_by_key(|l| l.iter().map(|&(c, _)| board.col_pos[c]).max().unwrap());

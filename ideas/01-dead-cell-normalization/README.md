@@ -5,6 +5,11 @@ Code: `src/ntt.rs` (`KeyMode::Normalized`, `KeyMode::Tempo`), table option
 `solver::tests::matches_brute_force` (all against brute force / the plain
 solver).
 
+**Prior work.** Theorem 1 is Allis' "indifferent men" (A Knowledge-based
+Approach of Connect-Four, 1988, §12.5): VICTOR's search tables already stored
+positions with three kinds of men. New here: the exact 128-bit key for 4x4x4,
+the proof for arbitrary line geometry, and tempo pooling (Theorem 2).
+
 ## Definitions
 
 A line is **live** if it does not contain stones of both players; a cell is

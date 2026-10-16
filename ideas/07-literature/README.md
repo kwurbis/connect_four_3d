@@ -1,8 +1,10 @@
 # Idea 7 — Ideas from the literature, and what they give here
 
-Literature search (October 2026). Full texts could not be downloaded from
-this environment (network policy), so the summaries below come from
-abstracts and secondary sources; claims are attributed accordingly.
+Literature search (October 2026). The first pass only had abstracts
+(network policy); after network access was enabled the key papers were read
+in full: Allis' Connect-Four thesis, Böck 2025, Edelkamp & Kissmann 2011,
+Edelkamp, Kissmann & Rohte 2014, Cain et al. 2025. Corrections from the full
+texts are listed at the end.
 
 ## Status of the game
 
@@ -97,3 +99,48 @@ But each pruned move would otherwise be refuted by exactly that forcing
 sequence, which our solver already finds in a handful of nodes (forced
 replies are single children, openings are ordered first). Expected gain is
 small; not implemented.
+
+## Corrections and additions from the full texts
+
+* **Allis 1988, §12.5 "indifferent men"** is exactly our dead-stone
+  normalization (idea 1): VICTOR's search tables store positions with three
+  kinds of men (white, black, indifferent). Idea 1 is a rediscovery; what is
+  new here is the 3D exact key, the proof for arbitrary line geometry and
+  tempo pooling (Theorem 2).
+* **Allis' rules are combined as a covering problem** (chapter 7, 9): rule
+  instances are nodes of a conflict graph; a conflict-free set that refutes
+  every opponent group is searched by backtracking (most constrained group
+  first). Squares not used by any rule are free; the controller only has to
+  keep the Zugzwang parity ("two rules can be combined if the number of
+  squares coming available after one rule is filled in is even", §7.1).
+* **Lowinverse / Highinverse / Before / Specialbefore / Baseclaim are
+  adaptive**: the controller's reply depends on which column the opponent
+  opens first. Our zipping model (idea 2) is complete only for *fixed*
+  pairings; these adaptive rules are a real gap. In 4 layers: rows 1–4 are
+  z = 0..3, odd rows are z = 0, 2; Vertical = empty (z1, z2); Lowinverse =
+  two columns with empty (z1, z2); Highinverse = two columns with empty
+  (z1, z2, z3).
+* **White's rules** (§8.2–8.4): with an odd threat White applies all rules on
+  the board minus the threat column; "threat combinations" (two half-filled
+  groups sharing a non-playable odd square) give White zugzwang control too.
+  Rules 4/5 and the two-odd-threats rule of idea 2 are special cases.
+* **VICTOR's search** (chapter 11): rule evaluation at every node,
+  conspiracy-number search (trees of ~10,000 nodes) whose numbers are used as
+  an oracle for a depth-first driver, search tables with indifferent men and
+  mirror symmetry.
+* **Cain, Raymond, Källersjö 2025**: Breaker's first 3–4 moves are fixed so
+  that afterwards every surviving line can be given its own pair; existence
+  of the pairing = an X-perfect matching in a bipartite graph (each line
+  listed twice, cells once), found with Hopcroft–Karp; 22 M cases in 5 h. With
+  gravity, a pair does not have to be playable simultaneously if Breaker can
+  defer the answer — but then Breaker must never be forced to play directly
+  below a pending cell, a zugzwang condition that is hard to check statically.
+* **Böck 2025**: compressed column encoding (one variable per cell plus a
+  marker per column: `w·(h+1)+1` variables) beats the 2-bits-per-cell encoding
+  for 7x6; win/draw/loss BDDs peak at 1.1 G nodes at ply 27; 47 h, 128 GB.
+* **Edelkamp & Kissmann 2011**: reachable layers have polynomial BDDs, the
+  termination criterion needs `Ω(2^(c/7))` nodes where `c` is the number of
+  line edges cut by any balanced split of the variable order.
+* **Edelkamp, Kissmann & Rohte 2014**: when BDDs get too large, the layer BDD
+  is used as a perfect hash (ranking/unranking in O(#variables)) for a
+  2-bit-per-position explicit retrograde analysis.
