@@ -126,11 +126,17 @@ fn compatible(a: &Solution, b: &Solution) -> bool {
 
 /// All rule instances for the defender `d` (attacker `a = d ^ 1` to move).
 pub fn solutions(pos: &Pos, d: usize) -> (Vec<Solution>, u128) {
+    solutions_excluding(pos, d, 0)
+}
+
+/// Rule instances for the controller `d`, using no squares of `excluded`
+/// (they are treated as unavailable). Problems: groups of the opponent.
+pub fn solutions_excluding(pos: &Pos, d: usize, excluded: u64) -> (Vec<Solution>, u128) {
     let g = geo();
     let a = d ^ 1;
-    let occ = pos.occ();
+    let occ = pos.occ() | excluded;
     let empty = !occ;
-    let playable = pos.playable();
+    let playable = pos.playable() & !excluded;
     // problems: attacker groups
     let mut problems = 0u128;
     for (i, &l) in g.lines.iter().enumerate() {
@@ -190,7 +196,8 @@ pub fn solutions(pos: &Pos, d: usize) -> (Vec<Solution>, u128) {
     // Aftereven: defender group whose empty squares are all Claimeven uppers
     let claim_uppers: u64 = claimevens.iter().fold(0, |m, &(_, u)| m | bit(u));
     for &l in &g.lines {
-        if l & pos.stones[a] != 0 {
+        // excluded squares stay empty but the defender never gets them
+        if l & pos.stones[a] != 0 || l & excluded != 0 {
             continue;
         }
         let e = l & empty;
@@ -279,7 +286,8 @@ pub fn solutions(pos: &Pos, d: usize) -> (Vec<Solution>, u128) {
     // row; each empty square e is covered by a Claimeven (if e is on an even
     // row and the square below is empty) or by the Vertical (e, e+16).
     for &l in &g.lines {
-        if l & pos.stones[a] != 0 {
+        // excluded squares stay empty but the defender never gets them
+        if l & pos.stones[a] != 0 || l & excluded != 0 {
             continue;
         }
         let e = l & empty;
@@ -334,10 +342,47 @@ pub fn defender_holds(pos: &Pos) -> bool {
     }
     let d = pos.side() ^ 1;
     let (sols, problems) = solutions(pos, d);
-    if problems == 0 {
-        return true;
+    solve_cover(sols, problems, pos, 0)
+}
+
+/// Allis §8.2 adapted: O to move, X has an odd threat at (c, 2) in a column
+/// holding exactly one stone. X controls the Zugzwang on the rest of the
+/// board (the column keeps three squares in reserve). O never gets (c, 2) or
+/// (c, 3): when O plays (c, 1), X completes the threat. If X refutes every
+/// remaining O group with rules on squares outside column c, X wins.
+pub fn odd_threat_holds(pos: &Pos) -> bool {
+    if pos.side() != 1 {
+        return false;
     }
-    // every problem needs at least one solution
+    let occ = pos.occ();
+    let cands = occ & !(occ >> 16) & (pos.threats[0] >> 32) & 0xFFFF;
+    let mut m = cands;
+    while m != 0 {
+        let c = m.trailing_zeros() as usize;
+        m &= m - 1;
+        let column = col_mask(c) & !occ;
+        let (sols, problems) = solutions_excluding(pos, 0, column);
+        // O groups through (c, 2) or (c, 3) can never be completed
+        let dead = lines_meeting(bit(c + 32) | bit(c + 48));
+        if solve_cover(sols, problems & !dead, pos, column) {
+            return true;
+        }
+    }
+    false
+}
+
+fn solve_cover(sols: Vec<Solution>, problems: u128, pos: &Pos, excluded: u64) -> bool {
+    let occ = pos.occ() | excluded;
+    let empty = !occ;
+    let mut odd_cols = 0u32;
+    let mut odd_lowest = 0u64;
+    for c in 0..16 {
+        let e = empty & col_mask(c);
+        if e.count_ones() % 2 == 1 {
+            odd_cols |= 1 << c;
+            odd_lowest |= e & e.wrapping_neg();
+        }
+    }
     let covered = sols.iter().fold(0u128, |m, s| m | s.solves);
     if problems & !covered != 0 {
         return false;
@@ -358,17 +403,32 @@ pub fn defender_holds(pos: &Pos) -> bool {
     if n % 64 != 0 {
         allowed[words - 1] = (1u64 << (n % 64)) - 1;
     }
-    let mut ctx = Cover { sols: &sols, words, prob_sols, rows: vec![None; n], budget: 100_000 };
-    ctx.cover(problems, &allowed)
+    let sols: Vec<Solution> = sols.into_iter().map(|mut x| { x.solves &= problems; x }).collect();
+    let mut ctx = Cover { sols: &sols, odd_cols, odd_lowest, words, prob_sols, rows: vec![None; n], budget: 100_000, chosen: Vec::new() };
+    let r = ctx.cover(problems, &allowed);
+    if r && std::env::var("ALLIS_DEBUG").is_ok() {
+        for &k in &ctx.chosen {
+            let x = &sols[k];
+            let cells: Vec<String> = (0..64).filter(|&i| x.squares >> i & 1 == 1).map(|i| format!("({:x},{})", i & 15, i >> 4)).collect();
+            eprintln!("  {:?} {}", x.kind, cells.join(" "));
+        }
+    }
+    r
 }
 
 struct Cover<'s> {
     sols: &'s [Solution],
+    /// columns with an odd number of available empty squares, and their
+    /// lowest (playable) squares: they must be paired (Allis §4.4) or be
+    /// covered by an inverse.
+    odd_cols: u32,
+    odd_lowest: u64,
     words: usize,
     prob_sols: Vec<u64>,
     /// lazily computed conflict rows
     rows: Vec<Option<Vec<u64>>>,
     budget: u32,
+    pub chosen: Vec<usize>,
 }
 
 impl Cover<'_> {
@@ -385,9 +445,26 @@ impl Cover<'_> {
         self.rows[k].as_ref().unwrap()
     }
 
+    /// Allis §4.4: every odd column not covered by a chosen inverse keeps its
+    /// lowest square free of other rules, so the controller can pair the
+    /// playable squares of the odd columns.
+    fn parity_ok(&self) -> bool {
+        let mut cols = self.odd_cols;
+        let mut used = 0u64;
+        for &k in &self.chosen {
+            let x = &self.sols[k];
+            if matches!(x.kind, Kind::Lowinverse | Kind::Highinverse) {
+                cols &= !x.inverse_cols;
+            }
+            used |= x.squares;
+        }
+        let lowest = self.odd_lowest & crate::board::rep(cols as u64);
+        lowest & used == 0
+    }
+
     fn cover(&mut self, problems: u128, allowed: &[u64]) -> bool {
         if problems == 0 {
-            return true;
+            return self.parity_ok();
         }
         if self.budget == 0 {
             return false;
@@ -418,9 +495,11 @@ impl Cover<'_> {
                 let solves = self.sols[k].solves;
                 let row = self.conflicts(k).clone();
                 let next: Vec<u64> = (0..w).map(|x| allowed[x] & !row[x]).collect();
+                self.chosen.push(k);
                 if self.cover(problems & !solves, &next) {
                     return true;
                 }
+                self.chosen.pop();
             }
         }
         false
@@ -462,5 +541,136 @@ mod tests {
         }
         eprintln!("tested {tested}, Allis claims {claims}, not found by the pairing rule: {beyond_pairing}");
         assert!(claims > 0);
+    }
+}
+
+#[cfg(test)]
+mod odd_threat_tests {
+    use super::*;
+    use crate::solver::{odd_threat2_wins, Config, Solver};
+    use crate::tt::{PaperTT, Replace};
+
+    #[test]
+    fn allis_odd_threat_sound() {
+        let tt = PaperTT::new(1 << 29, Replace::TwoBig);
+        let mut rng = crate::rng::Rng::new(41);
+        let (mut claims, mut beyond) = (0, 0);
+        for i in 0..200_000 {
+            let d = 2 * (12 + (i % 13) as u32) + 1; // O to move
+            let p = crate::positions::random_position(&mut rng, d);
+            if p.threats[1] & p.playable() != 0 || !odd_threat_holds(&p) {
+                continue;
+            }
+            claims += 1;
+            if !odd_threat2_wins(&p, true) {
+                beyond += 1;
+            }
+            let x_wins = Solver::new(&tt, Config { attacker: 0, ..Default::default() }).solve(&p).unwrap();
+            assert!(x_wins, "unsound odd-threat claim:\n{}", p.to_string_board());
+        }
+        eprintln!("Allis odd-threat claims {claims}, beyond rule 5 + aftereven: {beyond}");
+        assert!(claims > 0);
+    }
+}
+
+#[cfg(test)]
+mod counterexample {
+    use crate::board::{bit, Pos};
+
+    fn parse(rows: [&str; 4]) -> Pos {
+        // rows[z] = 4 groups "y0 y1 y2 y3" of 4 chars (x = 0..3)
+        let (mut x, mut o) = (0u64, 0u64);
+        for (z, r) in rows.iter().enumerate() {
+            for (y, grp) in r.split_whitespace().enumerate() {
+                for (xx, ch) in grp.chars().enumerate() {
+                    let i = xx + 4 * y + 16 * z;
+                    match ch {
+                        'X' => x |= bit(i),
+                        'O' => o |= bit(i),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        let mut p = Pos { stones: [x, o], threats: [0, 0], moves: (x | o).count_ones() };
+        p.threats = p.recompute_threats();
+        p
+    }
+
+    #[test]
+    #[ignore]
+    fn inspect2() {
+        use crate::solver::{Config, Solver};
+        use crate::tt::{PaperTT, Replace};
+        let p = parse(["XXOX XOXO O.XO OOOX", "OXOO XOXO ..XX XXOO", ".O.X ..X. ...X XOO.", ".... ..O. .... X.X."]);
+        eprintln!("{}side {} moves {}", p.to_string_board(), p.side(), p.moves);
+        eprintln!("X threats: {:?}", (0..64).filter(|&i| p.threats[0] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        eprintln!("O threats: {:?}", (0..64).filter(|&i| p.threats[1] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        eprintln!("odd_threat_holds = {}", super::odd_threat_holds(&p));
+        let tt = PaperTT::new(1 << 29, Replace::TwoBig);
+        let q = p.play(2 + 32); // O plays (2, 2)
+        eprintln!("after O (2,2): X threats {:?}  O threats {:?}",
+            (0..64).filter(|&i| q.threats[0] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>(),
+            (0..64).filter(|&i| q.threats[1] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        let pl = q.playable();
+        for c in 0..64 {
+            if pl >> c & 1 == 1 {
+                let r = q.play(c);
+                let xw = Solver::new(&tt, Config { attacker: 0, ..Default::default() }).solve(&r).unwrap();
+                eprintln!("  X replies {:x} (z={}): X wins = {xw}", c & 15, c >> 4);
+                if c == 2 + 48 {
+                    // after the claimeven reply, show O's refutations
+                    let pl2 = r.playable();
+                    for c2 in 0..64 {
+                        if pl2 >> c2 & 1 == 1 {
+                            let t = r.play(c2);
+                            let xw2 = Solver::new(&tt, Config { attacker: 0, ..Default::default() }).solve(&t).unwrap();
+                            eprintln!("      O then {:x} (z={}): X wins = {xw2}", c2 & 15, c2 >> 4);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    #[test]
+    #[ignore]
+    fn inspect3() {
+        let p = parse(["XXOX XOXO O.XO OOOX", "OXOO XOXO ..XX XXOO", ".O.X ..X. ...X XOO.", ".... ..O. .... X.X."]);
+        let show = |q: &Pos, s: &str| eprintln!("{s}: X threats {:?}  O threats {:?}  playable {:?}",
+            (0..64).filter(|&i| q.threats[0] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>(),
+            (0..64).filter(|&i| q.threats[1] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>(),
+            (0..64).filter(|&i| q.playable() >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        let q = p.play(2 + 32).play(2 + 48);
+        show(&q, "O(2,2) X(2,3)");
+        for m in [5 + 32, 7 + 32] {
+            let r = q.play(m);
+            show(&r, &format!("  then O ({:x},2)", m & 15));
+            let pl = r.playable();
+            for c in 0..64 {
+                if pl >> c & 1 == 1 {
+                    eprintln!("    X ({:x},{}) -> brute {}", c & 15, c >> 4, crate::solver::brute_force(&r.play(c)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn inspect() {
+        let p = parse(["OXXX XOOO OXXO OXXO", "OOXX O.OX X.XO OXXX", "XOX. X... ..XO .XOX", "OXO. .... ..OX .OOO"]);
+        eprintln!("{}side {} moves {}", p.to_string_board(), p.side(), p.moves);
+        eprintln!("odd_threat_holds = {}", super::odd_threat_holds(&p));
+        eprintln!("brute force value (+1 X wins) = {}", crate::solver::brute_force(&p));
+        eprintln!("X threats: {:?}", (0..64).filter(|&i| p.threats[0] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        eprintln!("O threats: {:?}", (0..64).filter(|&i| p.threats[1] >> i & 1 == 1).map(|i| (i & 15, i >> 4)).collect::<Vec<_>>());
+        let pl = p.playable();
+        for c in 0..64 {
+            if pl >> c & 1 == 1 {
+                let q = p.play(c);
+                eprintln!("O plays column {} (z={}): value {}", c & 15, c >> 4, crate::solver::brute_force(&q));
+            }
+        }
     }
 }

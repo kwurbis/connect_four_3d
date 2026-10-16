@@ -931,6 +931,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.stats.oddthreat_hits += 1;
             return a == 0;
         }
+        if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
+            self.stats.allis_hits += 1;
+            return a == 0;
+        }
         let start = self.stats.nodes;
 
         // move ordering
