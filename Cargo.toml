@@ -42,3 +42,7 @@ path = "ideas/07-literature/ordering_oracle.rs"
 [[example]]
 name = "ordering_policies"
 path = "ideas/07-literature/ordering_policies.rs"
+
+[[example]]
+name = "bdd"
+path = "ideas/08-bdd/experiment.rs"
