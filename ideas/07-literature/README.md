@@ -30,12 +30,48 @@ solved". The gravity-free relative Qubic is a first-player win (Patashnik
 
 ## Experiments
 
-### A. Ordering headroom (motivated by #5)
+### A. Ordering headroom and learned ordering (motivated by #5)
 
 `cargo run --release --example ordering_oracle`: for each hard-suite position
-with X to move, solve every root move separately and compare the
-heuristic's cost (all moves tried before the first win + that win) with the
-cheapest winning move. Results: `ordering_oracle.csv`.
+with X to move, every root move is solved separately; the heuristic's cost
+(all moves tried before the first win + that win) is compared with the
+cheapest winning move (`ordering_oracle.csv`):
+
+| position | heuristic | cheapest win | headroom |
+|---|---|---|---|
+| c4518ec6050c7b73643b | 7.8 M (losing moves first) | 1.5 M | 5.2x |
+| 5b90f0c763c4441d391e | 44.9 M (expensive win first) | 11.5 M | 3.9x |
+| 42a116930ec8a5def516 | 6.5 M | 6.5 M | 1x |
+| c3deb556ed42af701c46e1dc | 35.3 M | 35.3 M | 1x |
+
+`cargo run --release --example ordering_policies [N]`: 150 random positions
+(26/28 stones, X to move and winning, at least one losing move); every root
+move solved, features recorded, ordering policies evaluated offline
+(`ordering_policies.txt`):
+
+| policy | cost / oracle |
+|---|---|
+| Romen's heuristic | **1.64** |
+| parity-aware heuristic | 1.65 |
+| forcing first, then odd threats | 1.66 |
+| most threats | 1.70 |
+| fewest O replies (proof-number intuition) | 1.72 |
+| most odd threats | 1.79 |
+| low cells first | 3.51 |
+
+The current heuristic is the best simple policy; the headroom per attacker
+node is ~1.6x on average (up to 5x). A learned policy would need richer
+features than these and can only win a constant factor per level.
+
+### A2. Iterative widening ("probing", proof-number style budgets)
+
+Flag `--probe N --probe-budget B`: at attacker nodes with fewer than `N`
+stones every move gets a node budget, budgets grow 4x per round, first
+proven win is taken. Correct (brute-force test with tiny budgets at every
+depth) but **much worse**: hard suite 311 M nodes → 1,643 M (B = 4096) and
+1,355 M (B = 65536). Re-searching aborted windows costs more than finding
+cheaper wins saves; consistent with the guided driver only matching plain
+depth-first search.
 
 ### B. Two odd threats (Allis-style, new; extends rule 5 of idea 2)
 

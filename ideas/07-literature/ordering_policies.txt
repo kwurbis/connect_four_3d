@@ -1,0 +1,10 @@
+positions: 150 (X to move, 26/28 stones, X wins, not all moves win)
+oracle (cheapest winning move only): 125112524
+most expensive winning move only:    695267227
+heuristic (Romen)                                       205724176  (1.64x oracle)
+parity-aware heuristic                                  206909480  (1.65x oracle)
+min O mobility, then heuristic                          215072129  (1.72x oracle)
+most odd threats, then heuristic                        223485812  (1.79x oracle)
+most threats, then heuristic                            212471265  (1.70x oracle)
+forcing first, then odd threats, then heuristic         207102601  (1.66x oracle)
+low cells first, then heuristic                         439413962  (3.51x oracle)

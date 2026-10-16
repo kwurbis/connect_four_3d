@@ -79,6 +79,10 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Iterative widening at attacker nodes with fewer stones than this.
+    pub probe_moves: u32,
+    /// Initial node budget per move for iterative widening.
+    pub probe_budget: u64,
     /// Use the two-odd-threats rule (see `two_odd_threats_wins`).
     pub twothreats: bool,
     /// Search only one of several equivalent pass moves.
@@ -106,7 +110,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -140,6 +144,9 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pub shared: Option<&'a Shared>,
     /// ABDADA deferral is applied to nodes with fewer stones than this.
     pub busy_moves: u32,
+    /// Node count at which the innermost probing window aborts.
+    local_limit: u64,
+    local_abort: bool,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -792,7 +799,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0 }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -805,6 +812,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn search(&mut self, pos: &Pos) -> bool {
         self.stats.nodes += 1;
         self.stats.by_moves[pos.moves as usize] += 1;
+        if self.stats.nodes > self.local_limit {
+            self.aborted = true;
+            self.local_abort = true;
+        }
         if self.stats.nodes & 0x3FF == 0 {
             if let Some(sh) = self.shared {
                 if sh.stop.load(Relaxed) {
@@ -938,7 +949,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         self.stats.expanded[kind] += 1;
         self.stats.exp_by_moves[kind][pos.moves as usize] += 1;
         let parallel = self.shared.is_some() && pos.moves < self.busy_moves;
-        if parallel {
+        if want && n > 1 && pos.moves < self.cfg.probe_moves {
+            result = self.expand_probing(pos, &moves[..n]);
+            if self.aborted {
+                return false;
+            }
+        } else if parallel {
             result = self.expand_abdada(pos, &moves[..n], want);
             if self.aborted {
                 return false;
@@ -972,6 +988,44 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
 }
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
+    /// Iterative widening at attacker nodes: every unresolved move is searched
+    /// with a node budget; budgets grow 4x per round. The first proven win is
+    /// taken; work of aborted probes is kept in the transposition table.
+    fn expand_probing(&mut self, pos: &Pos, moves: &[(u32, u8)]) -> bool {
+        let mut lost = [false; 16];
+        let mut budget = self.cfg.probe_budget.max(16);
+        loop {
+            let mut open = false;
+            for (i, &(_, cell)) in moves.iter().enumerate() {
+                if lost[i] {
+                    continue;
+                }
+                let old = self.local_limit;
+                self.local_limit = self.stats.nodes.saturating_add(budget).min(old);
+                let r = self.search(&pos.play(cell as usize));
+                self.local_limit = old;
+                if self.aborted {
+                    if self.local_abort && self.stats.nodes <= old {
+                        // our own window expired: try the other moves first
+                        self.aborted = false;
+                        self.local_abort = false;
+                        open = true;
+                        continue;
+                    }
+                    return false;
+                }
+                if r {
+                    return true;
+                }
+                lost[i] = true;
+            }
+            if !open {
+                return false;
+            }
+            budget = budget.saturating_mul(4);
+        }
+    }
+
     /// Expansion with ABDADA deferral: children currently searched by another
     /// thread are postponed to a second pass (by then often in the TT).
     fn expand_abdada(&mut self, pos: &Pos, moves: &[(u32, u8)], want: bool) -> bool {
@@ -1108,16 +1162,17 @@ mod tests {
                 let es = pairing2 == 2;
                 let oddthreat2 = aftereven;
                 let pass_prune = aftereven || claimeven;
-                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
-                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
+                let probe_moves = if pairing2 == 2 { 64 } else { 0 };
+                let mut s0 = Solver::new(&tt0, Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
+                let mut s1 = Solver::new(&tt1, Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
                 assert_eq!(s0.solve(&pos).unwrap(), exact == 1, "X {}", pos.to_string_board());
                 assert_eq!(s1.solve(&pos).unwrap(), exact == -1, "O {}", pos.to_string_board());
                 let mut n0 = Solver::new(&nt[0], Config { attacker: 0, claimeven, pairing, oddthreat, ..Default::default() });
                 let mut n1 = Solver::new(&nt[1], Config { attacker: 1, claimeven, pairing, oddthreat, ..Default::default() });
                 assert_eq!(n0.solve(&pos).unwrap(), exact == 1);
                 assert_eq!(n1.solve(&pos).unwrap(), exact == -1);
-                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
-                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, ..Default::default() });
+                let mut t0 = Solver::new(&tt_tempo[0], Config { attacker: 0, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
+                let mut t1 = Solver::new(&tt_tempo[1], Config { attacker: 1, claimeven, pairing, oddthreat, pairing2, aftereven, es, oddthreat2, pass_prune, probe_moves, probe_budget: 8, ..Default::default() });
                 assert_eq!(t0.solve(&pos).unwrap(), exact == 1, "tempo X");
                 assert_eq!(t1.solve(&pos).unwrap(), exact == -1, "tempo O");
             }
