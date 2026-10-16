@@ -58,6 +58,11 @@ impl Bdd {
         self.nodes.len()
     }
 
+    /// True when the node table is half full (time to garbage collect).
+    pub fn needs_gc(&self) -> bool {
+        self.nodes.len() * 4 > self.unique.len()
+    }
+
     #[inline]
     pub fn var_of(&self, f: Ref) -> u32 {
         self.nodes[f as usize].var
@@ -149,32 +154,40 @@ impl Bdd {
         self.ite(a, FALSE, TRUE)
     }
 
-    /// Restricts variables `vars` (sorted) to the given values.
+    /// Restricts variables `vars` (sorted ascending, at most 8) to the given
+    /// values. Results are memoised in the operation cache under an op code
+    /// derived from the (vars, vals) pattern.
     pub fn restrict(&mut self, f: Ref, vars: &[u32], vals: &[bool]) -> Ref {
-        let mut memo = HashMap::new();
-        self.restrict_rec(f, vars, vals, &mut memo)
+        // unique per (first variable, number of variables, values); never 0 (= ite)
+        assert!(vars.len() <= 8 && vars[0] < 1 << 16);
+        let mut code: u32 = 1 << 31 | vars[0] << 12 | (vars.len() as u32) << 8;
+        for (i, &v) in vals.iter().enumerate() {
+            code |= (v as u32) << i;
+        }
+        let last = *vars.last().unwrap();
+        self.restrict_rec(f, vars, vals, last, code)
     }
 
-    fn restrict_rec(&mut self, f: Ref, vars: &[u32], vals: &[bool], memo: &mut HashMap<Ref, Ref>) -> Ref {
+    fn restrict_rec(&mut self, f: Ref, vars: &[u32], vals: &[bool], last: u32, code: u32) -> Ref {
         if f <= TRUE {
             return f;
         }
         let n = self.nodes[f as usize];
-        if n.var > *vars.last().unwrap() {
+        if n.var > last {
             return f;
         }
-        if let Some(&r) = memo.get(&f) {
+        if let Some(r) = self.cache_get(code, f, vars[0], 0) {
             return r;
         }
         let r = if let Some(i) = vars.iter().position(|&v| v == n.var) {
             let c = if vals[i] { n.hi } else { n.lo };
-            self.restrict_rec(c, vars, vals, memo)
+            self.restrict_rec(c, vars, vals, last, code)
         } else {
-            let lo = self.restrict_rec(n.lo, vars, vals, memo);
-            let hi = self.restrict_rec(n.hi, vars, vals, memo);
+            let lo = self.restrict_rec(n.lo, vars, vals, last, code);
+            let hi = self.restrict_rec(n.hi, vars, vals, last, code);
             self.mk(n.var, lo, hi)
         };
-        memo.insert(f, r);
+        self.cache_put(code, f, vars[0], 0, r);
         r
     }
 
@@ -519,7 +532,7 @@ impl Board {
             let next = self.image(b, live_states, stones % 2);
             layers.push(next);
             roots.push(next);
-            if b.allocated() > 1 << 26 {
+            if b.needs_gc() {
                 b.compact(&mut roots);
                 layers = roots[2..].to_vec();
             }
@@ -567,7 +580,7 @@ impl Board {
             peak = peak.max(b.size(&[win, draw, lost]));
             let mut rs = vec![tx, to, win, draw, lost];
             rs.extend_from_slice(&layers[..k]);
-            if b.allocated() > 1 << 26 {
+            if b.needs_gc() {
                 b.compact(&mut rs);
                 // re-read compacted roots
                 win = rs[2];
@@ -625,7 +638,7 @@ impl Board {
             win = new_win;
             draw = new_draw;
             peak = peak.max(b.size(&[win, draw, lost]));
-            if b.allocated() > 1 << 26 {
+            if b.needs_gc() {
                 let mut rs = vec![tx, to, win, draw, lost];
                 rs.extend_from_slice(&layers[..k]);
                 b.compact(&mut rs);

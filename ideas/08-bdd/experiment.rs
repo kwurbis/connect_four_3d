@@ -39,7 +39,7 @@ fn forward(board: &Board, b: &mut Bdd, max_ply: usize, verbose: bool) -> f64 {
         let nt = b.not(t);
         let live = b.and(layer, nt);
         roots[0] = board.image(b, live, ply % 2);
-        if b.allocated() > 1 << 25 {
+        if b.needs_gc() {
             b.compact(&mut roots);
         }
     }
@@ -107,7 +107,7 @@ fn main() {
                         t1 = b.and(t1, x);
                     }
                     roots[0] = b.or(roots[0], t1);
-                    if b.allocated() > 1 << 26 {
+                    if b.needs_gc() {
                         b.compact(&mut roots);
                     }
                     if (i + 1) % 8 == 0 || i + 1 == lines.len() {
@@ -144,7 +144,7 @@ fn main() {
                 for _ in 0..3 {
                     let p = c43d::positions::random_position(&mut rng, stones);
                     let t = Instant::now();
-                    let mut b = Bdd::new(board.nvars(), 28, 24);
+                    let mut b = Bdd::new(board.nvars(), 26, 22);
                     let r = board.solve_local(&mut b, p.stones[0], p.stones[1]);
                     let bt = t.elapsed().as_secs_f64();
                     let t = Instant::now();
@@ -168,6 +168,29 @@ fn main() {
                         r.peak_nodes,
                         r.layer_nodes.iter().max().unwrap(),
                         t.elapsed().as_secs_f64()
+                    );
+                }
+            }
+        }
+        "scale" => {
+            // symbolic solve only: how do the BDDs grow with the number of empty cells?
+            let order: Vec<usize> = (0..16).collect();
+            let board = Board::cube(&order);
+            let mut rng = c43d::rng::Rng::new(9);
+            println!("stones,value,seconds,peak_nodes,max_layer_nodes,max_layer_positions");
+            for stones in [36u32, 34, 32, 30, 28] {
+                for _ in 0..2 {
+                    let p = c43d::positions::random_position(&mut rng, stones);
+                    let t = Instant::now();
+                    let mut b = Bdd::new(board.nvars(), 27, 23);
+                    let r = board.solve_local(&mut b, p.stones[0], p.stones[1]);
+                    println!(
+                        "{stones},{},{:.1},{},{},{:.3e}",
+                        r.value,
+                        t.elapsed().as_secs_f64(),
+                        r.peak_nodes,
+                        r.layer_nodes.iter().max().unwrap(),
+                        r.layer_positions.iter().cloned().fold(0.0, f64::max)
                     );
                 }
             }
