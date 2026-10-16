@@ -12,6 +12,9 @@ measured results.
 | 4 | [Ramsey / Hales–Jewett](04-ramsey-hales-jewett/) | Not a Ramsey board: drawn full boards are plentiful and reachable. Blocking number τ = 19. No counting shortcut. |
 | 5 | [Strategy stealing and zugzwang](05-strategy-stealing/) | **Strategy stealing fails**: an extra stone can turn a win into a loss (6.8 % of tests). "X does not lose" is not a theorem. |
 | 6 | [Maker–Breaker relaxation](06-maker-breaker/) | Very loose (X wins the relaxed game in ~90 % of positions it cannot win in reality): O defends by counter-threats, not by blocking. |
+| 7 | [Literature survey](07-literature/) | Key papers read in full (Allis, Böck, Edelkamp & Kissmann, Cain et al.). No published solution of 4x4x4 with gravity. Idea 1 is Allis' "indifferent men". |
+| 8 | [Symbolic search with BDDs](08-bdd/) | Validated against Böck's 2D counts. Global solve infeasible: the 4x4x4 win-test BDD grows ~20x per 8 lines. Local symbolic solves are exact but far slower than search. |
+| 9 | [Allis' rules (VICTOR) on 4 layers](09-allis-rules/) | All 8 rules plus cover search, both sides, sound after two test-found bugs. −5–10 % nodes but 2–3x time: net loss in the current form. |
 
 ## The picture so far
 
@@ -26,9 +29,8 @@ measured results.
 
 ## Next steps
 
-1. More Allis rules (lowinverse, highinverse, baseclaim, before,
-   specialbefore) in the 4-layer setting, and a VICTOR-style compatibility
-   solver that combines rule applications to cover all lines.
+1. ~~More Allis rules and a VICTOR-style cover solver~~ (done, idea 9:
+   sound but too costly per node). Next: run it selectively or as an oracle.
 2. X-side rules beyond the single zugzwang column (several odd threats,
    threats combined with aftereven).
 3. Residual-hypergraph canonicalization (idea 1, "going further"): merge

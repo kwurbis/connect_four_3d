@@ -1,0 +1,114 @@
+flags: --allis 0
+difficulty,solved,total,time_s,nodes,ns_per_node,tt_queries,tt_hits,hit_ratio,x_wins
+40,300,300,0.532,344108,1545.5,220249,59961,0.2722,195
+  oddthreat hits 12596  es hits 0  allis hits 0
+  pairing hits 12973  attacker fail-node work histogram (log2): [0, 297, 2413, 4956, 5061, 3435, 1968, 1014, 495, 255, 105, 64, 27, 12, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 66148 cut 46040 (69.6%) avg cut index 1.195
+  defender: expanded 68571 cut 56585 (82.5%) avg cut index 1.324
+39,300,300,0.851,614599,1385.3,398836,122256,0.3065,107
+  oddthreat hits 14765  es hits 0  allis hits 0
+  pairing hits 24357  attacker fail-node work histogram (log2): [0, 658, 4945, 10318, 10543, 6973, 3680, 1892, 935, 463, 245, 109, 47, 25, 7, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 109235 cut 68390 (62.6%) avg cut index 1.213
+  defender: expanded 128223 cut 110545 (86.2%) avg cut index 1.213
+38,300,300,4.297,1865627,2303.4,1211071,383660,0.3168,213
+  oddthreat hits 59061  es hits 0  allis hits 0
+  pairing hits 76611  attacker fail-node work histogram (log2): [0, 1482, 12131, 28747, 30734, 20487, 11315, 5935, 3033, 1538, 686, 383, 195, 84, 41, 26, 10, 9, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 335767 cut 218930 (65.2%) avg cut index 1.225
+  defender: expanded 355972 cut 301778 (84.8%) avg cut index 1.320
+37,300,300,3.509,2676620,1311.0,1757858,611781,0.3480,100
+  oddthreat hits 72104  es hits 0  allis hits 0
+  pairing hits 93264  attacker fail-node work histogram (log2): [0, 1985, 19069, 42389, 48368, 31815, 17275, 8700, 4304, 2050, 929, 450, 200, 93, 43, 16, 5, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 452462 cut 274765 (60.7%) avg cut index 1.276
+  defender: expanded 528247 cut 459031 (86.9%) avg cut index 1.261
+36,300,300,3.248,3281736,989.8,2083574,671652,0.3224,207
+  oddthreat hits 86021  es hits 0  allis hits 0
+  pairing hits 104650  attacker fail-node work histogram (log2): [0, 2490, 23660, 47453, 48696, 33288, 19627, 10498, 5599, 2809, 1447, 685, 367, 162, 79, 41, 28, 10, 3, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 634067 cut 437121 (68.9%) avg cut index 1.151
+  defender: expanded 587184 cut 476914 (81.2%) avg cut index 1.426
+35,300,300,4.645,6624597,701.2,4263011,1349828,0.3166,107
+  oddthreat hits 273978  es hits 0  allis hits 0
+  pairing hits 205880  attacker fail-node work histogram (log2): [0, 5020, 35010, 71238, 82117, 57525, 32693, 17056, 8751, 4215, 2132, 1000, 528, 234, 129, 57, 26, 14, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 1274838 cut 957086 (75.1%) avg cut index 1.205
+  defender: expanded 1158487 cut 897202 (77.4%) avg cut index 1.393
+34,300,300,5.918,10510862,563.0,6964196,2391522,0.3434,196
+  oddthreat hits 254530  es hits 0  allis hits 0
+  pairing hits 355123  attacker fail-node work histogram (log2): [0, 7384, 55490, 135889, 157161, 104728, 57735, 29186, 14496, 7098, 3435, 1747, 811, 401, 195, 84, 58, 28, 13, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 1855941 cut 1279998 (69.0%) avg cut index 1.278
+  defender: expanded 2107080 cut 1723073 (81.8%) avg cut index 1.240
+33,300,300,7.463,15419002,484.0,10100045,3354670,0.3321,108
+  oddthreat hits 454381  es hits 0  allis hits 0
+  pairing hits 442257  attacker fail-node work histogram (log2): [0, 11439, 90327, 199303, 218220, 147542, 83420, 44526, 23008, 11576, 5926, 2811, 1455, 693, 339, 176, 62, 34, 17, 8, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 2922555 cut 2081672 (71.2%) avg cut index 1.227
+  defender: expanded 2926182 cut 2380954 (81.4%) avg cut index 1.341
+32,300,300,12.056,27223515,442.8,18124117,6245694,0.3446,196
+  oddthreat hits 941821  es hits 0  allis hits 0
+  pairing hits 766856  attacker fail-node work histogram (log2): [0, 17474, 156173, 342099, 371972, 249723, 140988, 73013, 36688, 18586, 9176, 4670, 2198, 1130, 559, 288, 127, 65, 30, 15, 7, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 5168716 cut 3743732 (72.4%) avg cut index 1.211
+  defender: expanded 5001030 cut 3940973 (78.8%) avg cut index 1.293
+31,300,300,24.772,61359382,403.7,40945131,14541108,0.3551,101
+  oddthreat hits 1840731  es hits 0  allis hits 0
+  pairing hits 1902040  attacker fail-node work histogram (log2): [0, 38163, 308181, 743630, 823162, 552416, 312033, 165155, 83911, 42866, 20957, 10552, 5094, 2651, 1261, 658, 304, 147, 96, 26, 18, 9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 11583549 cut 8472255 (73.1%) avg cut index 1.246
+  defender: expanded 11077703 cut 8730895 (78.8%) avg cut index 1.339
+30,300,300,55.766,140546828,396.8,94537310,36430583,0.3854,197
+  oddthreat hits 3870562  es hits 0  allis hits 0
+  pairing hits 3782568  attacker fail-node work histogram (log2): [0, 74105, 620350, 1722441, 1891185, 1235206, 679051, 347724, 174994, 87299, 42759, 20832, 10228, 4936, 2493, 1206, 582, 286, 173, 79, 39, 18, 6, 4, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 25657530 cut 18741534 (73.0%) avg cut index 1.273
+  defender: expanded 24796067 cut 19432535 (78.4%) avg cut index 1.323
+flags: --allis 64
+difficulty,solved,total,time_s,nodes,ns_per_node,tt_queries,tt_hits,hit_ratio,x_wins
+40,300,300,0.602,302991,1987.4,191514,51234,0.2675,195
+  oddthreat hits 11106  es hits 0  allis hits 1270
+  pairing hits 10087  attacker fail-node work histogram (log2): [0, 225, 1989, 4010, 4135, 2909, 1671, 887, 426, 213, 85, 60, 19, 11, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 59325 cut 42681 (71.9%) avg cut index 1.182
+  defender: expanded 58492 cut 47368 (81.0%) avg cut index 1.350
+39,300,300,1.011,542576,1863.3,351029,105530,0.3006,107
+  oddthreat hits 11967  es hits 0  allis hits 3959
+  pairing hits 19164  attacker fail-node work histogram (log2): [0, 614, 4483, 9066, 8905, 6000, 3181, 1641, 825, 411, 216, 87, 40, 19, 6, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 97928 cut 62429 (63.7%) avg cut index 1.206
+  defender: expanded 112481 cut 96401 (85.7%) avg cut index 1.209
+38,300,300,3.108,1704804,1823.1,1104518,346677,0.3139,213
+  oddthreat hits 52749  es hits 0  allis hits 7858
+  pairing hits 64834  attacker fail-node work histogram (log2): [0, 1404, 11213, 25901, 27758, 18525, 10128, 5361, 2749, 1382, 618, 347, 185, 75, 37, 21, 11, 7, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 307533 cut 201810 (65.6%) avg cut index 1.230
+  defender: expanded 324867 cut 274891 (84.6%) avg cut index 1.310
+37,300,300,3.654,2292704,1593.6,1505357,516390,0.3430,100
+  oddthreat hits 59140  es hits 0  allis hits 7442
+  pairing hits 69990  attacker fail-node work histogram (log2): [0, 1807, 17229, 37032, 40857, 26754, 14646, 7420, 3699, 1744, 845, 401, 177, 87, 38, 15, 5, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 394128 cut 241366 (61.2%) avg cut index 1.254
+  defender: expanded 458267 cut 398065 (86.9%) avg cut index 1.251
+36,300,300,4.743,3049674,1555.4,1930655,622188,0.3223,207
+  oddthreat hits 80103  es hits 0  allis hits 8322
+  pairing hits 90705  attacker fail-node work histogram (log2): [0, 2243, 21835, 43565, 44475, 30567, 18078, 9674, 5219, 2567, 1352, 626, 332, 159, 71, 40, 28, 7, 3, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 592306 cut 411461 (69.5%) avg cut index 1.148
+  defender: expanded 537031 cut 434121 (80.8%) avg cut index 1.440
+35,300,300,7.813,5883643,1328.0,3774432,1188223,0.3148,107
+  oddthreat hits 245108  es hits 0  allis hits 25168
+  pairing hits 162678  attacker fail-node work histogram (log2): [0, 4437, 30371, 60716, 69657, 48954, 28211, 14719, 7646, 3736, 1852, 896, 473, 192, 122, 53, 29, 9, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 1141521 cut 869441 (76.2%) avg cut index 1.196
+  defender: expanded 1011734 cut 772282 (76.3%) avg cut index 1.401
+34,300,300,12.384,9439841,1311.9,6271628,2172837,0.3465,196
+  oddthreat hits 218180  es hits 0  allis hits 35126
+  pairing hits 280958  attacker fail-node work histogram (log2): [0, 6557, 51019, 121894, 138240, 91784, 50679, 25667, 12898, 6236, 3063, 1534, 719, 356, 176, 76, 51, 24, 11, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 1693553 cut 1182566 (69.8%) avg cut index 1.261
+  defender: expanded 1870974 cut 1512636 (80.8%) avg cut index 1.249
+33,300,300,16.764,13571098,1235.3,8842227,2913406,0.3295,108
+  oddthreat hits 396675  es hits 0  allis hits 64756
+  pairing hits 337487  attacker fail-node work histogram (log2): [0, 9546, 80395, 172817, 186592, 126019, 71537, 38150, 19689, 9981, 5072, 2440, 1233, 614, 299, 144, 57, 35, 11, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 2598250 cut 1873612 (72.1%) avg cut index 1.222
+  defender: expanded 2531653 cut 2037924 (80.5%) avg cut index 1.348
+32,300,300,29.755,24971641,1191.5,16611989,5733846,0.3452,196
+  oddthreat hits 854810  es hits 0  allis hits 77511
+  pairing hits 637259  attacker fail-node work histogram (log2): [0, 15149, 140474, 305585, 330526, 221968, 125805, 65267, 32784, 16572, 8285, 4152, 1982, 1032, 498, 257, 109, 57, 29, 12, 7, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 4774223 cut 3503670 (73.4%) avg cut index 1.208
+  defender: expanded 4534340 cut 3529381 (77.8%) avg cut index 1.297
+31,300,300,62.318,56249948,1107.9,37447867,13269594,0.3543,101
+  oddthreat hits 1644980  es hits 0  allis hits 179135
+  pairing hits 1589785  attacker fail-node work histogram (log2): [0, 35497, 284077, 667299, 735930, 494013, 280469, 148295, 75836, 38786, 18991, 9612, 4637, 2425, 1151, 608, 271, 136, 89, 22, 16, 9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 10680616 cut 7882443 (73.8%) avg cut index 1.247
+  defender: expanded 10083757 cut 7889784 (78.2%) avg cut index 1.342
+30,300,300,144.907,130167162,1113.2,87523293,33863933,0.3869,197
+  oddthreat hits 3560552  es hits 0  allis hits 313033
+  pairing hits 3138920  attacker fail-node work histogram (log2): [0, 66510, 570974, 1576429, 1717483, 1115521, 613018, 313162, 157220, 78113, 38156, 18561, 9175, 4375, 2190, 1087, 506, 266, 157, 62, 39, 13, 8, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+  attacker: expanded 23861169 cut 17578143 (73.7%) avg cut index 1.276
+  defender: expanded 22785686 cut 17706951 (77.7%) avg cut index 1.323
