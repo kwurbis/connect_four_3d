@@ -79,6 +79,8 @@ pub struct Config {
     pub pairing: bool,
     /// Use the odd-threat zugzwang rule (see `odd_threat_wins`).
     pub oddthreat: bool,
+    /// Use the two-odd-threats rule (see `two_odd_threats_wins`).
+    pub twothreats: bool,
     /// Search only one of several equivalent pass moves.
     pub pass_prune: bool,
     /// Use the generalised odd-threat rule (see `odd_threat2_wins`).
@@ -104,7 +106,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -343,6 +345,71 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
         }
         if zip_odd(occ, others, lines_within(reach)) {
             return true;
+        }
+    }
+    false
+}
+
+/// Two odd threats (zugzwang with a spare column). O to move; columns `c`
+/// and `d` hold exactly one stone and X threatens `(c, 2)` and `(d, 2)`.
+/// The other columns with an odd number of empties: one of them, `u`, is a
+/// spare column, the rest are matched and zipped. X answers every O move
+/// inside the pairing (in `u`: O's `(u, 1)` is answered by `(u, 2)`). When O
+/// takes the last, unpaired cell of `u`, X spends column `c`: X `(c, 1)`, O
+/// must block `(c, 2)`, X `(c, 3)`; now O is in the single-column zugzwang of
+/// `d`. Whenever O enters `c` or `d` itself, X completes the threat at once.
+/// O only gets its stones, the lower cells of vertical pairs, one cell of
+/// every horizontal pair, `(c, 1)` or `(c, 2)`, `(d, 1)` and the cells of `u`
+/// except `(u, 2)`; if no O line fits in there, X wins.
+pub fn two_odd_threats_wins(pos: &Pos) -> bool {
+    if pos.side() != 1 {
+        return false;
+    }
+    let occ = pos.occ();
+    let empty = !occ;
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    let cands = odd & occ & !(occ >> 16) & (pos.threats[0] >> 32) & 0xFFFF;
+    if cands.count_ones() < 2 || odd.count_ones() > 9 {
+        return false;
+    }
+    const ODD_LAYERS: u64 = 0xFFFF_0000_FFFF_0000;
+    let base_guard = empty & ODD_LAYERS & rep(!odd & 0xFFFF);
+    let mut m1 = cands;
+    while m1 != 0 {
+        let c = m1.trailing_zeros() as usize;
+        m1 &= m1 - 1;
+        let mut m2 = cands & !(1 << c);
+        while m2 != 0 {
+            // c: column X spends, d: final zugzwang column
+            let d = m2.trailing_zeros() as usize;
+            m2 &= m2 - 1;
+            let others = odd & !(1u64 << c) & !(1u64 << d);
+            if others.count_ones() % 2 == 0 {
+                continue;
+            }
+            let mut mu = others;
+            while mu != 0 {
+                let u = mu.trailing_zeros() as usize;
+                mu &= mu - 1;
+                let u_height1 = occ >> u & 1 == 1 && occ >> (u + 16) & 1 == 0;
+                // (c, 1) stays available to O: O may enter c itself at any time
+                let guard = base_guard
+                    | bit(c + 48)
+                    | bit(d + 32)
+                    | bit(d + 48)
+                    | if u_height1 { bit(u + 32) } else { 0 };
+                let reach = pos.stones[1] | (empty & !guard);
+                if !has_line(reach) {
+                    return true;
+                }
+                let rest = others & !(1u64 << u);
+                if rest == 0 || has_line(reach & !(empty & rep(rest))) {
+                    continue;
+                }
+                if zip_odd(occ, rest, lines_within(reach)) {
+                    return true;
+                }
+            }
         }
     }
     false
@@ -839,7 +906,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
         if self.cfg.oddthreat
             && !(self.cfg.maker_breaker && a == 1)
-            && (if self.cfg.oddthreat2 { odd_threat2_wins(pos, self.cfg.xae) } else { odd_threat_wins(pos) })
+            && (if self.cfg.oddthreat2 { odd_threat2_wins(pos, self.cfg.xae) } else { odd_threat_wins(pos) }
+                || (self.cfg.twothreats && two_odd_threats_wins(pos)))
         {
             self.stats.oddthreat_hits += 1;
             return a == 0;
@@ -1161,5 +1229,33 @@ mod twothreat_probe {
             }
         }
         eprintln!("O to move, X wins: {xwins}; caught by rule 5: {caught}; with >=2 odd-threat columns: {two}, of which not caught: {two_missed}");
+    }
+}
+
+#[cfg(test)]
+mod twothreats_tests {
+    use super::*;
+    use crate::tt::{PaperTT, Replace};
+
+    #[test]
+    fn two_odd_threats_sound() {
+        let tt = PaperTT::new(1 << 29, Replace::TwoBig);
+        let mut rng = crate::rng::Rng::new(1234);
+        let (mut claims, mut new_claims) = (0, 0);
+        for _ in 0..1_500_000 {
+            let d = 2 * (10 + rng.below(15) as u32) + 1; // O to move
+            let p = crate::positions::random_position(&mut rng, d);
+            if !two_odd_threats_wins(&p) {
+                continue;
+            }
+            claims += 1;
+            if !odd_threat2_wins(&p, true) {
+                new_claims += 1;
+            }
+            let mut s = Solver::new(&tt, Config { attacker: 0, ..Default::default() });
+            assert!(s.solve(&p).unwrap(), "{}", p.to_string_board());
+        }
+        eprintln!("two-odd-threats claims {claims}, not seen by rule 5 + aftereven: {new_claims}");
+        assert!(claims > 0);
     }
 }

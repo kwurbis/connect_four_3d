@@ -1,0 +1,2 @@
+position,moves_tried,heuristic_first_move_cost,heuristic_total,oracle_cheapest_win,winning_moves
+c4518ec6050c7b73643b,16,1481021,7772270,1481021,7

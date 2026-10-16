@@ -34,3 +34,11 @@ path = "ideas/06-maker-breaker/experiment.rs"
 [[example]]
 name = "pairing"
 path = "ideas/02-pairing-and-zugzwang/experiment.rs"
+
+[[example]]
+name = "ordering_oracle"
+path = "ideas/07-literature/ordering_oracle.rs"
+
+[[example]]
+name = "ordering_policies"
+path = "ideas/07-literature/ordering_policies.rs"
