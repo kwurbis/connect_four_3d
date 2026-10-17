@@ -31,13 +31,19 @@ occupancy gap. Details in `ideas/01-dead-cell-normalization`. Earlier line
 results computed with that key were discarded (`results/line/old_unsound/`)
 and every line result below was recomputed with the fixed key.
 
-STRESS
+Results with the fixed key (`stress_100k.txt`, `stress_parallel_20k.txt`):
+100,000 positions with full rules + tempo key vs plain search, then 20,000
+more that also check the parallel solver on 5,000 of them. No mismatch.
+New unit tests: `ntt::tempo_tests::tempo_key_injective` and
+`tempo_gap_regression`.
 
 ## The line
 
 Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
-`c = x + 4y`; X plays the even-numbered moves.
+`c = x + 4y`; X makes moves 1, 3, 5, …
 
 | prefix (stones) | result | effort (nodes) | time | note |
 |---|---|---|---|---|
-LINE
+| `0fc3484b79a944` (14) | X wins | 1.8·10⁹ | 7.5 min (3 threads) | includes the 16-stone subtree |
+| `0fc3484b79a9` (12) | X wins | trivial | 0 s | X's 13th move threatens; O's reply is forced into the 14-stone position |
+LINE10

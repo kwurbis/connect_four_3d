@@ -116,3 +116,19 @@ refutations.)
   3. Remaining rules: Specialbefore, and White's "threat combinations" (§8.3,
      two half-filled groups sharing an odd square), which give X the Zugzwang
      without a ready-made threat column.
+
+## Only at shallow nodes? (`shallow_line14.txt`)
+
+If the cover search were used only near the top of the tree, one success
+would save a huge subtree and the cost per node would not matter. Measured on
+the 14-stone line position of idea 11 (X wins, about 10⁹ nodes, 1 thread):
+
+| `--allis` | nodes |
+|---|---|
+| 0 | 1,065,867,395 |
+| 30 | 1,065,867,395 (identical: it never fires) |
+| 36 | 1,059,230,004 (−0.6 %) |
+
+The rules only apply late in the game. Positions with fewer than about 36
+stones are never settled statically; the proof has to be searched down to
+40+ stones.

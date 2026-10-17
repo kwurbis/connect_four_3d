@@ -5,7 +5,7 @@
 //! continue with the most expensive one. The ratio sum/max at O nodes is the
 //! effective branching factor of the proof at that level.
 //!
-//! Run: cargo run --release --example proof_shape -- <moves> [min_nodes]
+//! Run: cargo run --release --example proof_shape -- <moves> [min_nodes] [x_budget] [show_stones,...]
 
 use c43d::board::{has_line, Pos};
 use c43d::ntt::{KeyMode, NormTT};
@@ -16,12 +16,18 @@ fn cfg() -> Config {
 }
 
 fn solve(p: &Pos) -> (bool, u64) {
+    let (r, n) = solve_budget(p, 0);
+    (r.unwrap(), n)
+}
+
+/// Solve with a node budget (0 = none); None if the budget ran out.
+fn solve_budget(p: &Pos, budget: u64) -> (Option<bool>, u64) {
     if has_line(p.stones[0]) {
-        return (true, 0);
+        return (Some(true), 0);
     }
     let tt = NormTT::new(1 << 28, KeyMode::Tempo);
-    let mut s = Solver::new(&tt, cfg());
-    let r = s.solve(p).unwrap();
+    let mut s = Solver::new(&tt, Config { node_limit: budget, ..cfg() });
+    let r = s.solve(p);
     (r, s.stats.nodes)
 }
 
@@ -33,17 +39,24 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut moves = args[1].clone();
     let min_nodes: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(100_000);
+    let xbudget: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let show: Vec<u32> = args.get(4).map(|s| s.split(',').filter_map(|v| v.parse().ok()).collect()).unwrap_or_default();
     let mut p = Pos::from_moves(&moves).unwrap();
     let (r, n) = solve(&p);
     println!("root {moves} X wins: {r}, {n} nodes");
     assert!(r, "need an X-win position");
     loop {
         let kids = cells(p.playable());
+        // X nodes: budget per move (losing moves can be very expensive to refute)
+        let budget = if p.side() == 0 { xbudget } else { 0 };
         let mut res: Vec<(usize, bool, u64)> = kids.iter().map(|&c| {
             let q = p.play(c);
-            let (r, n) = solve(&q);
-            (c, r, n)
+            let (r, n) = solve_budget(&q, budget);
+            (c, r.unwrap_or(false), n)
         }).collect();
+        if show.contains(&p.moves) {
+            println!("{}", p.to_string_board());
+        }
         if p.side() == 0 {
             let best = res.iter().filter(|x| x.1).min_by_key(|x| x.2).copied().unwrap();
             let wins = res.iter().filter(|x| x.1).count();

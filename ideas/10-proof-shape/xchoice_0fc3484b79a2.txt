@@ -1,0 +1,6 @@
+col 1: None 400001024 nodes 230.6s
+col 5: Some(true) 27605878 nodes 27.5s
+col 6: Some(true) 71374833 nodes 66.7s
+col d: None 400001024 nodes 258.6s
+col e: None 400001024 nodes 248.3s
+col 0: None 400001024 nodes 302.4s

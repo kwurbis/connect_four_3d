@@ -16,6 +16,8 @@ use std::io::Write;
 use std::time::Instant;
 
 const INF: u64 = u64::MAX / 4;
+/// proof/disproof number of a leaf with a running job: avoided by selection
+const BUSY: u64 = INF / 64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum State {
@@ -39,6 +41,8 @@ pub struct Node {
     /// Attacker nodes (guided mode): further candidate moves, best first,
     /// instantiated only when the existing children look hopeless.
     pub pending: Vec<(Pos, String)>,
+    /// a solver job is currently running on this leaf
+    pub busy: bool,
 }
 
 pub struct Driver<'a, T: Table + ?Sized> {
@@ -125,6 +129,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             budget: 0,
             effort: 0,
             pending: Vec::new(),
+            busy: false,
         };
         if let Some(&r) = self.known.get(&key) {
             n.state = if r { State::Proven } else { State::Disproven };
@@ -145,6 +150,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
         let (pn, dn) = match n.state {
             State::Proven => (0, INF),
             State::Disproven => (INF, 0),
+            State::Unknown if !n.expanded && n.busy => (BUSY, BUSY),
             State::Unknown if !n.expanded => {
                 // effort-weighted leaf numbers: harder leaves look less attractive
                 let w = 1 + (64 - n.effort.leading_zeros() as u64) / 2;
@@ -283,38 +289,87 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
     }
 
     /// Runs until the root is solved or `deadline`. Returns the root state.
+    ///
+    /// Job-level parallelism: up to `threads` distinct leaves are selected
+    /// (a leaf with a running job is marked busy and avoided by selection) and
+    /// solved concurrently by single-threaded solvers on the shared table. If
+    /// only one leaf is available, it gets all threads (ABDADA).
     pub fn run(&mut self, deadline: Option<Instant>, mut progress: impl FnMut(&Self)) -> State {
         let mut last_report = Instant::now();
         while self.nodes[0].state == State::Unknown {
             if deadline.is_some_and(|d| Instant::now() > d) {
                 break;
             }
-            let i = self.select();
-            let n = &self.nodes[i];
-            if n.expanded {
-                self.widen(i);
+            let mut batch: Vec<(usize, u64)> = Vec::new();
+            while batch.len() < self.threads && self.nodes[0].state == State::Unknown {
+                let i = self.select();
+                let n = &self.nodes[i];
+                if n.busy || (n.expanded && n.pending.is_empty()) {
+                    break; // only busy leaves are left
+                }
+                if n.expanded {
+                    self.widen(i);
+                    self.propagate(i);
+                    continue;
+                }
+                if n.budget >= self.expand_after || n.pos.moves < self.expand_moves {
+                    self.expand(i);
+                    self.propagate(i);
+                    continue;
+                }
+                let budget = if n.budget == 0 { self.first_budget } else { n.budget * 2 };
+                self.nodes[i].busy = true;
                 self.propagate(i);
+                batch.push((i, budget));
+            }
+            if batch.is_empty() {
                 continue;
             }
-            if n.budget >= self.expand_after || n.pos.moves < self.expand_moves {
-                self.expand(i);
+            let results: Vec<(Option<bool>, u64)> = if batch.len() == 1 {
+                let (i, budget) = batch[0];
+                let mut cfg = self.cfg;
+                cfg.node_limit = budget / self.threads as u64;
+                let (r, st) = solve_parallel(self.tt, cfg, &self.nodes[i].pos, self.threads, self.busy_depth, deadline);
+                vec![(r, st.nodes)]
+            } else {
+                let tt = self.tt;
+                let jobs: Vec<(Pos, Config)> = batch
+                    .iter()
+                    .map(|&(i, budget)| {
+                        let mut cfg = self.cfg;
+                        cfg.node_limit = budget;
+                        (self.nodes[i].pos, cfg)
+                    })
+                    .collect();
+                std::thread::scope(|sc| {
+                    let hs: Vec<_> = jobs
+                        .iter()
+                        .map(|(pos, cfg)| {
+                            sc.spawn(move || {
+                                let mut s = crate::solver::Solver::new(tt, *cfg);
+                                s.deadline = deadline;
+                                let r = s.solve(pos);
+                                (r, s.stats.nodes)
+                            })
+                        })
+                        .collect();
+                    hs.into_iter().map(|h| h.join().unwrap()).collect()
+                })
+            };
+            for (&(i, budget), (r, nodes)) in batch.iter().zip(results) {
+                self.total_effort += nodes;
+                let n = &mut self.nodes[i];
+                n.busy = false;
+                n.budget = budget;
+                n.effort += nodes;
+                if let Some(r) = r {
+                    if n.state == State::Unknown {
+                        n.state = if r { State::Proven } else { State::Disproven };
+                        self.record(i);
+                    }
+                }
                 self.propagate(i);
-                continue;
             }
-            let budget = if n.budget == 0 { self.first_budget } else { n.budget * 2 };
-            let pos = n.pos;
-            let mut cfg = self.cfg;
-            cfg.node_limit = budget / self.threads as u64;
-            let (r, st) = solve_parallel(self.tt, cfg, &pos, self.threads, self.busy_depth, deadline);
-            self.total_effort += st.nodes;
-            let n = &mut self.nodes[i];
-            n.budget = budget;
-            n.effort += st.nodes;
-            if let Some(r) = r {
-                n.state = if r { State::Proven } else { State::Disproven };
-                self.record(i);
-            }
-            self.propagate(i);
             if last_report.elapsed().as_secs() >= 60 {
                 progress(self);
                 last_report = Instant::now();
@@ -354,11 +409,12 @@ mod tests {
         let mut rng = crate::rng::Rng::new(4);
         for i in 0..40 {
             let p = crate::positions::random_position(&mut rng, 34 + (i % 6));
-            for guided in [false, true] {
+            for (guided, threads) in [(false, 1), (true, 1), (false, 3), (true, 3)] {
                 let tt = NormTT::new(1 << 26, KeyMode::Tempo);
                 let cfg = Config { attacker: 0, pairing: true, ..Default::default() };
                 let mut d = Driver::new(&tt, cfg, p, "");
                 d.guided = guided;
+                d.threads = threads;
                 d.first_budget = 64;
                 d.expand_after = 256;
                 let st = d.run(None, |_| {});
