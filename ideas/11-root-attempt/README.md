@@ -68,10 +68,13 @@ each). Others take more than 3·10⁸ nodes single-threaded.
   once, with no wasted solver jobs at the top of the tree.
 * **Job-level parallelism.** In-node parallel search (ABDADA) on one job
   scaled badly: 3 threads gave a 1.65x speed-up and searched 1.7x more
-  nodes. The driver now selects up to `threads` distinct leaves (a leaf with
-  a running job is marked busy and avoided) and solves them concurrently with
-  single-threaded solvers on the shared table. ABDADA is used only when a
-  single leaf is available.
+  nodes. The driver now runs `threads` workers. Each solves one leaf at a
+  time with a single-threaded solver on the shared table, and as soon as a
+  worker finishes it gets the next most-proving leaf (a leaf with a running
+  job is marked busy and avoided by selection). A first version waited for
+  whole batches of jobs and lost most of the gain to idle threads. ABDADA
+  is used only when a single leaf is available. Throughput: about 1.1·10⁶
+  nodes/s per core, the same as a single solver.
 * **`--guided-from N`**: guided (lazy) widening of X moves only at nodes with
   at least N stones; shallower X nodes get all candidates at once, so
   parallel jobs race to find the cheapest winning move.
