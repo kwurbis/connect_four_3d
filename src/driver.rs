@@ -461,6 +461,17 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
         false
     }
 
+    /// Solver effort spent in the subtree of `i` (DAG nodes reachable from it
+    /// may be counted more than once).
+    fn subtree_effort(&self, i: usize) -> u64 {
+        let n = &self.nodes[i];
+        if n.expanded {
+            n.children.iter().map(|&c| self.subtree_effort(c)).sum::<u64>()
+        } else {
+            n.effort
+        }
+    }
+
     /// Status of the root's children: (moves, state, pn, dn, effort of subtree leaves).
     pub fn summary(&self) -> String {
         let r = &self.nodes[0];
@@ -472,9 +483,16 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             self.nodes.len(),
             self.total_effort as f64
         );
+        // two levels below the root; unknown nodes only below the first level
         for &c in &r.children {
             let n = &self.nodes[c];
-            s += &format!("  {:<20} {:?} pn={} dn={}\n", n.moves, n.state, n.pn, n.dn);
+            s += &format!("  {:<20} {:?} pn={} dn={} effort={:.2e}\n", n.moves, n.state, n.pn.min(BUSY), n.dn.min(BUSY), self.subtree_effort(c) as f64);
+            for &g in &n.children {
+                let m = &self.nodes[g];
+                if m.state == State::Unknown {
+                    s += &format!("    {:<20} pn={} dn={} effort={:.2e}\n", m.moves, m.pn.min(BUSY), m.dn.min(BUSY), self.subtree_effort(g) as f64);
+                }
+            }
         }
         s
     }
