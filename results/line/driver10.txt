@@ -97,3 +97,165 @@
 [2794s] root Unknown pn=216172782113783833 dn=57 dag_nodes=59 effort=1.266e10
   0fc3484b79a          Unknown pn=216172782113783833 dn=57
 
+[2861s] root Unknown pn=216172782113783833 dn=57 dag_nodes=60 effort=1.312e10
+  0fc3484b79a          Unknown pn=216172782113783833 dn=57
+
+[2973s] root Unknown pn=216172782113783833 dn=57 dag_nodes=61 effort=1.373e10
+  0fc3484b79a          Unknown pn=216172782113783833 dn=57
+
+[3046s] root Unknown pn=216172782113783834 dn=58 dag_nodes=61 effort=1.386e10
+  0fc3484b79a          Unknown pn=216172782113783834 dn=58
+
+[3134s] root Unknown pn=216172782113783831 dn=58 dag_nodes=69 effort=1.460e10
+  0fc3484b79a          Unknown pn=216172782113783831 dn=58
+
+[3218s] root Unknown pn=216172782113783831 dn=60 dag_nodes=71 effort=1.480e10
+  0fc3484b79a          Unknown pn=216172782113783831 dn=60
+
+[3281s] root Unknown pn=216172782113783829 dn=68 dag_nodes=73 effort=1.515e10
+  0fc3484b79a          Unknown pn=216172782113783829 dn=68
+
+[3344s] root Unknown pn=216172782113783831 dn=69 dag_nodes=74 effort=1.551e10
+  0fc3484b79a          Unknown pn=216172782113783831 dn=69
+
+[3411s] root Unknown pn=216172782113783832 dn=70 dag_nodes=74 effort=1.575e10
+  0fc3484b79a          Unknown pn=216172782113783832 dn=70
+
+[3491s] root Unknown pn=216172782113783832 dn=59 dag_nodes=75 effort=1.615e10
+  0fc3484b79a          Unknown pn=216172782113783832 dn=59
+
+[3556s] root Unknown pn=216172782113783834 dn=71 dag_nodes=75 effort=1.654e10
+  0fc3484b79a          Unknown pn=216172782113783834 dn=71
+
+[3617s] root Unknown pn=216172782113783831 dn=62 dag_nodes=91 effort=1.682e10
+  0fc3484b79a          Unknown pn=216172782113783831 dn=62
+
+[3720s] root Unknown pn=216172782113783833 dn=64 dag_nodes=91 effort=1.708e10
+  0fc3484b79a          Unknown pn=216172782113783833 dn=64
+
+[3780s] root Unknown pn=144115188075855970 dn=69 dag_nodes=106 effort=1.737e10
+  0fc3484b79a          Unknown pn=144115188075855970 dn=69
+
+[3852s] root Unknown pn=144115188075855971 dn=70 dag_nodes=120 effort=1.789e10
+  0fc3484b79a          Unknown pn=144115188075855971 dn=70
+
+[3914s] root Unknown pn=144115188075855970 dn=70 dag_nodes=123 effort=1.832e10
+  0fc3484b79a          Unknown pn=144115188075855970 dn=70
+
+[3993s] root Unknown pn=144115188075855972 dn=71 dag_nodes=124 effort=1.853e10
+  0fc3484b79a          Unknown pn=144115188075855972 dn=71
+
+[4063s] root Unknown pn=144115188075855971 dn=69 dag_nodes=125 effort=1.877e10
+  0fc3484b79a          Unknown pn=144115188075855971 dn=69
+
+[4127s] root Unknown pn=216172782113783833 dn=64 dag_nodes=126 effort=1.917e10
+  0fc3484b79a          Unknown pn=216172782113783833 dn=64
+
+[4226s] root Unknown pn=144115188075855972 dn=71 dag_nodes=126 effort=1.950e10
+  0fc3484b79a          Unknown pn=144115188075855972 dn=71
+
+[4289s] root Unknown pn=144115188075855968 dn=71 dag_nodes=141 effort=1.999e10
+  0fc3484b79a          Unknown pn=144115188075855968 dn=71
+
+[4352s] root Unknown pn=144115188075855968 dn=72 dag_nodes=141 effort=2.017e10
+  0fc3484b79a          Unknown pn=144115188075855968 dn=72
+
+[4442s] root Unknown pn=144115188075855968 dn=72 dag_nodes=141 effort=2.024e10
+  0fc3484b79a          Unknown pn=144115188075855968 dn=72
+
+[4573s] root Unknown pn=144115188075855969 dn=70 dag_nodes=141 effort=2.064e10
+  0fc3484b79a          Unknown pn=144115188075855969 dn=70
+
+[4662s] root Unknown pn=144115188075855978 dn=69 dag_nodes=156 effort=2.085e10
+  0fc3484b79a          Unknown pn=144115188075855978 dn=69
+
+[4730s] root Unknown pn=144115188075855959 dn=78 dag_nodes=160 effort=2.123e10
+  0fc3484b79a          Unknown pn=144115188075855959 dn=78
+
+[4795s] root Unknown pn=72057594037928106 dn=69 dag_nodes=161 effort=2.165e10
+  0fc3484b79a          Unknown pn=72057594037928106 dn=69
+
+[4868s] root Unknown pn=72057594037928108 dn=71 dag_nodes=161 effort=2.171e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=71
+
+[4950s] root Unknown pn=72057594037928108 dn=71 dag_nodes=161 effort=2.205e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=71
+
+[5048s] root Unknown pn=72057594037928108 dn=68 dag_nodes=162 effort=2.218e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=68
+
+[5113s] root Unknown pn=72057594037928109 dn=72 dag_nodes=162 effort=2.245e10
+  0fc3484b79a          Unknown pn=72057594037928109 dn=72
+
+[5188s] root Unknown pn=72057594037928095 dn=54 dag_nodes=162 effort=2.255e10
+  0fc3484b79a          Unknown pn=72057594037928095 dn=54
+
+[5259s] root Unknown pn=72057594037928094 dn=80 dag_nodes=163 effort=2.270e10
+  0fc3484b79a          Unknown pn=72057594037928094 dn=80
+
+[5322s] root Unknown pn=144115188075855966 dn=68 dag_nodes=164 effort=2.307e10
+  0fc3484b79a          Unknown pn=144115188075855966 dn=68
+
+[5421s] root Unknown pn=144115188075855950 dn=80 dag_nodes=164 effort=2.347e10
+  0fc3484b79a          Unknown pn=144115188075855950 dn=80
+
+[5491s] root Unknown pn=72057594037928098 dn=68 dag_nodes=165 effort=2.380e10
+  0fc3484b79a          Unknown pn=72057594037928098 dn=68
+
+[5567s] root Unknown pn=144115188075855968 dn=70 dag_nodes=165 effort=2.414e10
+  0fc3484b79a          Unknown pn=144115188075855968 dn=70
+
+[5651s] root Unknown pn=144115188075855950 dn=101 dag_nodes=165 effort=2.427e10
+  0fc3484b79a          Unknown pn=144115188075855950 dn=101
+
+[5727s] root Unknown pn=72057594037928098 dn=68 dag_nodes=165 effort=2.454e10
+  0fc3484b79a          Unknown pn=72057594037928098 dn=68
+
+[5790s] root Unknown pn=238 dn=84 dag_nodes=179 effort=2.485e10
+  0fc3484b79a          Unknown pn=238 dn=84
+
+[5853s] root Unknown pn=72057594037928120 dn=67 dag_nodes=195 effort=2.530e10
+  0fc3484b79a          Unknown pn=72057594037928120 dn=67
+
+[5913s] root Unknown pn=72057594037928078 dn=99 dag_nodes=196 effort=2.567e10
+  0fc3484b79a          Unknown pn=72057594037928078 dn=99
+
+[6000s] root Unknown pn=72057594037928079 dn=100 dag_nodes=196 effort=2.604e10
+  0fc3484b79a          Unknown pn=72057594037928079 dn=100
+
+[6117s] root Unknown pn=72057594037928080 dn=101 dag_nodes=196 effort=2.644e10
+  0fc3484b79a          Unknown pn=72057594037928080 dn=101
+
+[6194s] root Unknown pn=72057594037928108 dn=68 dag_nodes=196 effort=2.671e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=68
+
+[6254s] root Unknown pn=72057594037928107 dn=67 dag_nodes=197 effort=2.678e10
+  0fc3484b79a          Unknown pn=72057594037928107 dn=67
+
+[6325s] root Unknown pn=236 dn=94 dag_nodes=201 effort=2.745e10
+  0fc3484b79a          Unknown pn=236 dn=94
+
+[6396s] root Unknown pn=72057594037928079 dn=114 dag_nodes=202 effort=2.785e10
+  0fc3484b79a          Unknown pn=72057594037928079 dn=114
+
+[6521s] root Unknown pn=72057594037928108 dn=84 dag_nodes=202 effort=2.832e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=84
+
+[6658s] root Unknown pn=72057594037928108 dn=68 dag_nodes=202 effort=2.886e10
+  0fc3484b79a          Unknown pn=72057594037928108 dn=68
+
+[6769s] root Unknown pn=72057594037928107 dn=82 dag_nodes=203 effort=2.899e10
+  0fc3484b79a          Unknown pn=72057594037928107 dn=82
+
+[6847s] root Unknown pn=212 dn=97 dag_nodes=235 effort=2.993e10
+  0fc3484b79a          Unknown pn=212 dn=97
+
+[6910s] root Unknown pn=212 dn=97 dag_nodes=235 effort=3.020e10
+  0fc3484b79a          Unknown pn=212 dn=97
+
+[7030s] root Unknown pn=185 dn=115 dag_nodes=235 effort=3.047e10
+  0fc3484b79a          Unknown pn=185 dn=115
+
+[7146s] root Unknown pn=213 dn=83 dag_nodes=235 effort=3.100e10
+  0fc3484b79a          Unknown pn=213 dn=83
+

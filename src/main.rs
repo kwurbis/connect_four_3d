@@ -55,6 +55,7 @@ fn main() {
         "harvest" => harvest(&a),
         "driver" => driver(&a),
         "suite" => suite(&a),
+        "dfpn" => dfpn(&a),
         _ => eprintln!(
             "usage:\n  c43d gen [--dir data] [--from 63] [--to 20] [--count 1000] [--seed 1]\n  \
              c43d bench [--dir data] [--from 63] [--to 20] [--limit 600] [--tt-mb 1024] [--replace twobig] [--claimeven]\n  \
@@ -310,4 +311,22 @@ fn driver(a: &Args) {
         std::io::stdout().flush().unwrap();
     });
     println!("RESULT {:?} for attacker {attacker} after {:.0}s", st, start.elapsed().as_secs_f64());
+}
+
+/// Depth-first proof-number search on one or more positions (moves strings).
+fn dfpn(a: &Args) {
+    use c43d::dfpn::Dfpn;
+    use c43d::ntt::{KeyMode, NormTT};
+    for m in &a.pos {
+        let pos = Pos::from_moves(m).unwrap();
+        let dtt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, KeyMode::Tempo);
+        let mut d = Dfpn::new(config(a, a.get("attacker", 0)), a.get::<usize>("pn-mb", 1024) << 20, &dtt);
+        d.dfs_from = a.get("dfs-from", 65);
+        d.eps = a.get("eps", 0.25);
+        d.node_limit = a.get("limit", 0);
+        d.probe = a.get("dfs-probe", 0);
+        let t = Instant::now();
+        let r = d.solve(&pos);
+        println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+    }
 }

@@ -1,0 +1,325 @@
+//! Depth-first proof-number search (df-pn, Nagai 2002) with the 1+ε trick
+//! (Pawlewicz & Lew 2007).
+//!
+//! Alpha-beta style search commits to the first winning attacker move its
+//! move ordering finds; the cheapest winning move can be orders of magnitude
+//! cheaper (idea 10). Proof-number search instead always works on the child
+//! with the smallest proof number, so it tends to find small proofs. df-pn
+//! keeps the proof and disproof numbers in a transposition table instead of
+//! an explicit tree.
+//!
+//! Static evaluation is the same as in `Solver::search` (immediate wins,
+//! forced moves, the knowledge rules). Positions with at least `dfs_from`
+//! stones are handed to the boolean depth-first solver (with its own table).
+
+use crate::board::{has_line, Pos};
+use crate::ntt::{KeyMode, NormTT};
+use crate::solver::{
+    claimeven_refutes, move_score, odd_threat2_wins, odd_threat_wins, pairing2_refutes, pairing_ae_refutes, pairing_refutes,
+    two_odd_threats_wins, Config, Solver,
+};
+
+pub const INF: u32 = u32::MAX / 4;
+
+/// Table of (pn, dn) per position: 2-way buckets of 32-byte entries
+/// [key: u128][pn: u32, dn: u32, work: u32, used: u32].
+pub struct PnTable {
+    data: Vec<[u128; 2]>,
+    mask: usize,
+}
+
+/// Table key: dead-stone normalised, tempo pooled, symmetry below 24 stones
+/// (the same keys as the depth-first solver's table).
+#[inline]
+pub fn pkey(pos: &Pos) -> u128 {
+    crate::ntt::key_sym(pos, KeyMode::Tempo, pos.moves < 24)
+}
+
+impl PnTable {
+    pub fn new(bytes: usize) -> Self {
+        let n = (bytes / 64).next_power_of_two().max(2);
+        let data = vec![[0u128; 2]; 2 * n];
+        crate::tt::advise_huge_pages(&data[..]);
+        PnTable { data, mask: n - 1 }
+    }
+
+    #[inline]
+    fn idx(&self, key: u128) -> usize {
+        let h = (key as u64) ^ ((key >> 64) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let h = h ^ (h >> 29);
+        2 * (h.wrapping_mul(0xBF58_476D_1CE4_E5B9) >> 17) as usize & (2 * self.mask)
+    }
+
+    pub fn get(&self, key: u128) -> Option<(u32, u32)> {
+        let i = self.idx(key);
+        for j in 0..2 {
+            let e = &self.data[i + j];
+            if e[0] == key && e[1] >> 96 != 0 {
+                return Some((e[1] as u32, (e[1] >> 32) as u32));
+            }
+        }
+        None
+    }
+
+    pub fn put(&mut self, key: u128, pn: u32, dn: u32, work: u32) {
+        let i = self.idx(key);
+        let val = |pn: u32, dn: u32, work: u32| (pn as u128) | (dn as u128) << 32 | (work as u128) << 64 | 1u128 << 96;
+        // proven / disproven entries count as very valuable
+        let worth = |e: &[u128; 2]| {
+            if e[1] >> 96 == 0 {
+                return 0u64;
+            }
+            let (pn, dn, w) = (e[1] as u32, (e[1] >> 32) as u32, (e[1] >> 64) as u32);
+            w as u64 + if pn == 0 || dn == 0 { 1 << 40 } else { 0 }
+        };
+        for j in 0..2 {
+            if self.data[i + j][0] == key {
+                self.data[i + j][1] = val(pn, dn, work);
+                return;
+            }
+        }
+        let new = [key, val(pn, dn, work)];
+        let j = if worth(&self.data[i]) <= worth(&self.data[i + 1]) { 0 } else { 1 };
+        if worth(&new) >= worth(&self.data[i + j]) || self.data[i + j][1] >> 96 == 0 {
+            self.data[i + j] = new;
+        }
+    }
+}
+
+pub struct Dfpn<'a> {
+    pub tt: PnTable,
+    pub cfg: Config,
+    pub nodes: u64,
+    /// 1 + ε threshold trick
+    pub eps: f64,
+    /// positions with at least this many stones go to the depth-first solver
+    pub dfs_from: u32,
+    pub dfs_tt: &'a NormTT,
+    pub dfs_nodes: u64,
+    pub node_limit: u64,
+    /// node budget of the depth-first probe on every new position (0 = off)
+    pub probe: u64,
+}
+
+enum Static {
+    Value(bool),
+    Moves(Vec<usize>),
+}
+
+impl<'a> Dfpn<'a> {
+    pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a NormTT) -> Self {
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0 }
+    }
+
+    /// Static evaluation exactly as in `Solver::search`, or the moves to try.
+    /// With `rules` false the knowledge rules are skipped (used when the
+    /// position is already known to be non-terminal).
+    fn evaluate(&mut self, pos: &Pos, rules: bool) -> Static {
+        let a = self.cfg.attacker;
+        let me = pos.side();
+        let opp = me ^ 1;
+        if has_line(pos.stones[opp]) {
+            return Static::Value(opp == a);
+        }
+        let playable = pos.playable();
+        let thr = pos.threats;
+        if thr[me] & playable != 0 {
+            return Static::Value(me == a);
+        }
+        if pos.moves >= 63 {
+            return Static::Value(false);
+        }
+        let opp_open = thr[opp] & playable;
+        if opp_open != 0 {
+            if opp_open & (opp_open - 1) != 0 || (opp_open << 16) & thr[opp] != 0 {
+                return Static::Value(opp == a);
+            }
+            return Static::Moves(vec![opp_open.trailing_zeros() as usize]);
+        }
+        let cand = playable & !(thr[opp] >> 16);
+        if cand == 0 {
+            return Static::Value(opp == a);
+        }
+        if !has_line(pos.stones[a] | !pos.occ()) {
+            return Static::Value(false);
+        }
+        if !rules {
+            return Static::Moves(self.order(pos, cand, playable));
+        }
+        if self.cfg.claimeven && claimeven_refutes(pos, a) {
+            return Static::Value(false);
+        }
+        if self.cfg.pairing
+            && (if self.cfg.aftereven {
+                pairing_ae_refutes(pos, a)
+            } else if self.cfg.pairing2 > 0 {
+                pairing2_refutes(pos, a, self.cfg.pairing2)
+            } else {
+                pairing_refutes(pos, a)
+            })
+        {
+            return Static::Value(false);
+        }
+        if self.cfg.oddthreat
+            && (if self.cfg.oddthreat2 { odd_threat2_wins(pos, self.cfg.xae) } else { odd_threat_wins(pos) }
+                || (self.cfg.twothreats && two_odd_threats_wins(pos)))
+        {
+            return Static::Value(a == 0);
+        }
+        Static::Moves(self.order(pos, cand, playable))
+    }
+
+    fn order(&self, pos: &Pos, cand: u64, playable: u64) -> Vec<usize> {
+        let mut moves: Vec<(u32, usize)> = Vec::new();
+        let mut c = cand;
+        while c != 0 {
+            let cell = c.trailing_zeros() as usize;
+            c &= c - 1;
+            moves.push((move_score(pos, cell, playable), cell));
+        }
+        moves.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+        moves.into_iter().map(|m| m.1).collect()
+    }
+
+    /// (pn, dn) of a position from the table, or the initial estimate.
+    fn lookup(&self, key: u128) -> (u32, u32) {
+        self.tt.get(key).unwrap_or((1, 1))
+    }
+
+    /// Proves or disproves `pos` (attacker `cfg.attacker`). None if the node
+    /// limit was reached.
+    pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
+        let (pn, dn) = self.mid(pos, INF - 1, INF - 1);
+        if pn == 0 {
+            Some(true)
+        } else if dn == 0 {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    fn mid(&mut self, pos: &Pos, thpn: u32, thdn: u32) -> (u32, u32) {
+        self.nodes += 1;
+        let key = pkey(pos);
+        let start = self.nodes + self.dfs_nodes;
+        let known = self.tt.get(key);
+        if let Some((pn, dn)) = known {
+            if pn == 0 || dn == 0 {
+                return (pn, dn);
+            }
+        }
+        let moves = match self.evaluate(pos, known.is_none()) {
+            Static::Value(r) => {
+                let v = if r { (0, INF) } else { (INF, 0) };
+                self.tt.put(key, v.0, v.1, 1);
+                return v;
+            }
+            Static::Moves(m) => m,
+        };
+        // a new position: a small depth-first probe first
+        if known.is_none() && self.probe > 0 && pos.moves < self.dfs_from {
+            let mut cfg = self.cfg;
+            cfg.node_limit = self.probe;
+            let mut s = Solver::new(self.dfs_tt, cfg);
+            let r = s.solve(pos);
+            self.dfs_nodes += s.stats.nodes;
+            if let Some(r) = r {
+                let v = if r { (0, INF) } else { (INF, 0) };
+                let w = 64 - s.stats.nodes.leading_zeros();
+                self.tt.put(key, v.0, v.1, w);
+                return v;
+            }
+        }
+        if pos.moves >= self.dfs_from {
+            let mut s = Solver::new(self.dfs_tt, self.cfg);
+            let r = s.solve(pos).unwrap();
+            self.dfs_nodes += s.stats.nodes;
+            let v = if r { (0, INF) } else { (INF, 0) };
+            let w = 64 - s.stats.nodes.leading_zeros();
+            self.tt.put(key, v.0, v.1, w);
+            return v;
+        }
+        let or = pos.side() == self.cfg.attacker;
+        let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
+        let keys: Vec<u128> = children.iter().map(|c| pkey(c)).collect();
+        // children's numbers: from the table when present, else the last
+        // value returned by the recursive call (the table may refuse to keep
+        // an entry; re-reading the default would make the search livelock)
+        let mut cn: Vec<(u32, u32)> = keys.iter().map(|&k| self.lookup(k)).collect();
+        loop {
+            for (i, &k) in keys.iter().enumerate() {
+                if let Some(v) = self.tt.get(k) {
+                    cn[i] = v;
+                }
+            }
+            let (mut best, mut b_pn, mut b_dn, mut second) = (0usize, INF, INF, INF);
+            let (mut sum, mut minv) = (0u64, INF);
+            for (i, &(cpn, cdn)) in cn.iter().enumerate() {
+                let (sel, other) = if or { (cpn, cdn) } else { (cdn, cpn) };
+                sum += other as u64;
+                if sel < minv {
+                    second = minv;
+                    minv = sel;
+                    best = i;
+                    b_pn = cpn;
+                    b_dn = cdn;
+                } else if sel < second {
+                    second = sel;
+                }
+            }
+            let sum = sum.min(INF as u64) as u32;
+            let (pn, dn) = if or { (minv, sum) } else { (sum, minv) };
+            let limit_hit = self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit;
+            if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {
+                let w = 64 - (self.nodes + self.dfs_nodes - start).leading_zeros();
+                self.tt.put(key, pn, dn, w);
+                return (pn, dn);
+            }
+            let grow = |v: u32| -> u32 {
+                if v >= INF {
+                    INF
+                } else {
+                    ((v as f64 * (1.0 + self.eps)).ceil() as u64 + 1).min(INF as u64) as u32
+                }
+            };
+            let (cth_pn, cth_dn) = if or {
+                (thpn.min(grow(second)), (thdn as u64 - dn as u64 + b_dn as u64).min(INF as u64 - 1) as u32)
+            } else {
+                ((thpn as u64 - pn as u64 + b_pn as u64).min(INF as u64 - 1) as u32, thdn.min(grow(second)))
+            };
+            let child = children[best];
+            cn[best] = self.mid(&child, cth_pn, cth_dn);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dfpn_matches_solver() {
+        let mut rng = crate::rng::Rng::new(21);
+        for i in 0..300 {
+            let p = crate::positions::random_position(&mut rng, 38 + (i % 16));
+            for attacker in 0..2 {
+                let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+                let tt = NormTT::new(1 << 24, KeyMode::Tempo);
+                let e = Solver::new(&tt, cfg).solve(&p).unwrap();
+                for mode in 0..3 {
+                    let dtt = NormTT::new(1 << 24, KeyMode::Tempo);
+                    // a small table forces replacements (the livelock case)
+                    let mut d = Dfpn::new(cfg, 1 << 16, &dtt);
+                    match mode {
+                        1 => d.dfs_from = 48,
+                        2 => d.probe = 64,
+                        _ => {}
+                    }
+                    let r = d.solve(&p).unwrap();
+                    assert_eq!(r, e, "mode {mode} attacker {attacker}\n{}", p.to_string_board());
+                }
+            }
+        }
+    }
+}
