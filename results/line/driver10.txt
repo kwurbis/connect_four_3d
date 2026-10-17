@@ -46,3 +46,18 @@
 [1417s] root Unknown pn=216172782113783835 dn=44 dag_nodes=32 effort=6.294e9
   0fc3484b79a          Unknown pn=216172782113783835 dn=44
 
+[1504s] root Unknown pn=216172782113783835 dn=44 dag_nodes=33 effort=6.762e9
+  0fc3484b79a          Unknown pn=216172782113783835 dn=44
+
+[1589s] root Unknown pn=216172782113783834 dn=43 dag_nodes=35 effort=7.230e9
+  0fc3484b79a          Unknown pn=216172782113783834 dn=43
+
+[1654s] root Unknown pn=216172782113783833 dn=42 dag_nodes=36 effort=7.783e9
+  0fc3484b79a          Unknown pn=216172782113783833 dn=42
+
+[1719s] root Unknown pn=216172782113783835 dn=44 dag_nodes=36 effort=7.967e9
+  0fc3484b79a          Unknown pn=216172782113783835 dn=44
+
+[1820s] root Unknown pn=216172782113783835 dn=44 dag_nodes=36 effort=8.437e9
+  0fc3484b79a          Unknown pn=216172782113783835 dn=44
+

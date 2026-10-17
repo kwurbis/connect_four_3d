@@ -18,6 +18,7 @@ measured results.
 | 10 | [Shape of X-win proofs](10-proof-shape/) | Many O nodes are forced (b_eff 1). Unforced O nodes have b_eff 1.1–3.5. The cheapest winning X move can be 4x cheaper than the one the solver finds. |
 | 11 | [Solving backwards along a line](11-root-attempt/) | A differential stress test found and fixed a real bug in the tempo key. The line is proven an X win from 14 stones and from 10 stones (see README). Growth near the opening is ~10–15x per two plies. |
 | 12 | [Residual-game isomorphism](12-residual-isomorphism/) | Negative: merges at most 1–2 % more positions before 50 stones. |
+| 13 | [What makes the middle game expensive](13-midgame-structure/) | Proofs are wide: hundreds of thousands of distinct quick X wins at 35–45 stones. Allis' rules settle < 1 %, X's wrong tries cost 2–20 %. |
 
 ## The picture so far
 

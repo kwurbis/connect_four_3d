@@ -53,3 +53,18 @@ c3deb556ed42af701c46e1dc (24 stones, 35 M nodes)
 * **Consequence for the opening.** Near the empty board, O has about 15
   unforced replies, and each needs its own proof. Idea 11 measures what that
   means in practice.
+
+## Where a 12-stone proof spends its nodes (`depth_profile_0fc3484b79a2.txt`)
+
+Proof of `0fc3484b79a2` (12 stones, X wins, 2.8·10⁷ nodes):
+
+| stones | 12–17 | 18–23 | 24–29 | 30–35 | 36–41 | 42–47 | 48–53 | 54–63 |
+|---|---|---|---|---|---|---|---|---|
+| share of nodes | 1 node per level | < 0.01 % | 0.02 % | 0.6 % | 8.6 % | 39.7 % | 43.6 % | 7.5 % |
+
+The proof is a single line down to about 18 stones: O's replies are forced,
+or refuted at once by table hits. After that it widens by about 1.55x per
+ply up to 48 stones. Three quarters of the nodes have 44–53 stones. A rule
+that settled positions at 40 stones would remove about 90 % of this proof,
+but the existing rules only fire around 44–52 stones. Allis' cover search
+fires no earlier either (idea 9).

@@ -158,6 +158,10 @@ pub struct Solver<'a, T: Table + ?Sized> {
     /// Node count at which the innermost probing window aborts.
     local_limit: u64,
     local_abort: bool,
+    /// sampled searched positions with exactly `sample_moves` stones:
+    /// (position, result, nodes of the subtree)
+    pub samples: Vec<(Pos, bool, u64)>,
+    pub sample_moves: u32,
     /// killer moves: last cell that produced a cut, per stone count
     killer: [u8; 64],
 }
@@ -812,7 +816,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, killer: [255; 64] }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64] }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1031,6 +1035,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if use_tt {
             let work = 64 - (self.stats.nodes - start).leading_zeros();
             self.tt.put(key, result, work);
+        }
+        if pos.moves == self.sample_moves && self.samples.len() < 200_000 {
+            self.samples.push((*pos, result, self.stats.nodes - start));
         }
         result
     }

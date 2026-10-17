@@ -62,3 +62,7 @@ path = "ideas/12-residual-isomorphism/experiment.rs"
 [[example]]
 name = "xchoice"
 path = "ideas/10-proof-shape/xchoice.rs"
+
+[[example]]
+name = "midgame"
+path = "ideas/13-midgame-structure/analyze.rs"
