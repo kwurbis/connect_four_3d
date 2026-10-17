@@ -259,3 +259,12 @@
 [7146s] root Unknown pn=213 dn=83 dag_nodes=235 effort=3.100e10
   0fc3484b79a          Unknown pn=213 dn=83
 
+[7258s] root Unknown pn=212 dn=106 dag_nodes=236 effort=3.114e10
+  0fc3484b79a          Unknown pn=212 dn=106
+
+[7319s] root Unknown pn=236 dn=94 dag_nodes=238 effort=3.170e10
+  0fc3484b79a          Unknown pn=236 dn=94
+
+[7391s] root Unknown pn=171 dn=131 dag_nodes=241 effort=3.232e10
+  0fc3484b79a          Unknown pn=171 dn=131
+
