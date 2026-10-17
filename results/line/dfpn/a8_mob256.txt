@@ -1,1 +1,8 @@
   [dfpn] root pn 958 dn 137087, 3407872 calls, 1745073801 probe nodes
+  [dfpn] root pn 1433 dn 210494, 6828032 calls, 3519549946 probe nodes
+  [dfpn] root pn 1793 dn 286738, 10514432 calls, 5359569223 probe nodes
+  [dfpn] root pn 2176 dn 327743, 14028800 calls, 7183632876 probe nodes
+  [dfpn] root pn 2288 dn 355047, 17620992 calls, 8980355387 probe nodes
+  [dfpn] root pn 2513 dn 360181, 21209088 calls, 10830032349 probe nodes
+  [dfpn] root pn 2884 dn 398100, 24649728 calls, 12691046004 probe nodes
+  [dfpn] root pn 2884 dn 398100, 28307456 calls, 14513235777 probe nodes

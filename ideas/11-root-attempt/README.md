@@ -46,7 +46,19 @@ Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
 |---|---|---|---|---|
 | `0fc3484b79a944` (14) | X wins | 1.8·10⁹ | 7.5 min (3 threads) | includes the 16-stone subtree |
 | `0fc3484b79a9` (12) | X wins | trivial | 0 s | X's 13th move threatens; O's reply is forced into the 14-stone position |
-| `0fc3484b79` (10) | running | > 5·10¹⁰ | > 3 h | X's 11th move (column a) is forced, blocking O's threat at (a,0); O then has about 16 replies, each needing its own proof |
+| `0fc3484b79` (10) | 15 of 16 O replies proven | see below | | X's 11th move (column a) is forced, blocking O's threat at (a,0); O then has 16 replies at move 12 |
+
+**The 10-stone position.** The depth-first driver proved 11 of O's 16
+replies at move 12 in about 5 hours, then got stuck on the other five.
+df-pn (idea 14) proved four of them in 7–112 minutes each (7.4·10⁸ to
+1.3·10¹⁰ nodes). The last one, `0fc3484b79a8`, is still running past
+1.5·10¹⁰ nodes.
+
+**Forced moves on the line.** At 5 stones X threatens (8,0), so O's 6th
+move is forced; at 8 stones O threatens (7,0), so X's 9th move is forced; at
+10 stones X's 11th move is forced. From the 4-stone position, O makes real
+choices only at moves 8, 10 and 12.
+
 LINE10
 
 **Independent check of the 14-stone result** (`verify14_plain.txt`): plain
