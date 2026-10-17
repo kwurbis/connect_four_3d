@@ -82,3 +82,19 @@ Tried and rejected: killer moves (+16 % nodes), iterative widening at the
 shallowest X nodes inside a job (3–13x more nodes), table-depth and
 rule-depth cut-offs (no gain), Allis' rules at shallow nodes (never fire
 below 30 stones).
+
+## Is "X does not lose" cheaper to prove?
+
+A proof that O cannot win has the same shape (all O moves at O nodes, one X
+move at X nodes), but X only needs a draw at the leaves. On the 14-stone
+line position, single-threaded:
+
+| question | result | nodes | time |
+|---|---|---|---|
+| can X win? (`--attacker 0`) | yes | 1.07·10⁹ | 735 s |
+| can O win? (`--attacker 1`) | no | 1.57·10⁹ | 803 s |
+
+No. As in the earlier hard-suite measurement, the "O cannot win" direction
+is slightly more expensive. X, the first player, cannot use the
+claimeven-type pairing rules as a defender: with O to move the number of
+empty cells is odd, so one column is always left unpaired.
