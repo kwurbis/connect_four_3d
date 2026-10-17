@@ -105,6 +105,10 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     stopped: bool,
     /// initial proof numbers by mobility instead of (1, 1)
     pub mobility: bool,
+    /// print the root's numbers every `report` seconds (0 = never)
+    pub report: u64,
+    last_report: Option<std::time::Instant>,
+    root_key: u128,
 }
 
 enum Static {
@@ -114,7 +118,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -202,6 +206,8 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     /// Proves or disproves `pos` (attacker `cfg.attacker`). None if the node
     /// limit was reached.
     pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
+        self.root_key = pkey(pos);
+        self.last_report = Some(std::time::Instant::now());
         let (pn, dn) = self.mid(pos, INF - 1, INF - 1);
         if pn == 0 {
             Some(true)
@@ -294,6 +300,15 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             let (pn, dn) = if or { (minv, sum) } else { (sum, minv) };
             if !self.stopped && self.nodes & 1023 == 0 && self.deadline.is_some_and(|d| std::time::Instant::now() > d) {
                 self.stopped = true;
+            }
+            if self.report > 0 && self.nodes & 4095 == 0 {
+                if let Some(t) = self.last_report {
+                    if t.elapsed().as_secs() >= self.report {
+                        let (rp, rd) = self.tt.get(self.root_key).unwrap_or((1, 1));
+                        eprintln!("  [dfpn] root pn {rp} dn {rd}, {} calls, {} probe nodes", self.nodes, self.dfs_nodes);
+                        self.last_report = Some(std::time::Instant::now());
+                    }
+                }
             }
             let limit_hit = self.stopped || (self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit);
             if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {

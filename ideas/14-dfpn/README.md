@@ -49,4 +49,31 @@ of 2 GB.
 Pure df-pn without probes: 5.05 M calls on `c4518…` (fewer than the 6.5 M
 depth-first nodes), but each call is expensive: 31 s against 6 s.
 
-RESULTS2
+### Mobility initialisation (`--mobility`)
+
+New positions start with (1, n) at attacker nodes and (n, 1) at defender
+nodes, where n is the number of candidate moves, instead of (1, 1). Probe 1024:
+
+| position | (1, 1) | mobility |
+|---|---|---|
+| `0fc3484b79a1` | 5.35 M | **1.40 M (1.5 s)** |
+| `0fc3484b79a2` | **7.9 M** | 10.1 M |
+| `c4518ec6050c7b73643b` | 12.2 M | **8.9 M** |
+
+### Why it works
+
+Depth-first search commits to its first winning move in move order. When
+that move is winning but expensive, or losing and expensive to refute, the
+whole cost is paid. df-pn spreads effort over the alternatives and finds a
+cheap proof first. The gain grows toward the opening, because there the
+subtrees behind different moves differ most in size: about 1x at 20–24
+stones, 3–5x at 12 stones, and over 100x on the hardest 12-stone reply.
+
+### Soundness
+
+Proven and disproven values come only from the static evaluation (the same
+rules as the depth-first solver) and exact AND/OR combination; proof numbers
+only steer the search. Probes are depth-first runs with a node limit, and
+only completed probes are used. Keys are the exact normalized keys.
+
+RESULTS3
