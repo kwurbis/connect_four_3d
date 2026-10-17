@@ -299,6 +299,7 @@ fn driver(a: &Args) {
     d.guided = a.flag("guided");
     d.widen_factor = a.get("widen", 64);
     d.expand_moves = a.get("expand-moves", 0);
+    d.guided_from = a.get("guided-from", 0);
     let log: String = a.get("log", "results/driver_log.txt".to_string());
     d.load_log(&log);
     let hours: f64 = a.get("hours", 1.0);

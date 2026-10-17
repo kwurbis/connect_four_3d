@@ -818,6 +818,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
     pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
         // A finished game: whoever just moved may have won.
+        let last = pos.side() ^ 1;
+        if crate::board::has_line(pos.stones[last]) {
+            return Some(last == self.cfg.attacker);
+        }
         let r = self.search(pos);
         if self.aborted { None } else { Some(r) }
     }

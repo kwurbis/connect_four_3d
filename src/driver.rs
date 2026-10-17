@@ -65,6 +65,9 @@ pub struct Driver<'a, T: Table + ?Sized> {
     pub widen_factor: u64,
     /// Nodes with fewer stones are expanded at once (no solver attempt).
     pub expand_moves: u32,
+    /// Guided mode only at nodes with at least this many stones (shallower
+    /// attacker nodes instantiate all candidates at once).
+    pub guided_from: u32,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -84,6 +87,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             guided: false,
             widen_factor: 64,
             expand_moves: 0,
+            guided_from: 0,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -221,6 +225,23 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
         let pos = self.nodes[i].pos;
         let me = pos.side();
         let pl = pos.playable();
+        // Decided positions must never be expanded: the children of a node
+        // whose mover wins at once (or of a finished game) are not real
+        // positions, and the solver does not re-check finished games.
+        let decided = if crate::board::has_line(pos.stones[me ^ 1]) {
+            Some(me ^ 1 == self.cfg.attacker)
+        } else if pos.threats[me] & pl != 0 {
+            Some(me == self.cfg.attacker)
+        } else if pl == 0 {
+            Some(false)
+        } else {
+            None
+        };
+        if let Some(r) = decided {
+            self.nodes[i].state = if r { State::Proven } else { State::Disproven };
+            self.record(i);
+            return;
+        }
         let forced = pos.threats[me ^ 1] & pl;
         let cand = if forced != 0 { forced } else { pl & !(pos.threats[me ^ 1] >> 16) };
         let mut c = if cand == 0 { pl } else { cand };
@@ -241,7 +262,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             })
             .collect();
         self.nodes[i].expanded = true;
-        if self.guided && self.is_or(i) {
+        if self.guided && self.is_or(i) && pos.moves >= self.guided_from {
             let rest = cands.split_off(1);
             self.nodes[i].pending = rest.into_iter().rev().collect(); // pop() yields the best
         }
@@ -421,6 +442,27 @@ mod tests {
                 let tt2 = NormTT::new(1 << 26, KeyMode::Tempo);
                 let r = Solver::new(&tt2, cfg).solve(&p).unwrap();
                 assert_eq!(st == State::Proven, r);
+            }
+        }
+    }
+
+    /// Expanding every node (no solver jobs) must still give the right
+    /// answer, including positions where the mover wins at once.
+    #[test]
+    fn full_expansion_matches_solver() {
+        let mut rng = crate::rng::Rng::new(8);
+        for i in 0..60 {
+            let p = crate::positions::random_position(&mut rng, 52 + (i % 6));
+            for attacker in 0..2 {
+                let tt = NormTT::new(1 << 24, KeyMode::Tempo);
+                let cfg = Config { attacker, ..Default::default() };
+                let mut d = Driver::new(&tt, cfg, p, "");
+                d.expand_moves = 64;
+                d.threads = 2;
+                let st = d.run(None, |_| {});
+                let tt2 = NormTT::new(1 << 24, KeyMode::Tempo);
+                let r = Solver::new(&tt2, cfg).solve(&p).unwrap();
+                assert_eq!(st == State::Proven, r, "attacker {attacker}\n{}", p.to_string_board());
             }
         }
     }

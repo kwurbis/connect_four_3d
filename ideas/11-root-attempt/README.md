@@ -47,3 +47,27 @@ Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
 | `0fc3484b79a944` (14) | X wins | 1.8·10⁹ | 7.5 min (3 threads) | includes the 16-stone subtree |
 | `0fc3484b79a9` (12) | X wins | trivial | 0 s | X's 13th move threatens; O's reply is forced into the 14-stone position |
 LINE10
+
+## Driver improvements made along the way
+
+* **Seeding the table from the log.** Before this, solver jobs re-proved
+  positions the log already knew, because the log was only consulted for DAG
+  nodes.
+* **`--expand-moves N`**: nodes with fewer than N stones are expanded at
+  once, with no wasted solver jobs at the top of the tree.
+* **Job-level parallelism.** In-node parallel search (ABDADA) on one job
+  scaled badly: 3 threads gave a 1.65x speed-up and searched 1.7x more
+  nodes. The driver now selects up to `threads` distinct leaves (a leaf with
+  a running job is marked busy and avoided) and solves them concurrently with
+  single-threaded solvers on the shared table. ABDADA is used only when a
+  single leaf is available.
+* **`--guided-from N`**: guided (lazy) widening of X moves only at nodes with
+  at least N stones; shallower X nodes get all candidates at once, so
+  parallel jobs race to find the cheapest winning move.
+* **Enhanced transposition cutoff** (`--etc 40`): before searching a node's
+  children, look them up in the table.
+
+Tried and rejected: killer moves (+16 % nodes), iterative widening at the
+shallowest X nodes inside a job (3–13x more nodes), table-depth and
+rule-depth cut-offs (no gain), Allis' rules at shallow nodes (never fire
+below 30 stones).
