@@ -72,6 +72,8 @@ pub struct Driver<'a, T: Table + ?Sized> {
     /// depth-first jobs), each with its own proof-number table of `pn_bytes`.
     pub dfpn_probe: u64,
     pub pn_bytes: usize,
+    /// df-pn leaf jobs: initial proof numbers by mobility
+    pub mobility: bool,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -94,6 +96,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             guided_from: 0,
             dfpn_probe: 0,
             pn_bytes: 256 << 20,
+            mobility: false,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -378,13 +381,14 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                 let (tx, rx) = mpsc::channel::<Option<(usize, u64, Pos, Config)>>();
                 job_txs.push(tx);
                 let res_tx = res_tx.clone();
-                let (dfpn_probe, pn_bytes) = (self.dfpn_probe, self.pn_bytes);
+                let (dfpn_probe, pn_bytes, mobility) = (self.dfpn_probe, self.pn_bytes, self.mobility);
                 sc.spawn(move || {
                     while let Ok(Some((i, budget, pos, cfg))) = rx.recv() {
                         if dfpn_probe > 0 {
                             // proof-number search with depth-first probes
                             let mut d = crate::dfpn::Dfpn::new(cfg, pn_bytes, tt);
                             d.probe = dfpn_probe;
+                            d.mobility = mobility;
                             d.node_limit = budget;
                             d.deadline = deadline;
                             let r = d.solve(&pos);

@@ -44,7 +44,7 @@ of 2 GB.
 | `c4518ec6050c7b73643b` (20 stones) | 6.5 M | 12.2 M | **2.6 M** | 3.1 M (16k), 7.7 M (64k), 2.3 M (256k) |
 | `1836787f365ed977a48d` (20 stones) | 71 M | **49 M** | 52 M | 78 M (16k), 66 M (64k), 131 M (256k) |
 | `0fc3484b79a2` (12 stones) | 27.6 M | 7.9 M | **5.7 M** | |
-| `0fc3484b79a1` (12 stones) | > 30 min unfinished | A1_1024 | A1_4096 | |
+| `0fc3484b79a1` (12 stones) | not finished after 30 min (> 10⁹) | **5.3 M (43 s)** | 20.7 M (24 s) | |
 
 Pure df-pn without probes: 5.05 M calls on `c4518…` (fewer than the 6.5 M
 depth-first nodes), but each call is expensive: 31 s against 6 s.

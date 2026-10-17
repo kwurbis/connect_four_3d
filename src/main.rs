@@ -304,6 +304,7 @@ fn driver(a: &Args) {
     d.guided_from = a.get("guided-from", 0);
     d.dfpn_probe = a.get("dfpn-probe", 0);
     d.pn_bytes = a.get::<usize>("pn-mb", 256) << 20;
+    d.mobility = a.flag("mobility");
     let log: String = a.get("log", "results/driver_log.txt".to_string());
     d.load_log(&log);
     let hours: f64 = a.get("hours", 1.0);
@@ -327,6 +328,7 @@ fn dfpn(a: &Args) {
         d.eps = a.get("eps", 0.25);
         d.node_limit = a.get("limit", 0);
         d.probe = a.get("dfs-probe", 0);
+        d.mobility = a.flag("mobility");
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);

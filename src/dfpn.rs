@@ -103,6 +103,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub probe: u64,
     pub deadline: Option<std::time::Instant>,
     stopped: bool,
+    /// initial proof numbers by mobility instead of (1, 1)
+    pub mobility: bool,
 }
 
 enum Static {
@@ -112,7 +114,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -185,9 +187,16 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         moves.into_iter().map(|m| m.1).collect()
     }
 
-    /// (pn, dn) of a position from the table, or the initial estimate.
-    fn lookup(&self, key: u128) -> (u32, u32) {
-        self.tt.get(key).unwrap_or((1, 1))
+    /// Initial estimate by mobility: the side to move at a new position has
+    /// `n` candidate moves; an attacker node needs one of them (pn 1, dn n),
+    /// a defender node all of them (pn n, dn 1).
+    fn initial(&self, pos: &Pos) -> (u32, u32) {
+        let me = pos.side();
+        let opp = me ^ 1;
+        let playable = pos.playable();
+        let forced = pos.threats[opp] & playable;
+        let n = if forced != 0 { 1 } else { (playable & !(pos.threats[opp] >> 16)).count_ones().max(1) };
+        if me == self.cfg.attacker { (1, n) } else { (n, 1) }
     }
 
     /// Proves or disproves `pos` (attacker `cfg.attacker`). None if the node
@@ -255,7 +264,11 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         // children's numbers: from the table when present, else the last
         // value returned by the recursive call (the table may refuse to keep
         // an entry; re-reading the default would make the search livelock)
-        let mut cn: Vec<(u32, u32)> = keys.iter().map(|&k| self.lookup(k)).collect();
+        let mut cn: Vec<(u32, u32)> = keys
+            .iter()
+            .zip(&children)
+            .map(|(&k, c)| self.tt.get(k).unwrap_or_else(|| if self.mobility { self.initial(c) } else { (1, 1) }))
+            .collect();
         loop {
             for (i, &k) in keys.iter().enumerate() {
                 if let Some(v) = self.tt.get(k) {
