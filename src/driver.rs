@@ -59,6 +59,8 @@ pub struct Driver<'a, T: Table + ?Sized> {
     /// Widen an attacker node when its best proof number exceeds this times
     /// the number of children it already has.
     pub widen_factor: u64,
+    /// Nodes with fewer stones are expanded at once (no solver attempt).
+    pub expand_moves: u32,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -77,6 +79,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             total_effort: 0,
             guided: false,
             widen_factor: 64,
+            expand_moves: 0,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -180,11 +183,17 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
     }
 
     fn record(&mut self, i: usize) {
+        if self.nodes[i].expanded {
+            let e: u64 = self.nodes[i].children.iter().map(|&c| self.nodes[c].effort).sum();
+            self.nodes[i].effort = self.nodes[i].effort.max(e);
+        }
         let n = &self.nodes[i];
         self.tt.put(self.tt.key(&n.pos), n.state == State::Proven, 63);
         let m = if n.moves.is_empty() { "-".to_string() } else { n.moves.clone() };
         if let Some(f) = &mut self.log {
-            writeln!(f, "{m} {} {}", self.cfg.attacker, n.state == State::Proven).unwrap();
+            // effort: solver nodes spent on this leaf, or on the children of an expanded node
+            let effort = n.effort;
+            writeln!(f, "{m} {} {} {effort}", self.cfg.attacker, n.state == State::Proven).unwrap();
             f.flush().unwrap();
         }
     }
@@ -287,7 +296,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                 self.propagate(i);
                 continue;
             }
-            if n.budget >= self.expand_after {
+            if n.budget >= self.expand_after || n.pos.moves < self.expand_moves {
                 self.expand(i);
                 self.propagate(i);
                 continue;

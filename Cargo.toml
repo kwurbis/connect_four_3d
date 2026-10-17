@@ -54,3 +54,7 @@ path = "ideas/10-proof-shape/experiment.rs"
 [[example]]
 name = "stress"
 path = "ideas/11-root-attempt/stress.rs"
+
+[[example]]
+name = "residual"
+path = "ideas/12-residual-isomorphism/experiment.rs"

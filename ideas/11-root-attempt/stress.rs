@@ -20,6 +20,7 @@ fn main() {
     let t = Instant::now();
     let tf = [NormTT::new(1 << 28, KeyMode::Tempo), NormTT::new(1 << 28, KeyMode::Tempo)];
     let tp = [NormTT::new(1 << 28, KeyMode::Plain), NormTT::new(1 << 28, KeyMode::Plain)];
+    let tpar = [NormTT::new(1 << 28, KeyMode::Tempo), NormTT::new(1 << 28, KeyMode::Tempo)];
     let mut counts = [0u64; 3];
     let mut mismatches = 0;
     for i in 0..count {
@@ -34,6 +35,14 @@ fn main() {
                 diagnose(&p, a);
                 mismatches += 1;
                 if mismatches >= 5 {
+                    std::process::exit(1);
+                }
+            }
+            // the parallel (ABDADA) solver on a shared table must agree too
+            if i % 4 == 0 {
+                let (r_par, _) = c43d::solver::solve_parallel(&tpar[a], full(a), &p, 3, 64, None);
+                if r_par != Some(r_plain) {
+                    println!("MISMATCH parallel attacker {a} {:?} plain {r_plain} stones {:#x} {:#x}", r_par, p.stones[0], p.stones[1]);
                     std::process::exit(1);
                 }
             }

@@ -48,6 +48,23 @@ playable. Such a move is a pure "pass". The game is the live game plus a pool
 of `t` passes; only `t` matters (the side to move is `(stones − t) mod 2`,
 still determined by the key). ∎
 
+**Implementation bug (found and fixed later).** The first implementation
+marked every `T` cell as occupied in the key. In a column whose cells below
+`T` are not all filled, the run is entirely empty, and marking it occupied
+left a *gap* in the key's occupancy. Both key encodings assume gravity, so
+they were not injective on such occupancies, and two different positions
+could share a key. The theorem was not affected, only the encoding. Fix:
+only "open" columns, where everything below `T` is filled, are pooled. In
+closed columns the run is kept as ordinary empty cells; it is the same in
+every position with the same key.
+
+The bug was found by a differential stress test (`ideas/11-root-attempt/stress.rs`,
+full rules + tempo key vs plain search) on a 40-stone position after about
+30,000 positions. The original test (`tempo_matches_plain`, 3,000 positions)
+missed it. New tests: `ntt::tempo_tests::tempo_key_injective` (equal keys
+imply equal normalized positions up to symmetry, 400,000 positions; it
+catches the old encoding within seconds) and `tempo_gap_regression`.
+
 ## Results
 
 | measurement | plain key | normalized | + tempo pooling |

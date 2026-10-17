@@ -84,6 +84,8 @@ pub struct Config {
     pub allis_max_moves: u32,
     /// enhanced transposition cutoff at nodes with fewer stones
     pub etc_max_moves: u32,
+    /// knowledge rules only at nodes with fewer stones
+    pub rules_max_moves: u32,
     /// Iterative widening at attacker nodes with fewer stones than this.
     pub probe_moves: u32,
     /// Initial node budget per move for iterative widening.
@@ -115,7 +117,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -906,7 +908,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 return r;
             }
         }
-        if self.cfg.pairing
+        let rules = pos.moves < self.cfg.rules_max_moves;
+        if rules
+            && self.cfg.pairing
             && (if self.cfg.aftereven {
                 pairing_ae_refutes(pos, a)
             } else if self.cfg.pairing2 > 0 {
@@ -926,7 +930,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.stats.es_hits += 1;
             return false;
         }
-        if self.cfg.oddthreat
+        if rules
+            && self.cfg.oddthreat
             && !(self.cfg.maker_breaker && a == 1)
             && (if self.cfg.oddthreat2 { odd_threat2_wins(pos, self.cfg.xae) } else { odd_threat_wins(pos) }
                 || (self.cfg.twothreats && two_odd_threats_wins(pos)))
