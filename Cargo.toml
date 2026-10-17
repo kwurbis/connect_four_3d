@@ -50,3 +50,7 @@ path = "ideas/08-bdd/experiment.rs"
 [[example]]
 name = "proof_shape"
 path = "ideas/10-proof-shape/experiment.rs"
+
+[[example]]
+name = "stress"
+path = "ideas/11-root-attempt/stress.rs"

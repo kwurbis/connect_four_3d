@@ -70,8 +70,16 @@ pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64, u32) {
             let t1 = d & (t2 >> 16);
             let t0 = d & (t1 >> 16);
             let td = t3 | t2 | t1 | t0;
-            let t = (td & !occ).count_ones();
-            (occ | td, x & live, (occ & !live) | td, t)
+            // Only columns whose cells below the dead top run are all filled
+            // ("open" columns) are pooled. In the other columns the run is
+            // entirely empty and stays as it is: marking it occupied would
+            // leave a gap below it, and the gravity-based encodings of the
+            // key are not injective on occupancies with gaps.
+            let e = !td & !occ;
+            let closed = (e | (e >> 16) | (e >> 32) | (e >> 48)) & 0xFFFF;
+            let open_t = td & !(closed * 0x0001_0001_0001_0001);
+            let t = (open_t & !occ).count_ones();
+            (occ | open_t, x & live, (occ & !live) | open_t, t)
         }
     }
 }
@@ -268,7 +276,7 @@ impl NormTT {
         let v = vec![0u128; 2 * len + 2];
         let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
-        NormTT { data: v, off, bits, mode, sym_max: 40 }
+        NormTT { data: v, off, bits, mode, sym_max: 24 }
     }
 
     #[inline(always)]
@@ -439,5 +447,42 @@ mod tempo_tests {
             }
         }
         assert!(pooled > 50, "{pooled}");
+    }
+
+    /// Regression: a column with an empty live cell below its dead top run
+    /// used to be encoded with an occupancy gap, colliding with another
+    /// position (found by the differential stress test).
+    #[test]
+    fn tempo_gap_regression() {
+        let p = Pos::from_stones(0xc100ad002ea3ec4, 0x2e034263c14413a);
+        for a in 0..2 {
+            let cfg = Config { attacker: a, ..Default::default() };
+            let tp = NormTT::new(1 << 26, KeyMode::Plain);
+            let tt = NormTT::new(1 << 26, KeyMode::Tempo);
+            assert_eq!(Solver::new(&tp, cfg).solve(&p), Solver::new(&tt, cfg).solve(&p));
+        }
+    }
+
+    /// Equal keys must mean equal normalised positions (up to symmetry).
+    #[test]
+    fn tempo_key_injective() {
+        let mut rng = crate::rng::Rng::new(5);
+        let mut seen: [std::collections::HashMap<u128, (u64, u64, u64, u32)>; 2] = Default::default();
+        let mut pooled = 0;
+        for i in 0..400_000 {
+            let d = 24 + (i % 40) as u32;
+            let p = crate::positions::random_position(&mut rng, d);
+            let (occ, x, n, t) = normalized(&p, KeyMode::Tempo);
+            if t > 0 {
+                pooled += 1;
+            }
+            let canon = (0..8).map(|s| (apply_sym(s, occ), apply_sym(s, x), apply_sym(s, n), t)).min().unwrap();
+            for (m, k, c) in [(0, key(&p, KeyMode::Tempo), canon), (1, key_sym(&p, KeyMode::Tempo, false), (occ, x, n, t))] {
+                if let Some(prev) = seen[m].insert(k, c) {
+                    assert_eq!(prev, c, "key collision\n{}", p.to_string_board());
+                }
+            }
+        }
+        assert!(pooled > 1000, "{pooled}");
     }
 }

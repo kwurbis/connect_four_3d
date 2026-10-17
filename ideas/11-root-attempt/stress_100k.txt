@@ -1,0 +1,133 @@
+1000 positions ok (O wins, draws, X wins) = [496, 8, 496]  [13s]
+2000 positions ok (O wins, draws, X wins) = [1010, 25, 965]  [22s]
+3000 positions ok (O wins, draws, X wins) = [1510, 34, 1456]  [33s]
+4000 positions ok (O wins, draws, X wins) = [2004, 49, 1947]  [43s]
+5000 positions ok (O wins, draws, X wins) = [2517, 64, 2419]  [56s]
+6000 positions ok (O wins, draws, X wins) = [3007, 75, 2918]  [67s]
+7000 positions ok (O wins, draws, X wins) = [3485, 87, 3428]  [75s]
+8000 positions ok (O wins, draws, X wins) = [3977, 100, 3923]  [84s]
+9000 positions ok (O wins, draws, X wins) = [4454, 115, 4431]  [105s]
+10000 positions ok (O wins, draws, X wins) = [4939, 128, 4933]  [114s]
+11000 positions ok (O wins, draws, X wins) = [5418, 146, 5436]  [129s]
+12000 positions ok (O wins, draws, X wins) = [5918, 166, 5916]  [140s]
+13000 positions ok (O wins, draws, X wins) = [6412, 178, 6410]  [150s]
+14000 positions ok (O wins, draws, X wins) = [6902, 189, 6909]  [156s]
+15000 positions ok (O wins, draws, X wins) = [7411, 203, 7386]  [164s]
+16000 positions ok (O wins, draws, X wins) = [7920, 216, 7864]  [170s]
+17000 positions ok (O wins, draws, X wins) = [8392, 228, 8380]  [176s]
+18000 positions ok (O wins, draws, X wins) = [8878, 239, 8883]  [184s]
+19000 positions ok (O wins, draws, X wins) = [9369, 251, 9380]  [190s]
+20000 positions ok (O wins, draws, X wins) = [9838, 266, 9896]  [203s]
+21000 positions ok (O wins, draws, X wins) = [10328, 278, 10394]  [210s]
+22000 positions ok (O wins, draws, X wins) = [10839, 293, 10868]  [220s]
+23000 positions ok (O wins, draws, X wins) = [11331, 301, 11368]  [228s]
+24000 positions ok (O wins, draws, X wins) = [11838, 317, 11845]  [235s]
+25000 positions ok (O wins, draws, X wins) = [12315, 324, 12361]  [245s]
+26000 positions ok (O wins, draws, X wins) = [12800, 337, 12863]  [250s]
+27000 positions ok (O wins, draws, X wins) = [13254, 349, 13397]  [260s]
+28000 positions ok (O wins, draws, X wins) = [13733, 366, 13901]  [267s]
+29000 positions ok (O wins, draws, X wins) = [14223, 381, 14396]  [273s]
+30000 positions ok (O wins, draws, X wins) = [14698, 391, 14911]  [280s]
+MISMATCH attacker 0 full false plain true stones 0xc100ad002ea3ec4 0x2e034263c14413a
+z=3
+. . . . 
+X O O O 
+. O X X 
+. . . . 
+z=2
+. O O . 
+X O X X 
+. X O X 
+O O . . 
+z=1
+. X O X 
+O X X X 
+. X O O 
+O O . . 
+z=0
+. O X O 
+O O X X 
+O X X X 
+X X O . 
+
+  plain+tempo            tempo false  plain-key true
+  pairing                tempo false  plain-key true
+  pairing+aftereven      tempo false  plain-key true
+  oddthreat              tempo false  plain-key true
+  oddthreat2             tempo false  plain-key true
+  oddthreat2+xae         tempo false  plain-key true
+  oddthreat+twothreats   tempo false  plain-key true
+  full                   tempo false  plain-key true
+MISMATCH attacker 1 full true plain false stones 0xc100ad002ea3ec4 0x2e034263c14413a
+z=3
+. . . . 
+X O O O 
+. O X X 
+. . . . 
+z=2
+. O O . 
+X O X X 
+. X O X 
+O O . . 
+z=1
+. X O X 
+O X X X 
+. X O O 
+O O . . 
+z=0
+. O X O 
+O O X X 
+O X X X 
+X X O . 
+
+  plain+tempo            tempo true  plain-key false
+  pairing                tempo true  plain-key false
+  pairing+aftereven      tempo true  plain-key false
+  oddthreat              tempo true  plain-key false
+  oddthreat2             tempo true  plain-key false
+  oddthreat2+xae         tempo true  plain-key false
+  oddthreat+twothreats   tempo true  plain-key false
+  full                   tempo true  plain-key false
+31000 positions ok (O wins, draws, X wins) = [15176, 408, 15416]  [290s]
+32000 positions ok (O wins, draws, X wins) = [15671, 418, 15911]  [297s]
+33000 positions ok (O wins, draws, X wins) = [16180, 427, 16393]  [309s]
+34000 positions ok (O wins, draws, X wins) = [16690, 438, 16872]  [319s]
+35000 positions ok (O wins, draws, X wins) = [17168, 448, 17384]  [327s]
+36000 positions ok (O wins, draws, X wins) = [17690, 458, 17852]  [335s]
+37000 positions ok (O wins, draws, X wins) = [18180, 470, 18350]  [343s]
+38000 positions ok (O wins, draws, X wins) = [18675, 482, 18843]  [351s]
+39000 positions ok (O wins, draws, X wins) = [19179, 496, 19325]  [361s]
+40000 positions ok (O wins, draws, X wins) = [19681, 510, 19809]  [371s]
+41000 positions ok (O wins, draws, X wins) = [20177, 521, 20302]  [379s]
+42000 positions ok (O wins, draws, X wins) = [20636, 534, 20830]  [385s]
+43000 positions ok (O wins, draws, X wins) = [21104, 552, 21344]  [408s]
+44000 positions ok (O wins, draws, X wins) = [21599, 566, 21835]  [417s]
+45000 positions ok (O wins, draws, X wins) = [22104, 574, 22322]  [429s]
+46000 positions ok (O wins, draws, X wins) = [22592, 583, 22825]  [440s]
+47000 positions ok (O wins, draws, X wins) = [23084, 605, 23311]  [453s]
+48000 positions ok (O wins, draws, X wins) = [23590, 617, 23793]  [462s]
+49000 positions ok (O wins, draws, X wins) = [24130, 626, 24244]  [471s]
+50000 positions ok (O wins, draws, X wins) = [24640, 643, 24717]  [477s]
+51000 positions ok (O wins, draws, X wins) = [25118, 655, 25227]  [483s]
+52000 positions ok (O wins, draws, X wins) = [25627, 663, 25710]  [495s]
+53000 positions ok (O wins, draws, X wins) = [26134, 677, 26189]  [508s]
+54000 positions ok (O wins, draws, X wins) = [26619, 689, 26692]  [518s]
+55000 positions ok (O wins, draws, X wins) = [27076, 701, 27223]  [530s]
+56000 positions ok (O wins, draws, X wins) = [27565, 716, 27719]  [535s]
+57000 positions ok (O wins, draws, X wins) = [28079, 730, 28191]  [543s]
+58000 positions ok (O wins, draws, X wins) = [28535, 747, 28718]  [550s]
+59000 positions ok (O wins, draws, X wins) = [29037, 761, 29202]  [563s]
+60000 positions ok (O wins, draws, X wins) = [29533, 773, 29694]  [570s]
+61000 positions ok (O wins, draws, X wins) = [30037, 790, 30173]  [578s]
+62000 positions ok (O wins, draws, X wins) = [30543, 803, 30654]  [586s]
+63000 positions ok (O wins, draws, X wins) = [31032, 809, 31159]  [594s]
+64000 positions ok (O wins, draws, X wins) = [31547, 820, 31633]  [604s]
+65000 positions ok (O wins, draws, X wins) = [32046, 831, 32123]  [612s]
+66000 positions ok (O wins, draws, X wins) = [32547, 845, 32608]  [622s]
+67000 positions ok (O wins, draws, X wins) = [33062, 867, 33071]  [631s]
+68000 positions ok (O wins, draws, X wins) = [33561, 879, 33560]  [637s]
+69000 positions ok (O wins, draws, X wins) = [34036, 891, 34073]  [645s]
+70000 positions ok (O wins, draws, X wins) = [34528, 907, 34565]  [658s]
+71000 positions ok (O wins, draws, X wins) = [35039, 916, 35045]  [668s]
+72000 positions ok (O wins, draws, X wins) = [35558, 925, 35517]  [677s]
+73000 positions ok (O wins, draws, X wins) = [36060, 939, 36001]  [685s]

@@ -82,6 +82,8 @@ pub struct Config {
     /// Allis-style rule evaluation (src/allis.rs) at attacker nodes with fewer
     /// stones than this (0: off).
     pub allis_max_moves: u32,
+    /// enhanced transposition cutoff at nodes with fewer stones
+    pub etc_max_moves: u32,
     /// Iterative widening at attacker nodes with fewer stones than this.
     pub probe_moves: u32,
     /// Initial node budget per move for iterative widening.
@@ -113,7 +115,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -130,6 +132,7 @@ pub struct Stats {
     pub pairing_hits: u64,
     pub oddthreat_hits: u64,
     pub allis_hits: u64,
+    pub etc_hits: u64,
     /// nodes per number of stones on the board
     pub by_moves: [u64; 65],
     /// expanded attacker / defender nodes per number of stones
@@ -956,6 +959,20 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
 
         let want = me == a; // attacker to move: OR node; defender: AND node
+        // Enhanced transposition cutoff: a child already known to give the
+        // cut decides this node without searching.
+        if pos.moves < self.cfg.etc_max_moves && pos.moves + 1 < self.cfg.tt_max_moves {
+            for &(_, cell) in &moves[..n] {
+                let child = pos.play(cell as usize);
+                if self.tt.get(self.tt.key(&child)) == Some(want) {
+                    self.stats.etc_hits += 1;
+                    if use_tt {
+                        self.tt.put(key, want, 1);
+                    }
+                    return want;
+                }
+            }
+        }
         let mut result = !want;
         let kind = (!want) as usize;
         self.stats.expanded[kind] += 1;

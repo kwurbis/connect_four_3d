@@ -90,7 +90,10 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                 if f.len() >= 3 && f[1].parse::<usize>().ok() == Some(self.cfg.attacker) {
                     let m = if f[0] == "-" { "" } else { f[0] };
                     if let Ok(p) = Pos::from_moves(m) {
-                        self.known.insert(self.tt.key(&p), f[2] == "true");
+                        let k = self.tt.key(&p);
+                        self.known.insert(k, f[2] == "true");
+                        // seed the table so that solver jobs reuse logged results
+                        self.tt.put(k, f[2] == "true", 63);
                     }
                 }
             }
@@ -178,6 +181,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
 
     fn record(&mut self, i: usize) {
         let n = &self.nodes[i];
+        self.tt.put(self.tt.key(&n.pos), n.state == State::Proven, 63);
         let m = if n.moves.is_empty() { "-".to_string() } else { n.moves.clone() };
         if let Some(f) = &mut self.log {
             writeln!(f, "{m} {} {}", self.cfg.attacker, n.state == State::Proven).unwrap();

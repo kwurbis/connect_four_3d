@@ -348,6 +348,13 @@ impl Pos {
     }
 
     /// Parses a move sequence of hex column digits ("0".."f"), e.g. "0fc348".
+    /// Position from the two stone sets (side to move from the stone count).
+    pub fn from_stones(x: u64, o: u64) -> Pos {
+        let mut p = Pos { stones: [x, o], threats: [0, 0], moves: (x | o).count_ones() };
+        p.threats = p.recompute_threats();
+        p
+    }
+
     pub fn from_moves(s: &str) -> Result<Pos, String> {
         let mut p = Pos::new();
         for ch in s.chars().filter(|c| !c.is_whitespace()) {
