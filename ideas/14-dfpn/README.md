@@ -76,4 +76,18 @@ rules as the depth-first solver) and exact AND/OR combination; proof numbers
 only steer the search. Probes are depth-first runs with a node limit, and
 only completed probes are used. Keys are the exact normalized keys.
 
-RESULTS3
+### The hard replies of the 10-stone line position
+
+The proof driver with depth-first jobs worked for more than 5 hours on the
+last five of O's 16 replies at move 12 and finished none of them. df-pn
+(probe 1024) did, one process per reply:
+
+| reply | df-pn result | nodes | time |
+|---|---|---|---|
+| `0fc3484b79a0` | X wins | 7.4·10⁸ | 7 min |
+| `0fc3484b79ac` | X wins | 7.7·10⁸ | 7 min |
+| `0fc3484b79a6` | X wins | 8.9·10⁹ | 72 min (mobility) |
+| `0fc3484b79aa` | X wins | 1.3·10¹⁰ | 112 min |
+| `0fc3484b79a8` | running | | |
+
+RESULTS4
