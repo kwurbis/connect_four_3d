@@ -111,6 +111,9 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     root_key: u128,
     depth: u32,
     root_numbers: (u32, u32),
+    /// depth-first probes run / successful
+    pub probes: u64,
+    pub probe_hits: u64,
 }
 
 enum Static {
@@ -120,7 +123,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1) }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -246,7 +249,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             s.deadline = self.deadline;
             let r = s.solve(pos);
             self.dfs_nodes += s.stats.nodes;
+            self.probes += 1;
             if let Some(r) = r {
+                self.probe_hits += 1;
                 let v = if r { (0, INF) } else { (INF, 0) };
                 let w = 64 - s.stats.nodes.leading_zeros();
                 self.tt.put(key, v.0, v.1, w);
@@ -310,7 +315,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 if let Some(t) = self.last_report {
                     if t.elapsed().as_secs() >= self.report {
                         let (rp, rd) = self.root_numbers;
-                        eprintln!("  [dfpn] root pn {rp} dn {rd}, {} calls, {} probe nodes", self.nodes, self.dfs_nodes);
+                        eprintln!("  [dfpn] root pn {rp} dn {rd}, {} calls, {} probe nodes, probes solved {}/{}", self.nodes, self.dfs_nodes, self.probe_hits, self.probes);
                         self.last_report = Some(std::time::Instant::now());
                     }
                 }

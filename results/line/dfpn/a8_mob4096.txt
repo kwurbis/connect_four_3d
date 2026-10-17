@@ -6,3 +6,5 @@
   [dfpn] root pn 1026 dn 156889, 4423680 calls, 11234699623 probe nodes
   [dfpn] root pn 1125 dn 165660, 5177344 calls, 13257900619 probe nodes
   [dfpn] root pn 1186 dn 176065, 5955584 calls, 15208211018 probe nodes
+  [dfpn] root pn 1238 dn 175400, 6770688 calls, 17074084556 probe nodes
+  [dfpn] root pn 1290 dn 178675, 7507968 calls, 19072747342 probe nodes
