@@ -24,9 +24,35 @@ impl std::str::FromStr for Replace {
     }
 }
 
+/// Ask the kernel to back a large table with transparent huge pages (the
+/// tables are probed at random, so 4 KiB pages mean a TLB miss per probe).
+/// Disabled by setting `C43D_NO_THP`.
+pub fn advise_huge_pages<T>(v: &[T]) {
+    #[cfg(target_os = "linux")]
+    {
+        unsafe extern "C" {
+            fn madvise(addr: *mut std::ffi::c_void, len: usize, advice: i32) -> i32;
+        }
+        const MADV_HUGEPAGE: i32 = 14;
+        let bytes = std::mem::size_of_val(v);
+        if bytes < (64 << 20) || std::env::var_os("C43D_NO_THP").is_some() {
+            return;
+        }
+        // align to 2 MiB inside the allocation
+        let start = (v.as_ptr() as usize + (2 << 20) - 1) & !((2 << 20) - 1);
+        let end = (v.as_ptr() as usize + bytes) & !((2 << 20) - 1);
+        if end > start {
+            unsafe {
+                madvise(start as *mut std::ffi::c_void, end - start, MADV_HUGEPAGE);
+            }
+        }
+    }
+}
+
 pub fn zeroed_atomics(n: usize) -> Vec<AtomicU64> {
     // vec![0u64; n] uses calloc: pages are mapped lazily, so this is O(1).
     let mut v = std::mem::ManuallyDrop::new(vec![0u64; n]);
+    advise_huge_pages(&v[..]);
     // SAFETY: AtomicU64 has the same size and alignment as u64.
     unsafe { Vec::from_raw_parts(v.as_mut_ptr() as *mut AtomicU64, v.len(), v.capacity()) }
 }

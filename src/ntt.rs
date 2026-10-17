@@ -274,6 +274,7 @@ impl NormTT {
         let len = 1usize << bits;
         // vec! of zeros goes through calloc: pages are mapped lazily
         let v = vec![0u128; 2 * len + 2];
+        crate::tt::advise_huge_pages(&v[..]);
         let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
         NormTT { data: v, off, bits, mode, sym_max: 24 }

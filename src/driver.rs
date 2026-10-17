@@ -309,95 +309,156 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
         i
     }
 
-    /// Runs until the root is solved or `deadline`. Returns the root state.
-    ///
-    /// Job-level parallelism: up to `threads` distinct leaves are selected
-    /// (a leaf with a running job is marked busy and avoided by selection) and
-    /// solved concurrently by single-threaded solvers on the shared table. If
-    /// only one leaf is available, it gets all threads (ABDADA).
-    pub fn run(&mut self, deadline: Option<Instant>, mut progress: impl FnMut(&Self)) -> State {
-        let mut last_report = Instant::now();
+    /// Picks the next leaf to work on: structural steps (widening,
+    /// expansion) are done on the way. Returns the leaf and its next budget,
+    /// or None if every selectable leaf is busy (or the root is solved).
+    fn next_job(&mut self) -> Option<(usize, u64)> {
         while self.nodes[0].state == State::Unknown {
-            if deadline.is_some_and(|d| Instant::now() > d) {
-                break;
+            let i = self.select();
+            let n = &self.nodes[i];
+            if n.busy || (n.expanded && n.pending.is_empty()) {
+                return None;
             }
-            let mut batch: Vec<(usize, u64)> = Vec::new();
-            while batch.len() < self.threads && self.nodes[0].state == State::Unknown {
-                let i = self.select();
-                let n = &self.nodes[i];
-                if n.busy || (n.expanded && n.pending.is_empty()) {
-                    break; // only busy leaves are left
-                }
-                if n.expanded {
-                    self.widen(i);
-                    self.propagate(i);
-                    continue;
-                }
-                if n.budget >= self.expand_after || n.pos.moves < self.expand_moves {
-                    self.expand(i);
-                    self.propagate(i);
-                    continue;
-                }
-                let budget = if n.budget == 0 { self.first_budget } else { n.budget * 2 };
-                self.nodes[i].busy = true;
+            if n.expanded {
+                self.widen(i);
                 self.propagate(i);
-                batch.push((i, budget));
-            }
-            if batch.is_empty() {
                 continue;
             }
-            let results: Vec<(Option<bool>, u64)> = if batch.len() == 1 {
-                let (i, budget) = batch[0];
-                let mut cfg = self.cfg;
-                cfg.node_limit = budget / self.threads as u64;
-                let (r, st) = solve_parallel(self.tt, cfg, &self.nodes[i].pos, self.threads, self.busy_depth, deadline);
-                vec![(r, st.nodes)]
-            } else {
-                let tt = self.tt;
-                let jobs: Vec<(Pos, Config)> = batch
-                    .iter()
-                    .map(|&(i, budget)| {
-                        let mut cfg = self.cfg;
-                        cfg.node_limit = budget;
-                        (self.nodes[i].pos, cfg)
-                    })
-                    .collect();
-                std::thread::scope(|sc| {
-                    let hs: Vec<_> = jobs
-                        .iter()
-                        .map(|(pos, cfg)| {
-                            sc.spawn(move || {
-                                let mut s = crate::solver::Solver::new(tt, *cfg);
-                                s.deadline = deadline;
-                                let r = s.solve(pos);
-                                (r, s.stats.nodes)
-                            })
-                        })
-                        .collect();
-                    hs.into_iter().map(|h| h.join().unwrap()).collect()
-                })
-            };
-            for (&(i, budget), (r, nodes)) in batch.iter().zip(results) {
-                self.total_effort += nodes;
-                let n = &mut self.nodes[i];
-                n.busy = false;
-                n.budget = budget;
-                n.effort += nodes;
-                if let Some(r) = r {
-                    if n.state == State::Unknown {
-                        n.state = if r { State::Proven } else { State::Disproven };
-                        self.record(i);
-                    }
-                }
+            if n.budget >= self.expand_after || n.pos.moves < self.expand_moves {
+                self.expand(i);
                 self.propagate(i);
+                continue;
             }
-            if last_report.elapsed().as_secs() >= 60 {
-                progress(self);
-                last_report = Instant::now();
+            let budget = if n.budget == 0 { self.first_budget } else { n.budget * 2 };
+            self.nodes[i].busy = true;
+            self.propagate(i);
+            return Some((i, budget));
+        }
+        None
+    }
+
+    fn finish_job(&mut self, i: usize, budget: u64, r: Option<bool>, nodes: u64) {
+        self.total_effort += nodes;
+        let n = &mut self.nodes[i];
+        n.busy = false;
+        n.budget = budget;
+        n.effort += nodes;
+        if let Some(r) = r {
+            if n.state == State::Unknown {
+                n.state = if r { State::Proven } else { State::Disproven };
+                self.record(i);
             }
         }
+        self.propagate(i);
+    }
+
+    /// Runs until the root is solved or `deadline`. Returns the root state.
+    ///
+    /// Job-level parallelism: `threads` workers each solve one leaf at a time
+    /// with a single-threaded solver on the shared table; as soon as a worker
+    /// finishes, its result is applied and it gets the next most-proving leaf
+    /// (leaves with running jobs are marked busy and avoided by selection).
+    /// When no job is running and only one leaf is available, that leaf gets
+    /// all threads (ABDADA).
+    pub fn run(&mut self, deadline: Option<Instant>, mut progress: impl FnMut(&Self)) -> State {
+        use std::sync::mpsc;
+        let mut last_report = Instant::now();
+        let tt = self.tt;
+        let threads = self.threads.max(1);
+        let (res_tx, res_rx) = mpsc::channel::<(usize, u64, Option<bool>, u64)>();
+        let mut job_txs = Vec::new();
+        std::thread::scope(|sc| {
+            for _ in 0..threads {
+                let (tx, rx) = mpsc::channel::<Option<(usize, u64, Pos, Config)>>();
+                job_txs.push(tx);
+                let res_tx = res_tx.clone();
+                sc.spawn(move || {
+                    while let Ok(Some((i, budget, pos, cfg))) = rx.recv() {
+                        let mut s = crate::solver::Solver::new(tt, cfg);
+                        s.deadline = deadline;
+                        let r = s.solve(&pos);
+                        res_tx.send((i, budget, r, s.stats.nodes)).unwrap();
+                    }
+                });
+            }
+            let mut idle: Vec<usize> = (0..threads).collect();
+            let mut running = 0usize;
+            // worker index of each running job is not needed: a finished
+            // worker reports through the shared channel and becomes idle
+            let mut worker_of: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+            loop {
+                let timed_out = deadline.is_some_and(|d| Instant::now() > d);
+                // hand out work
+                while !timed_out && !idle.is_empty() && self.nodes[0].state == State::Unknown {
+                    let Some((i, budget)) = self.next_job() else { break };
+                    if running == 0 && threads > 1 && self.only_leaf(i) {
+                        // a single leaf: all threads on it
+                        let mut cfg = self.cfg;
+                        cfg.node_limit = budget / threads as u64;
+                        let pos = self.nodes[i].pos;
+                        let (r, st) = solve_parallel(self.tt, cfg, &pos, threads, self.busy_depth, deadline);
+                        self.finish_job(i, budget, r, st.nodes);
+                        continue;
+                    }
+                    let w = idle.pop().unwrap();
+                    let mut cfg = self.cfg;
+                    cfg.node_limit = budget;
+                    worker_of.insert(i, w);
+                    job_txs[w].send(Some((i, budget, self.nodes[i].pos, cfg))).unwrap();
+                    running += 1;
+                }
+                if running == 0 {
+                    if self.nodes[0].state != State::Unknown || timed_out {
+                        break;
+                    }
+                    if self.next_job_available() {
+                        continue;
+                    }
+                    break; // nothing left to do (should not happen)
+                }
+                let (i, budget, r, nodes) = res_rx.recv().unwrap();
+                running -= 1;
+                idle.push(worker_of.remove(&i).unwrap());
+                self.finish_job(i, budget, r, nodes);
+                if last_report.elapsed().as_secs() >= 60 {
+                    progress(self);
+                    last_report = Instant::now();
+                }
+            }
+            for tx in &job_txs {
+                let _ = tx.send(None);
+            }
+        });
         progress(self);
         self.nodes[0].state
+    }
+
+    /// Is leaf `i` (just marked busy) the only unsolved leaf reachable by
+    /// selection? Checked by un-marking it and selecting again.
+    fn only_leaf(&mut self, i: usize) -> bool {
+        // cheap approximation: the root itself, or a leaf whose parent chain
+        // has no other unknown children
+        let mut j = i;
+        loop {
+            let ps = self.nodes[j].parents.clone();
+            if ps.is_empty() {
+                return true;
+            }
+            for &p in &ps {
+                let others = self.nodes[p]
+                    .children
+                    .iter()
+                    .any(|&c| c != j && self.nodes[c].state == State::Unknown);
+                if others || !self.nodes[p].pending.is_empty() {
+                    return false;
+                }
+            }
+            j = ps[0];
+        }
+    }
+
+    fn next_job_available(&self) -> bool {
+        false
     }
 
     /// Status of the root's children: (moves, state, pn, dn, effort of subtree leaves).
