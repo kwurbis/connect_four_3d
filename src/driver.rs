@@ -68,6 +68,10 @@ pub struct Driver<'a, T: Table + ?Sized> {
     /// Guided mode only at nodes with at least this many stones (shallower
     /// attacker nodes instantiate all candidates at once).
     pub guided_from: u32,
+    /// Leaf jobs by df-pn with depth-first probes of this size (0: plain
+    /// depth-first jobs), each with its own proof-number table of `pn_bytes`.
+    pub dfpn_probe: u64,
+    pub pn_bytes: usize,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -88,6 +92,8 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             widen_factor: 64,
             expand_moves: 0,
             guided_from: 0,
+            dfpn_probe: 0,
+            pn_bytes: 256 << 20,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -372,8 +378,19 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                 let (tx, rx) = mpsc::channel::<Option<(usize, u64, Pos, Config)>>();
                 job_txs.push(tx);
                 let res_tx = res_tx.clone();
+                let (dfpn_probe, pn_bytes) = (self.dfpn_probe, self.pn_bytes);
                 sc.spawn(move || {
                     while let Ok(Some((i, budget, pos, cfg))) = rx.recv() {
+                        if dfpn_probe > 0 {
+                            // proof-number search with depth-first probes
+                            let mut d = crate::dfpn::Dfpn::new(cfg, pn_bytes, tt);
+                            d.probe = dfpn_probe;
+                            d.node_limit = budget;
+                            d.deadline = deadline;
+                            let r = d.solve(&pos);
+                            res_tx.send((i, budget, r, d.nodes + d.dfs_nodes)).unwrap();
+                            continue;
+                        }
                         let mut s = crate::solver::Solver::new(tt, cfg);
                         s.deadline = deadline;
                         let r = s.solve(&pos);
@@ -509,12 +526,14 @@ mod tests {
         let mut rng = crate::rng::Rng::new(4);
         for i in 0..40 {
             let p = crate::positions::random_position(&mut rng, 34 + (i % 6));
-            for (guided, threads) in [(false, 1), (true, 1), (false, 3), (true, 3)] {
+            for (guided, threads, dfpn) in [(false, 1, 0), (true, 1, 0), (false, 3, 0), (true, 3, 0), (true, 3, 64)] {
                 let tt = NormTT::new(1 << 26, KeyMode::Tempo);
                 let cfg = Config { attacker: 0, pairing: true, ..Default::default() };
                 let mut d = Driver::new(&tt, cfg, p, "");
                 d.guided = guided;
                 d.threads = threads;
+                d.dfpn_probe = dfpn;
+                d.pn_bytes = 1 << 20;
                 d.first_budget = 64;
                 d.expand_after = 256;
                 let st = d.run(None, |_| {});

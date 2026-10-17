@@ -13,10 +13,12 @@
 //! stones are handed to the boolean depth-first solver (with its own table).
 
 use crate::board::{has_line, Pos};
-use crate::ntt::{KeyMode, NormTT};
+use crate::ntt::KeyMode;
+#[cfg(test)]
+use crate::ntt::NormTT;
 use crate::solver::{
     claimeven_refutes, move_score, odd_threat2_wins, odd_threat_wins, pairing2_refutes, pairing_ae_refutes, pairing_refutes,
-    two_odd_threats_wins, Config, Solver,
+    two_odd_threats_wins, Config, Solver, Table,
 };
 
 pub const INF: u32 = u32::MAX / 4;
@@ -86,7 +88,7 @@ impl PnTable {
     }
 }
 
-pub struct Dfpn<'a> {
+pub struct Dfpn<'a, T: Table + ?Sized> {
     pub tt: PnTable,
     pub cfg: Config,
     pub nodes: u64,
@@ -94,11 +96,13 @@ pub struct Dfpn<'a> {
     pub eps: f64,
     /// positions with at least this many stones go to the depth-first solver
     pub dfs_from: u32,
-    pub dfs_tt: &'a NormTT,
+    pub dfs_tt: &'a T,
     pub dfs_nodes: u64,
     pub node_limit: u64,
     /// node budget of the depth-first probe on every new position (0 = off)
     pub probe: u64,
+    pub deadline: Option<std::time::Instant>,
+    stopped: bool,
 }
 
 enum Static {
@@ -106,9 +110,9 @@ enum Static {
     Moves(Vec<usize>),
 }
 
-impl<'a> Dfpn<'a> {
-    pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a NormTT) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0 }
+impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
+    pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -222,6 +226,7 @@ impl<'a> Dfpn<'a> {
             let mut cfg = self.cfg;
             cfg.node_limit = self.probe;
             let mut s = Solver::new(self.dfs_tt, cfg);
+            s.deadline = self.deadline;
             let r = s.solve(pos);
             self.dfs_nodes += s.stats.nodes;
             if let Some(r) = r {
@@ -233,7 +238,11 @@ impl<'a> Dfpn<'a> {
         }
         if pos.moves >= self.dfs_from {
             let mut s = Solver::new(self.dfs_tt, self.cfg);
-            let r = s.solve(pos).unwrap();
+            s.deadline = self.deadline;
+            let Some(r) = s.solve(pos) else {
+                self.stopped = true;
+                return (1, 1);
+            };
             self.dfs_nodes += s.stats.nodes;
             let v = if r { (0, INF) } else { (INF, 0) };
             let w = 64 - s.stats.nodes.leading_zeros();
@@ -270,7 +279,10 @@ impl<'a> Dfpn<'a> {
             }
             let sum = sum.min(INF as u64) as u32;
             let (pn, dn) = if or { (minv, sum) } else { (sum, minv) };
-            let limit_hit = self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit;
+            if !self.stopped && self.nodes & 1023 == 0 && self.deadline.is_some_and(|d| std::time::Instant::now() > d) {
+                self.stopped = true;
+            }
+            let limit_hit = self.stopped || (self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit);
             if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {
                 let w = 64 - (self.nodes + self.dfs_nodes - start).leading_zeros();
                 self.tt.put(key, pn, dn, w);
