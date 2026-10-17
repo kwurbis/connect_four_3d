@@ -86,6 +86,8 @@ pub struct Config {
     pub etc_max_moves: u32,
     /// knowledge rules only at nodes with fewer stones
     pub rules_max_moves: u32,
+    /// killer-move ordering (last cut move per stone count first)
+    pub killer: bool,
     /// Iterative widening at attacker nodes with fewer stones than this.
     pub probe_moves: u32,
     /// Initial node budget per move for iterative widening.
@@ -117,7 +119,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, killer: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -156,6 +158,8 @@ pub struct Solver<'a, T: Table + ?Sized> {
     /// Node count at which the innermost probing window aborts.
     local_limit: u64,
     local_abort: bool,
+    /// killer moves: last cell that produced a cut, per stone count
+    killer: [u8; 64],
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -808,7 +812,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, killer: [255; 64] }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -962,6 +966,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             moves[j] = (s, cell as u8);
             n += 1;
         }
+        if self.cfg.killer {
+            let k = self.killer[pos.moves as usize];
+            if let Some(i) = moves[..n].iter().position(|m| m.1 == k) {
+                moves[..=i].rotate_right(1);
+            }
+        }
 
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
@@ -1002,6 +1012,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if r == want {
                     result = want;
                     self.stats.cut_index_sum[kind] += i as u64 + 1;
+                    self.killer[pos.moves as usize] = cell;
                     break;
                 }
             }
