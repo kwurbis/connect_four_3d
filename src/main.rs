@@ -97,6 +97,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
         "tempo" => {
             let mut t = NormTT::new(mb << 20, KeyMode::Tempo);
             t.sym_max = a.get("sym-max", 24);
+            t.plain_from = a.get("plain-from", 65);
             Box::new(t)
         }
         t => panic!("unknown table {t}"),

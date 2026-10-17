@@ -46,7 +46,18 @@ Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
 |---|---|---|---|---|
 | `0fc3484b79a944` (14) | X wins | 1.8·10⁹ | 7.5 min (3 threads) | includes the 16-stone subtree |
 | `0fc3484b79a9` (12) | X wins | trivial | 0 s | X's 13th move threatens; O's reply is forced into the 14-stone position |
+| `0fc3484b79` (10) | running | > 5·10¹⁰ | > 3 h | X's 11th move (column a) is forced, blocking O's threat at (a,0); O then has about 16 replies, each needing its own proof |
 LINE10
+
+**Independent check of the 14-stone result** (`verify14_plain.txt`): plain
+exact keys (no tempo pooling, no dead-stone normalization) and only the basic
+pairing and odd-threat rules also give X wins (3.3·10⁹ nodes, 24 min).
+
+**The replies at move 12 differ a lot in cost.** One of them
+(`0fc3484b79a2`) is proven by plain single-threaded search in 2.8·10⁷ nodes,
+using X's move in column 5 (`ideas/10-proof-shape/xchoice_0fc3484b79a2.txt`:
+columns 5 and 6 win cheaply, 1, d, e and 0 stay unresolved after 4·10⁸ nodes
+each). Others take more than 3·10⁸ nodes single-threaded.
 
 ## Driver improvements made along the way
 

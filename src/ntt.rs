@@ -262,6 +262,10 @@ pub struct NormTT {
     pub mode: KeyMode,
     /// symmetry canonicalisation only for positions with fewer stones
     pub sym_max: u32,
+    /// positions with at least this many stones use the cheap plain key
+    /// (no normalisation). Plain and tempo keys can share one table: equal
+    /// keys of the two kinds imply identical positions.
+    pub plain_from: u32,
 }
 
 // entry layout: [tag: 128-bits-of-index ... low part] | valid | result | work(6)
@@ -277,7 +281,7 @@ impl NormTT {
         crate::tt::advise_huge_pages(&v[..]);
         let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
-        NormTT { data: v, off, bits, mode, sym_max: 24 }
+        NormTT { data: v, off, bits, mode, sym_max: 24, plain_from: 65 }
     }
 
     #[inline(always)]
@@ -321,6 +325,9 @@ const TAGMASK: u128 = !0xFFu128 | 0x80;
 impl Table for NormTT {
     #[inline(always)]
     fn key(&self, pos: &Pos) -> u128 {
+        if pos.moves >= self.plain_from {
+            return key_sym(pos, KeyMode::Plain, false);
+        }
         key_sym(pos, self.mode, pos.moves < self.sym_max)
     }
     #[inline(always)]
