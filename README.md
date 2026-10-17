@@ -75,11 +75,25 @@ hard suite.
 
 ## Where we stand on solving the game
 
-Not solved. Along a greedy line from Romen's 9-stone position, the
-20-stone position takes 1.7·10⁷ nodes and the 18-stone one 2·10⁹: one to two
-orders of magnitude per two stones removed, so the empty board is far out of
-reach by search alone. The mathematical exploration
-([`ideas/README.md`](ideas/README.md)) shows that counting arguments cannot
-decide the game (drawn boards exist, strategy stealing fails), and that
-parity/follow-up rules are what cut whole subtrees. That is the direction
-with the best chance of turning the exponent.
+Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md)):
+
+* **Proven opening line.** The line `0fc3484b79a94465` is proven an X win
+  from 14 stones (1.8·10⁹ nodes; independently re-checked with plain keys
+  and basic rules), and the 10-stone position is nearly done: X's 11th move
+  is forced, and 13 of O's 16 replies are proven X wins
+  ([`ideas/11-root-attempt`](ideas/11-root-attempt/)).
+* **df-pn beats depth-first search near the opening** by 3–5x at 12 stones,
+  and by over 100x on the hardest position measured. Depth-first search
+  commits to expensive winning moves; proof-number search finds cheap proofs
+  ([`ideas/14-dfpn`](ideas/14-dfpn/)).
+* **Why the game is hard.** Proofs are intrinsically wide in the middle
+  game (hundreds of thousands of distinct quick X wins at 35–45 stones), and
+  no static rule settles positions before about 40 stones
+  ([`ideas/13-midgame-structure`](ideas/13-midgame-structure/),
+  [`ideas/09-allis-rules`](ideas/09-allis-rules/)). Merging by isomorphism
+  ([`ideas/12`](ideas/12-residual-isomorphism/)) and global BDDs
+  ([`ideas/08-bdd`](ideas/08-bdd/)) do not help.
+* **Soundness.** A differential stress test (full rules + tempo key against
+  plain search, 120,000 positions) found and fixed a real bug in the
+  tempo-pooled key. The driver never expands decided positions, and
+  df-pn is tested against the solver in three modes.
