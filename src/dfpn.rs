@@ -109,6 +109,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub report: u64,
     last_report: Option<std::time::Instant>,
     root_key: u128,
+    depth: u32,
+    root_numbers: (u32, u32),
 }
 
 enum Static {
@@ -118,7 +120,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1) }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -298,13 +300,16 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             }
             let sum = sum.min(INF as u64) as u32;
             let (pn, dn) = if or { (minv, sum) } else { (sum, minv) };
+            if self.depth == 0 {
+                self.root_numbers = (pn, dn);
+            }
             if !self.stopped && self.nodes & 1023 == 0 && self.deadline.is_some_and(|d| std::time::Instant::now() > d) {
                 self.stopped = true;
             }
             if self.report > 0 && self.nodes & 4095 == 0 {
                 if let Some(t) = self.last_report {
                     if t.elapsed().as_secs() >= self.report {
-                        let (rp, rd) = self.tt.get(self.root_key).unwrap_or((1, 1));
+                        let (rp, rd) = self.root_numbers;
                         eprintln!("  [dfpn] root pn {rp} dn {rd}, {} calls, {} probe nodes", self.nodes, self.dfs_nodes);
                         self.last_report = Some(std::time::Instant::now());
                     }
@@ -329,7 +334,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 ((thpn as u64 - pn as u64 + b_pn as u64).min(INF as u64 - 1) as u32, thdn.min(grow(second)))
             };
             let child = children[best];
+            self.depth += 1;
             cn[best] = self.mid(&child, cth_pn, cth_dn);
+            self.depth -= 1;
         }
     }
 }
