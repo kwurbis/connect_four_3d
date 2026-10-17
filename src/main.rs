@@ -94,7 +94,11 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
         "paper" => Box::new(PaperTT::new(mb << 20, a.get("replace", Replace::TwoBig))),
         "plain" => Box::new(NormTT::new(mb << 20, KeyMode::Plain)),
         "norm" => Box::new(NormTT::new(mb << 20, KeyMode::Normalized)),
-        "tempo" => Box::new(NormTT::new(mb << 20, KeyMode::Tempo)),
+        "tempo" => {
+            let mut t = NormTT::new(mb << 20, KeyMode::Tempo);
+            t.sym_max = a.get("sym-max", 40);
+            Box::new(t)
+        }
         t => panic!("unknown table {t}"),
     }
 }

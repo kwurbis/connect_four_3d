@@ -86,10 +86,17 @@ pub fn normalized(pos: &Pos, mode: KeyMode) -> (u64, u64, u64, u32) {
 /// bits 112..118, bit 127 set.
 #[inline(always)]
 pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
+    key_sym(pos, mode, true)
+}
+
+/// As `key`; without symmetry canonicalisation when `syms` is false (keys
+/// stay exact, only symmetric positions are no longer merged).
+#[inline(always)]
+pub fn key_sym(pos: &Pos, mode: KeyMode, syms: bool) -> u128 {
     let (occ, x, n, t) = normalized(pos, mode);
     let small = occ.count_ones() <= 40;
-    let os = all_syms(occ);
-    let xs = all_syms(x);
+    let (os, xs) = if syms { (all_syms(occ), all_syms(x)) } else { ([occ; 8], [x; 8]) };
+    let nsym = if syms { 8 } else { 1 };
     let compact = |s: usize| -> u128 {
         let o = os[s];
         let board = xs[s] | (!o & ((o << 16) | 0xFFFF));
@@ -98,7 +105,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
     let mut best = compact(0);
     let mut best_s = 0;
     let mut tie = false;
-    for s in 1..8 {
+    for s in 1..nsym {
         let k = compact(s);
         if k < best {
             best = k;
@@ -115,7 +122,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
         let enc = |s: usize| key_columns(os[s], xs[s], apply_sym(s, n));
         let mut k = enc(best_s);
         if tie {
-            for s in 0..8 {
+            for s in 0..nsym {
                 if s != best_s && compact(s) == best {
                     k = k.min(enc(s));
                 }
@@ -126,7 +133,7 @@ pub fn key(pos: &Pos, mode: KeyMode) -> u128 {
     let nflags = |s: usize| pext(apply_sym(s, n), os[s]);
     let mut nf = nflags(best_s);
     if tie {
-        for s in 0..8 {
+        for s in 0..nsym {
             if s != best_s && compact(s) == best {
                 nf = nf.min(nflags(s));
             }
@@ -245,6 +252,8 @@ pub struct NormTT {
     off: usize,
     bits: u32,
     pub mode: KeyMode,
+    /// symmetry canonicalisation only for positions with fewer stones
+    pub sym_max: u32,
 }
 
 // entry layout: [tag: 128-bits-of-index ... low part] | valid | result | work(6)
@@ -259,7 +268,7 @@ impl NormTT {
         let v = vec![0u128; 2 * len + 2];
         let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
-        NormTT { data: v, off, bits, mode }
+        NormTT { data: v, off, bits, mode, sym_max: 40 }
     }
 
     #[inline(always)]
@@ -303,7 +312,7 @@ const TAGMASK: u128 = !0xFFu128 | 0x80;
 impl Table for NormTT {
     #[inline(always)]
     fn key(&self, pos: &Pos) -> u128 {
-        key(pos, self.mode)
+        key_sym(pos, self.mode, pos.moves < self.sym_max)
     }
     #[inline(always)]
     fn get(&self, key: u128) -> Option<bool> {

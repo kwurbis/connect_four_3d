@@ -46,3 +46,7 @@ path = "ideas/07-literature/ordering_policies.rs"
 [[example]]
 name = "bdd"
 path = "ideas/08-bdd/experiment.rs"
+
+[[example]]
+name = "proof_shape"
+path = "ideas/10-proof-shape/experiment.rs"
