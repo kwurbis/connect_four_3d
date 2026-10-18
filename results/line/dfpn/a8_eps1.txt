@@ -43,3 +43,7 @@
   [dfpn] root pn 1587 dn 253186, 61427712 calls, 80784636001 probe nodes, probes solved 11972102/50125279
   [dfpn] root pn 1587 dn 253186, 62799872 calls, 82661356804 probe nodes, probes solved 12281159/51311467
   [dfpn] root pn 1587 dn 253186, 64065536 calls, 84512124093 probe nodes, probes solved 12488564/52399301
+  [dfpn] root pn 1587 dn 253186, 65351680 calls, 86371016720 probe nodes, probes solved 12732333/53519842
+  [dfpn] root pn 1587 dn 253186, 66560000 calls, 88146945750 probe nodes, probes solved 12938930/54569355
+  [dfpn] root pn 1587 dn 253186, 67784704 calls, 89962743500 probe nodes, probes solved 13125461/55624044
+  [dfpn] root pn 1587 dn 253186, 69066752 calls, 91792632831 probe nodes, probes solved 13357580/56726334

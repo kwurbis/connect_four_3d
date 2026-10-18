@@ -10,3 +10,9 @@
   [dfpn] root pn 181 dn 241913, 27344896 calls, 36484745462 probe nodes, probes solved 7794221/24734440
   [dfpn] root pn 181 dn 241913, 29769728 calls, 39981494540 probe nodes, probes solved 8320582/26914825
   [dfpn] root pn 181 dn 241913, 32116736 calls, 43446273302 probe nodes, probes solved 8807658/29039180
+  [dfpn] root pn 182 dn 330279, 34615296 calls, 46960427998 probe nodes, probes solved 9419648/31304013
+  [dfpn] root pn 499 dn 348685, 37081088 calls, 50475897539 probe nodes, probes solved 9987746/33534332
+  [dfpn] root pn 499 dn 348685, 40255488 calls, 54239415634 probe nodes, probes solved 11297546/36504017
+  [dfpn] root pn 499 dn 348685, 43458560 calls, 57988332661 probe nodes, probes solved 12658455/39500220
+  [dfpn] root pn 499 dn 348685, 45756416 calls, 61612656254 probe nodes, probes solved 13036125/41609972
+  [dfpn] root pn 499 dn 348685, 48140288 calls, 65251567715 probe nodes, probes solved 13492404/43787983
