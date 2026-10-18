@@ -179,6 +179,21 @@ pub const LANES: ([u64; 16], [u64; 16]) = {
 /// Bitmask over line indices of the lines fully contained in `b`.
 #[inline]
 pub fn lines_within(b: u64) -> u128 {
+    // the shifts in 16 vectorizable lanes, then one pext per group
+    let (bases, shifts) = LANES;
+    let mut full = [0u64; 16];
+    for i in 0..16 {
+        let s = shifts[i];
+        full[i] = b & (b >> s) & (b >> (2 * s)) & (b >> (3 * s)) & bases[i];
+    }
+    // groups 0..2 hold 16 lines each, 3..8 four, 9..12 one
+    let lo = pext(full[0], GROUPS[0].0) | pext(full[1], GROUPS[1].0) << 16 | pext(full[2], GROUPS[2].0) << 32 | pext(full[3], GROUPS[3].0) << 48 | pext(full[4], GROUPS[4].0) << 52 | pext(full[5], GROUPS[5].0) << 56 | pext(full[6], GROUPS[6].0) << 60;
+    let hi = pext(full[7], GROUPS[7].0) | pext(full[8], GROUPS[8].0) << 4 | ((full[9] != 0) as u64) << 8 | ((full[10] != 0) as u64) << 9 | ((full[11] != 0) as u64) << 10 | ((full[12] != 0) as u64) << 11;
+    lo as u128 | (hi as u128) << 64
+}
+
+/// Scalar version of `lines_within` (reference for tests and benchmarks).
+pub fn lines_within_scalar(b: u64) -> u128 {
     let mut m = 0u128;
     let mut off = 0;
     for &(base, s) in &GROUPS {
@@ -516,6 +531,8 @@ mod lane_tests {
             let (a, b) = (rng.next(), rng.next());
             let (x, o) = (a & !b, b & !a);
             assert_eq!(threat_cells(x), threat_cells_scalar(x));
+            assert_eq!(lines_within(x), lines_within_scalar(x));
+            assert_eq!(lines_within(!o), lines_within_scalar(!o));
             // live cells: union of the lines that do not hold both colours
             let mut live = 0u64;
             for &l in &geo().lines {

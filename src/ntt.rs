@@ -212,9 +212,41 @@ fn column_major(b: u64) -> u64 {
     }
 }
 
-/// Exact per-column encoding (121 states per column) of (occupancy, X, neutral).
+/// Exact per-column encoding (121 states per column) of (occupancy, X,
+/// neutral): column c gets the code sum_z 3^z (occ_z + x_z + 2 n_z) in bits
+/// 7c..7c+6 (equal to the table code of `key_columns_table`, see the test).
+/// All 16 columns are computed at once in byte lanes.
 #[inline(always)]
 fn key_columns(occ: u64, x: u64, n: u64) -> u128 {
+    #[cfg(target_feature = "bmi2")]
+    {
+        use std::arch::x86_64::{_pdep_u64, _pext_u64};
+        const B: u64 = 0x0101_0101_0101_0101;
+        // digit per cell: empty 0, O 1, X 2, neutral 3 = b0 + 2 b1
+        let b0 = occ & !x;
+        let b1 = x | n;
+        let (mut lo, mut hi) = (0u64, 0u64);
+        let mut w = 1u64;
+        for z in 0..4 {
+            let (p0, p1) = ((b0 >> (16 * z)) & 0xFFFF, (b1 >> (16 * z)) & 0xFFFF);
+            // SAFETY: guarded by the target feature
+            unsafe {
+                lo += w * (_pdep_u64(p0 & 0xFF, B) + 2 * _pdep_u64(p1 & 0xFF, B));
+                hi += w * (_pdep_u64(p0 >> 8, B) + 2 * _pdep_u64(p1 >> 8, B));
+            }
+            w *= 3;
+        }
+        // SAFETY: guarded by the target feature
+        let (l, h) = unsafe { (_pext_u64(lo, 0x7F7F_7F7F_7F7F_7F7F), _pext_u64(hi, 0x7F7F_7F7F_7F7F_7F7F)) };
+        l as u128 | (h as u128) << 56
+    }
+    #[cfg(not(target_feature = "bmi2"))]
+    key_columns_table(occ, x, n)
+}
+
+/// Table version of `key_columns`.
+#[cfg_attr(target_feature = "bmi2", allow(dead_code))]
+fn key_columns_table(occ: u64, x: u64, n: u64) -> u128 {
     let (o, x, n) = (column_major(occ), column_major(x), column_major(n));
     let tab = code_table();
     let mut k = 0u128;
@@ -241,6 +273,22 @@ fn pext(v: u64, mask: u64) -> u64 {
             m &= m - 1;
         }
         r
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn key_columns_matches_table() {
+    let mut rng = crate::rng::Rng::new(4);
+    for i in 0..300_000 {
+        let p = crate::positions::random_position(&mut rng, (i % 61) as u32);
+        for mode in [KeyMode::Plain, KeyMode::Normalized, KeyMode::Tempo] {
+            let (occ, x, n, _) = normalized(&p, mode);
+            for s in 0..8 {
+                let (o, xx, nn) = (apply_sym(s, occ), apply_sym(s, x), apply_sym(s, n));
+                assert_eq!(key_columns(o, xx, nn), key_columns_table(o, xx, nn));
+            }
+        }
     }
 }
 

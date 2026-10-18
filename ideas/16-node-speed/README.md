@@ -24,8 +24,17 @@ search bookkeeping.
   shifts: 87 → 17 ns and 74 → 14 ns (`bench.rs`, example `kernel_bench`).
   Test `board::lane_tests`.
 
-Together: 10.9 → 8.8·10⁹ instructions on the profile run, and wall time
-1.07–1.27x better on three benchmark positions with identical node counts.
+* **Table-free column key** (`ntt::key_columns`): the 121-state column
+  code equals Σ_z 3^z (occupied_z + X_z + 2·neutral_z), computed for all 16
+  columns at once in byte lanes (`pdep`) and packed with `pext`.
+  Bit-identical to the table version (test `key_columns_matches_table`,
+  300,000 positions × 3 key modes × 8 symmetries), so checkpoints stay
+  valid.
+* **Vectorized `lines_within`**: 37.6 → 11.8 ns.
+
+Together: 10.9 → 6.4·10⁹ instructions (−41 %) on the profile run; wall
+time about 1.3x better on the benchmark positions, with identical node
+counts.
 Soundness: full test suite plus the differential stress test (20,000
 positions, full rules + tempo table against plain search, no mismatch).
 

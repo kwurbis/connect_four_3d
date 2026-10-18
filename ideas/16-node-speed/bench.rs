@@ -84,6 +84,13 @@ fn main() {
         let t = Instant::now();
         for _ in 0..200 { for &(x, _) in &ps { a ^= c43d::board::threat_cells(black_box(x)); } }
         let t6 = t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        for _ in 0..200 { for &(x, o) in &ps { a ^= c43d::board::lines_within_scalar(black_box(!o)) as u64; } }
+        let t9 = t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        for _ in 0..200 { for &(x, o) in &ps { a ^= c43d::board::lines_within(black_box(!o)) as u64 ^ x; } }
+        let t10 = t.elapsed().as_secs_f64();
+        println!("         lines_within {:.2} ns -> {:.2} ns", t9 / n * 1e9, t10 / n * 1e9);
         println!("         threat_cells {:.2} ns -> {:.2} ns", t5 / n * 1e9, t6 / n * 1e9);
         println!("round {round}: has_line {:.2} ns -> {:.2} ns | live_cells {:.2} ns -> {:.2} ns  ({a})", t1 / n * 1e9, t2 / n * 1e9, t3 / n * 1e9, t4 / n * 1e9);
     }
