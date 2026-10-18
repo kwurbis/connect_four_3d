@@ -14,3 +14,12 @@
   [dfpn] root pn 433 dn 56286, 37085184 calls, 48772987866 probe nodes, probes solved 9705188/32430186
   [dfpn] root pn 433 dn 56286, 39419904 calls, 51893756481 probe nodes, probes solved 10326094/34514368
 seeded 266 logged results
+  [dfpn] root pn 133 dn 9758, 1929216 calls, 2562768828 probe nodes, probes solved 471282/1676682
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:133/2272 d:138/60 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:142/58 c:169/175 f:176/58 4:148/2025 8:173/187
+  [dfpn] checkpoint written (16.9s)
+  [dfpn] root pn 133 dn 9758, 3141632 calls, 4027624195 probe nodes, probes solved 841239/2726952
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:133/2272 d:138/60 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:142/58 c:169/175 f:176/58 4:148/2025 8:173/187
+  [dfpn] checkpoint written (15.5s)
+  [dfpn] root pn 133 dn 9758, 4526080 calls, 5739563463 probe nodes, probes solved 1268068/3942136
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:133/2272 d:138/60 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:142/58 c:169/175 f:176/58 4:148/2025 8:173/187
+  [dfpn] checkpoint written (13.3s)

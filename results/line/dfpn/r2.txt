@@ -1,1 +1,10 @@
 seeded 266 logged results
+  [dfpn] root pn 139 dn 41168, 1781760 calls, 2669399276 probe nodes, probes solved 336076/1610003
+         children pn/dn 1:186/54 5:183/93 6:166/12394 9:172/246 a:139/85 d:185/54 e:185/58 0:181/2930 2:188/16 3:187/16 7:189/56 8:181/5929 b:424/57 c:181/1725 f:186/16 4:166/17439
+  [dfpn] checkpoint written (16.2s)
+  [dfpn] root pn 166 dn 46528, 2912256 calls, 4256584556 probe nodes, probes solved 621667/2640135
+         children pn/dn 1:186/54 5:183/93 6:166/12394 9:172/246 a:499/5445 d:185/54 e:185/58 0:181/2930 2:188/16 3:187/16 7:189/56 8:181/5929 b:424/57 c:181/1725 f:186/16 4:166/17439
+  [dfpn] checkpoint written (15.6s)
+  [dfpn] root pn 166 dn 46528, 4440064 calls, 6126597849 probe nodes, probes solved 1171327/4034763
+         children pn/dn 1:186/54 5:183/93 6:166/12394 9:172/246 a:499/5445 d:185/54 e:185/58 0:181/2930 2:188/16 3:187/16 7:189/56 8:181/5929 b:424/57 c:181/1725 f:186/16 4:166/17439
+  [dfpn] checkpoint written (12.8s)
