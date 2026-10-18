@@ -205,7 +205,7 @@ pub fn lines_within_scalar(b: u64) -> u128 {
 }
 
 #[inline(always)]
-fn pext(v: u64, mask: u64) -> u64 {
+pub fn pext(v: u64, mask: u64) -> u64 {
     #[cfg(target_feature = "bmi2")]
     {
         // SAFETY: guarded by the target feature.

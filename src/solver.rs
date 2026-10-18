@@ -384,7 +384,6 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
     if pos.side() != 1 {
         return false;
     }
-    rc(7);
     let occ = pos.occ();
     let empty = !occ;
     let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
@@ -417,9 +416,7 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
             if !zip_feasible(occ, others, rem & !max_cover) {
                 continue;
             }
-            rc(2);
             if zip_ae(pos, 1, occ, others, rem, guard, max_cover) {
-                rc(3);
                 return true;
             }
             continue;
@@ -430,10 +427,8 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
         if has_line(reach & !(empty & rep(others))) {
             continue;
         }
-        rc(4);
         let rem = lines_within(reach);
         if zip_feasible(occ, others, rem) && zip_odd(occ, others, rem) {
-            rc(5);
             return true;
         }
     }
@@ -556,6 +551,52 @@ fn aftereven_covers(pos: &Pos, attacker: usize, guard: u64, lines: u128) -> bool
 /// Mask of attacker lines refuted by aftereven (see `aftereven_covers`).
 fn aftereven_refuted(pos: &Pos, attacker: usize, guard: u64) -> u128 {
     let g = geo();
+    let tab = aftereven_table();
+    let empty = !pos.occ();
+    let mut dl = lines_within(pos.stones[attacker ^ 1] | (empty & guard));
+    let mut all = 0u128;
+    while dl != 0 {
+        let li = dl.trailing_zeros() as usize;
+        dl &= dl - 1;
+        // attacker lines with a cell above every empty cell of the defender
+        // line (a full defender line, subset 0, refutes nothing here)
+        let sub = crate::board::pext(empty, g.lines[li]) as usize;
+        if sub != 0 {
+            all |= tab[li][sub];
+        }
+    }
+    all
+}
+
+/// For every line and every subset of its 4 cells (in the order of the
+/// line's bits): the attacker lines that have a cell above each cell of the
+/// subset.
+fn aftereven_table() -> &'static Vec<[u128; 16]> {
+    static T: std::sync::OnceLock<Vec<[u128; 16]>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let g = geo();
+        g.lines
+            .iter()
+            .map(|&l| {
+                let cells: Vec<usize> = (0..64).filter(|&c| l >> c & 1 != 0).collect();
+                let mut t = [!0u128; 16];
+                for (sub, e) in t.iter_mut().enumerate() {
+                    for (i, &c) in cells.iter().enumerate() {
+                        if sub >> i & 1 != 0 {
+                            *e &= g.col_above_mask[c & 15][(c >> 4) + 1];
+                        }
+                    }
+                }
+                t
+            })
+            .collect()
+    })
+}
+
+/// Loop version of `aftereven_refuted` (reference for the test).
+#[cfg(test)]
+fn aftereven_refuted_loop(pos: &Pos, attacker: usize, guard: u64) -> u128 {
+    let g = geo();
     let empty = !pos.occ();
     let mut dl = lines_within(pos.stones[attacker ^ 1] | (empty & guard));
     let mut all = 0u128;
@@ -566,7 +607,6 @@ fn aftereven_refuted(pos: &Pos, attacker: usize, guard: u64) -> u128 {
         if gs == 0 {
             continue;
         }
-        // attacker lines with a cell above every empty cell of the defender line
         let mut refuted = !0u128;
         while gs != 0 {
             let c = gs.trailing_zeros() as usize;
@@ -578,10 +618,17 @@ fn aftereven_refuted(pos: &Pos, attacker: usize, guard: u64) -> u128 {
     all
 }
 
-pub static RULE_CNT: [std::sync::atomic::AtomicU64; 8] = [const { std::sync::atomic::AtomicU64::new(0) }; 8];
-#[inline(always)]
-fn rc(i: usize) {
-    RULE_CNT[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+#[cfg(test)]
+#[test]
+fn aftereven_table_matches_loop() {
+    let mut rng = crate::rng::Rng::new(6);
+    for i in 0..100_000 {
+        let p = crate::positions::random_position(&mut rng, 20 + (i % 40) as u32);
+        let guard = rng.next() & !p.occ();
+        for a in 0..2 {
+            assert_eq!(aftereven_refuted(&p, a, guard), aftereven_refuted_loop(&p, a, guard));
+        }
+    }
 }
 
 /// Pairing test extended with aftereven refutations.
@@ -589,7 +636,6 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
     if pos.side() != attacker || pos.moves & 1 != 0 {
         return false;
     }
-    rc(6);
     let occ = pos.occ();
     let empty = !occ;
     let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
@@ -617,12 +663,7 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
     if !zip_feasible(occ, odd, rem & !max_cover) {
         return false;
     }
-    rc(0);
-    let r = zip_ae(pos, attacker, occ, odd, rem, guard, max_cover);
-    if r {
-        rc(1);
-    }
-    r
+    zip_ae(pos, attacker, occ, odd, rem, guard, max_cover)
 }
 
 #[cfg(test)]
