@@ -73,6 +73,19 @@ remove another ~45 % of the nodes at difficulty 31–32:
 Parallel search: ABDADA with a shared table, 4 threads 3.3x faster on the
 hard suite.
 
+**Current state (October 18, same benchmark positions, same binary,
+single thread, measured while four proof jobs used the other cores):**
+
+| | Romen's configuration | all rules + tempo table, before idea 16 | all rules + tempo table, now |
+|---|---|---|---|
+| difficulty 32, 300 positions | 106.8 M nodes, 29.7 s | 27.2 M nodes, 13.3 s | 27.2 M nodes, **9.4 s** |
+| difficulty 30, 100 positions | 200.0 M nodes, 54.2 s | 57.2 M nodes, 28.5 s | 57.2 M nodes, **20.7 s** |
+| time per node | 271–278 ns | 490–498 ns | 346–361 ns |
+
+3.5–3.9x fewer nodes and 2.6–3.2x less time than Romen's algorithm on
+the same machine. For positions near the opening, df-pn with probes adds a
+further 3–100x over depth-first search (idea 14).
+
 ## Where we stand on solving the game
 
 Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md)):
