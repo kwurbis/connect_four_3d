@@ -367,6 +367,8 @@ fn dfpn(a: &Args) {
         d.probe_levels = a.get("probe-levels", 1);
         d.probe_min = a.get("probe-min", 0);
         d.seed = a.get("seed", 0);
+        d.checkpoint = a.opts.get("checkpoint").cloned();
+        d.checkpoint_secs = a.get("checkpoint-secs", 1800);
         // --heur file: 26 weights (side 0 then side 1: bias, 12 features)
         if let Some(path) = a.opts.get("heur") {
             let v: Vec<f64> = std::fs::read_to_string(path).unwrap().split_whitespace().map(|t| t.parse().unwrap()).collect();
@@ -390,6 +392,11 @@ fn dfpn(a: &Args) {
             }
             for (s, h) in d.rule_hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
                 println!("  stones {s:2}: rule checks {:11} pairing {:6.3}% odd threat {:6.3}%", h[0], 100.0 * h[1] as f64 / h[0] as f64, 100.0 * h[2] as f64 / h[0] as f64);
+            }
+            let mut below = 0u64;
+            for (s, &n) in d.node_hist.iter().enumerate().filter(|(_, n)| **n > 0) {
+                below += n;
+                println!("  stones {s:2}: probe nodes {n:11}, cumulative {:5.1}%", 100.0 * below as f64 / d.dfs_nodes as f64);
             }
         }
     }

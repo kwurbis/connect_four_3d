@@ -94,6 +94,35 @@ impl PnTable {
         2 * (h.wrapping_mul(0xBF58_476D_1CE4_E5B9) >> 17) as usize & (2 * self.mask)
     }
 
+    fn bytes(&self) -> &[u8] {
+        // SAFETY: plain integers, no padding
+        unsafe { std::slice::from_raw_parts(self.data.as_ptr() as *const u8, self.data.len() * 32) }
+    }
+
+    /// Writes the table to `path` (via a temporary file and a rename, so a
+    /// crash during the write leaves the previous checkpoint intact).
+    pub fn save(&self, path: &str) -> std::io::Result<()> {
+        use std::io::Write;
+        let tmp = format!("{path}.tmp");
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(self.bytes())?;
+        f.sync_all()?;
+        std::fs::rename(tmp, path)
+    }
+
+    /// Reads a table written by `save`; false if the file is missing or has
+    /// a different size.
+    pub fn load(&mut self, path: &str) -> bool {
+        use std::io::Read;
+        let Ok(mut f) = std::fs::File::open(path) else { return false };
+        if f.metadata().map(|m| m.len()).unwrap_or(0) != self.data.len() as u64 * 32 {
+            return false;
+        }
+        // SAFETY: plain integers; every bit pattern is valid
+        let buf = unsafe { std::slice::from_raw_parts_mut(self.data.as_mut_ptr() as *mut u8, self.data.len() * 32) };
+        f.read_exact(buf).is_ok()
+    }
+
     pub fn get(&self, key: u128) -> Option<(u32, u32)> {
         let i = self.idx(key);
         for j in 0..2 {
@@ -175,6 +204,12 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub report: u64,
     last_report: Option<std::time::Instant>,
     root_key: u128,
+    /// root children (column, key) for reports
+    root_children: Vec<(usize, u128)>,
+    /// checkpoint file of the proof-number table (resumed from if present)
+    pub checkpoint: Option<String>,
+    pub checkpoint_secs: u64,
+    last_checkpoint: Option<std::time::Instant>,
     depth: u32,
     root_numbers: (u32, u32),
     /// depth-first probes run / successful
@@ -191,6 +226,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     /// per stone count, summed over probes: rule checks, pairing and
     /// odd-threat hits
     pub rule_hist: Vec<[u64; 3]>,
+    /// probe nodes per stone count
+    pub node_hist: Vec<u64>,
     /// learned initial numbers: per side to move, bias then one weight per
     /// `pn_features` entry, a logistic model of P(X wins); scale K
     pub heur: Option<([[f64; 13]; 2], f64)>,
@@ -209,7 +246,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -317,6 +354,20 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         if me == self.cfg.attacker { (1, n) } else { (n, 1) }
     }
 
+    fn save_checkpoint(&mut self) {
+        if let Some(path) = &self.checkpoint {
+            let t = std::time::Instant::now();
+            match self.tt.save(path) {
+                Ok(()) => {
+                    let _ = std::fs::write(format!("{path}.stats"), format!("{} {} {} {}\n", self.nodes, self.dfs_nodes, self.probes, self.probe_hits));
+                    eprintln!("  [dfpn] checkpoint written ({:.1}s)", t.elapsed().as_secs_f64());
+                }
+                Err(e) => eprintln!("  [dfpn] checkpoint failed: {e}"),
+            }
+        }
+        self.last_checkpoint = Some(std::time::Instant::now());
+    }
+
     fn record(&mut self, pos: &Pos, r: bool, work: u64) {
         if let Some(f) = self.dump.as_mut() {
             use std::io::Write;
@@ -328,6 +379,20 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     /// limit was reached.
     pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
         self.root_key = pkey(pos);
+        if let Some(path) = self.checkpoint.clone() {
+            if self.tt.load(&path) {
+                if let Ok(st) = std::fs::read_to_string(format!("{path}.stats")) {
+                    let v: Vec<u64> = st.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+                    if v.len() == 4 {
+                        (self.nodes, self.dfs_nodes, self.probes, self.probe_hits) = (v[0], v[1], v[2], v[3]);
+                    }
+                }
+                eprintln!("  [dfpn] resumed from {path}: {} calls, {} probe nodes so far", self.nodes, self.dfs_nodes);
+            }
+            self.last_checkpoint = Some(std::time::Instant::now());
+        }
+        let pl = pos.playable();
+        self.root_children = (0..64).filter(|&c| pl >> c & 1 != 0).map(|c| (c % 16, pkey(&pos.play(c)))).collect();
         self.last_report = Some(std::time::Instant::now());
         let (pn, dn) = self.mid(pos, INF - 1, INF - 1);
         if pn == 0 {
@@ -375,6 +440,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 for j in 0..3 {
                     self.rule_hist[m][j] += r[j];
                 }
+                self.node_hist[m] += s.stats.by_moves[m];
             }
             let h = &mut self.hist[pos.moves as usize];
             h[0] += 1;
@@ -466,9 +532,18 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                     if t.elapsed().as_secs() >= self.report {
                         let (rp, rd) = self.root_numbers;
                         eprintln!("  [dfpn] root pn {rp} dn {rd}, {} calls, {} probe nodes, probes solved {}/{}", self.nodes, self.dfs_nodes, self.probe_hits, self.probes);
+                        let ch: Vec<String> = self
+                            .root_children
+                            .iter()
+                            .filter_map(|&(c, k)| self.tt.get(k).map(|(p, d)| format!("{c:x}:{}/{}", if p >= INF { "inf".into() } else { p.to_string() }, if d >= INF { "inf".into() } else { d.to_string() })))
+                            .collect();
+                        eprintln!("         children pn/dn {}", ch.join(" "));
                         self.last_report = Some(std::time::Instant::now());
                     }
                 }
+            }
+            if self.nodes & 4095 == 0 && self.last_checkpoint.is_some_and(|t| t.elapsed().as_secs() >= self.checkpoint_secs) {
+                self.save_checkpoint();
             }
             let limit_hit = self.stopped || (self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit);
             if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {

@@ -13,3 +13,4 @@
   [dfpn] root pn 433 dn 56286, 34390016 calls, 45545599501 probe nodes, probes solved 8752957/30030845
   [dfpn] root pn 433 dn 56286, 37085184 calls, 48772987866 probe nodes, probes solved 9705188/32430186
   [dfpn] root pn 433 dn 56286, 39419904 calls, 51893756481 probe nodes, probes solved 10326094/34514368
+seeded 266 logged results
