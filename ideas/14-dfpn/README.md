@@ -90,4 +90,23 @@ last five of O's 16 replies at move 12 and finished none of them. df-pn
 | `0fc3484b79aa` | X wins | 1.3·10¹⁰ | 112 min |
 | `0fc3484b79a8` | running | | |
 
-RESULTS4
+### Parameter scan (`tune.txt`)
+
+Position `0fc3484b79ac` (12 stones, X wins), mobility initialisation:
+
+| ε | probe | nodes | time |
+|---|---|---|---|
+| 0.25 | 1024 | 1.37·10⁹ | 632 s |
+| 1.0 | 1024 | 3.17·10⁸ | 151 s |
+| **2.0** | **1024** | **2.48·10⁸** | **118 s** |
+| 4.0 | 1024 | 1.77·10⁹ | 828 s |
+| 1.0 | 256 | 8.25·10⁸ | 396 s |
+| 1.0 | 4096 | 2.98·10⁹ | 1375 s |
+| 1.0, weak proof numbers | 1024 | 4.29·10⁸ | 202 s |
+
+The threshold factor 1+ε matters most: with ε = 0.25 the search switches
+between siblings too often and re-expands them. About 20–25 % of probes
+succeed, so roughly three quarters of the probe work is spent on positions
+the probe cannot settle.
+
+RESULTS5
