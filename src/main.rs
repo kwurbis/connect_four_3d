@@ -384,6 +384,8 @@ fn dfpn(a: &Args) {
         d.seed = a.get("seed", 0);
         d.probe_policy = a.flag("probe-policy");
         d.allis = a.flag("dfpn-allis");
+        d.deep_d = a.get("deep", 0);
+        d.probe_def8 = a.get("probe-def8", 8);
         d.checkpoint = a.opts.get("checkpoint").cloned();
         // --hints FILE --hint-cols COLS: X's proof moves of a sibling
         if let Some(path) = a.opts.get("hints") {

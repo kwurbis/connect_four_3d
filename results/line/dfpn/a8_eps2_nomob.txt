@@ -23,3 +23,11 @@ seeded 266 logged results
   [dfpn] root pn 133 dn 9758, 4526080 calls, 5739563463 probe nodes, probes solved 1268068/3942136
          children pn/dn 1:400/175 2:157/217 5:148/3176 6:133/2272 d:138/60 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:142/58 c:169/175 f:176/58 4:148/2025 8:173/187
   [dfpn] checkpoint written (13.3s)
+  [dfpn] root pn 148 dn 21842, 6131712 calls, 7945154862 probe nodes, probes solved 1629403/5340296
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:415/14076 d:427/211 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:448/187 c:169/175 f:176/58 4:148/2025 8:173/187
+  [dfpn] checkpoint written (19.1s)
+  [dfpn] root pn 148 dn 26043, 8470528 calls, 11346511461 probe nodes, probes solved 2035212/7368744
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:415/14076 d:427/211 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:448/187 c:169/175 f:176/58 4:445/6226 8:173/187
+  [dfpn] checkpoint written (16.1s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a8_eps2_nomob: 8560640 calls, 11472849147 probe nodes so far

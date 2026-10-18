@@ -56,3 +56,20 @@ its settled table entries (work ≥ 2^14) and imports the other runs'.
   time to the first proof 21.6 / 23.7 s against 21.1 / 20.7 s without
   exchange. While the runs are in progress, the subtrees one run has
   settled are ones the others would have settled quickly anyway. No gain.
+
+## df-pn-level variants (all within the noise)
+
+Nodes in millions, df-pn with probes 1024, ε = 2, mobility (baseline:
+`…a1` 6.2, `…a2` 5.2, `c4518…` 7.1, `1836787…` 54.5).
+
+| variant | `…a1` | `…a2` | `c4518…` | `1836787…` |
+|---|---|---|---|---|
+| Deep df-pn, absolute D = 30 / 45 / 64 | 223 / 49 / 23 | 39 / 23 / 29 | 3.2 / 1.7 / 7.5 | 129 / 29 / 105 |
+| Deep df-pn, root-relative D = 8 / 16 / 24 | 6.2 / 40 / 176 | 5.2 / 36 / 33 | 2.1 / 3.1 / 1.3 | 79 / 238 / 33 |
+| probe budget at O-to-move nodes ×¼ / ×4 | 12.4 / 11.0 | 5.9 / 28.8 | 5.8 / 52.8 | 95 / 29 |
+
+Every variant wins big on some position and loses big on another. The
+differences are of the same size as the spread over random seeds (idea 15:
+4–44x), so none of them is an improvement; they are at best extra members
+for a portfolio. Deep df-pn (Ishitobi et al. 2015; Zhang et al. 2017) is
+`--deep D`, the probe factor is `--probe-def8 F` (eighths).

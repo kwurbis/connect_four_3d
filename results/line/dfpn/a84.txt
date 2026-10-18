@@ -9,3 +9,11 @@ seeded 266 logged results
   [dfpn] root pn 1 dn 15, 5189632 calls, 6246483198 probe nodes, probes solved 2037584/4810376
          children pn/dn 
   [dfpn] checkpoint written (15.2s)
+  [dfpn] root pn 1 dn 15, 6742016 calls, 8461931674 probe nodes, probes solved 2410879/6224608
+         children pn/dn 
+  [dfpn] checkpoint written (18.1s)
+  [dfpn] root pn 1 dn 15, 10006528 calls, 11792182944 probe nodes, probes solved 4020928/9240095
+         children pn/dn 
+  [dfpn] checkpoint written (17.6s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a84: 10166272 calls, 11931716136 probe nodes so far

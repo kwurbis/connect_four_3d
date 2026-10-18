@@ -9,3 +9,11 @@ seeded 266 logged results
   [dfpn] root pn 445 dn 44192, 4538368 calls, 6210932857 probe nodes, probes solved 1134466/4039926
          children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
   [dfpn] checkpoint written (14.3s)
+  [dfpn] root pn 445 dn 44192, 6627328 calls, 8509865344 probe nodes, probes solved 2094687/5978508
+         children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
+  [dfpn] checkpoint written (19.8s)
+  [dfpn] root pn 445 dn 44192, 9760768 calls, 11997209146 probe nodes, probes solved 3514569/8890717
+         children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
+  [dfpn] checkpoint written (15.6s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a8_seed11: 9867264 calls, 12136777678 probe nodes so far
