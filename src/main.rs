@@ -450,6 +450,10 @@ fn dfpn(a: &Args) {
             }
             println!("  work on unused X alternatives at proof nodes: ~{} ({:.1}%), proof move rank histogram {:?}", d.alt_work, 100.0 * d.alt_work as f64 / (d.nodes + d.dfs_nodes) as f64, d.rank_hist);
         }
+        if a.flag("rule-counts") {
+            let v: Vec<u64> = c43d::solver::RULE_CNT.iter().map(|c| c.load(std::sync::atomic::Ordering::Relaxed)).collect();
+            println!("  pairing_ae calls {} -> zip_ae {} -> success {}; odd_threat2 calls {} -> xae zip {} -> {}; zip_odd {} -> {}", v[6], v[0], v[1], v[7], v[2], v[3], v[4], v[5]);
+        }
         if a.flag("hist") {
             for (s, h) in d.hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
                 println!("  stones {s:2}: probes {:9} solved {:5.1}% nodes {:12} ({:.1}%)", h[0], 100.0 * h[1] as f64 / h[0] as f64, h[2], 100.0 * h[2] as f64 / d.dfs_nodes as f64);

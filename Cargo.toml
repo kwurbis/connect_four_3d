@@ -74,3 +74,7 @@ path = "ideas/15-learned-pn/features.rs"
 [[example]]
 name = "policy_data"
 path = "ideas/15-learned-pn/policy_data.rs"
+
+[[example]]
+name = "kernel_bench"
+path = "ideas/16-node-speed/bench.rs"

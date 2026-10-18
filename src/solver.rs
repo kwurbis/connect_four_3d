@@ -384,6 +384,7 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
     if pos.side() != 1 {
         return false;
     }
+    rc(7);
     let occ = pos.occ();
     let empty = !occ;
     let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
@@ -412,7 +413,13 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
             if fixed & !max_cover != 0 {
                 continue;
             }
-            if zip_ae(pos, 1, occ, others, lines_within(reach), guard, max_cover) {
+            let rem = lines_within(reach);
+            if !zip_feasible(occ, others, rem & !max_cover) {
+                continue;
+            }
+            rc(2);
+            if zip_ae(pos, 1, occ, others, rem, guard, max_cover) {
+                rc(3);
                 return true;
             }
             continue;
@@ -423,7 +430,10 @@ pub fn odd_threat2_wins(pos: &Pos, xae: bool) -> bool {
         if has_line(reach & !(empty & rep(others))) {
             continue;
         }
-        if zip_odd(occ, others, lines_within(reach)) {
+        rc(4);
+        let rem = lines_within(reach);
+        if zip_feasible(occ, others, rem) && zip_odd(occ, others, rem) {
+            rc(5);
             return true;
         }
     }
@@ -486,7 +496,8 @@ pub fn two_odd_threats_wins(pos: &Pos) -> bool {
                 if rest == 0 || has_line(reach & !(empty & rep(rest))) {
                     continue;
                 }
-                if zip_odd(occ, rest, lines_within(reach)) {
+                let rem = lines_within(reach);
+                if zip_feasible(occ, rest, rem) && zip_odd(occ, rest, rem) {
                     return true;
                 }
             }
@@ -529,7 +540,7 @@ pub fn pairing_refutes(pos: &Pos, attacker: usize) -> bool {
         return false;
     }
     let rem = lines_within(reach);
-    zip_odd(occ, odd, rem)
+    zip_feasible(occ, odd, rem) && zip_odd(occ, odd, rem)
 }
 
 /// Aftereven (Allis): under the defender's follow-up the defender gets all
@@ -567,11 +578,18 @@ fn aftereven_refuted(pos: &Pos, attacker: usize, guard: u64) -> u128 {
     all
 }
 
+pub static RULE_CNT: [std::sync::atomic::AtomicU64; 8] = [const { std::sync::atomic::AtomicU64::new(0) }; 8];
+#[inline(always)]
+fn rc(i: usize) {
+    RULE_CNT[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Pairing test extended with aftereven refutations.
 pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
     if pos.side() != attacker || pos.moves & 1 != 0 {
         return false;
     }
+    rc(6);
     let occ = pos.occ();
     let empty = !occ;
     let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
@@ -596,7 +614,93 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
         return false;
     }
     let rem = lines_within(reach);
-    zip_ae(pos, attacker, occ, odd, rem, guard, max_cover)
+    if !zip_feasible(occ, odd, rem & !max_cover) {
+        return false;
+    }
+    rc(0);
+    let r = zip_ae(pos, attacker, occ, odd, rem, guard, max_cover);
+    if r {
+        rc(1);
+    }
+    r
+}
+
+#[cfg(test)]
+thread_local! {
+    static NO_ZIP_FILTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+#[test]
+fn zip_filter_is_exact() {
+    let mut rng = crate::rng::Rng::new(5);
+    let mut hits = [0usize; 2];
+    for i in 0..60_000 {
+        let p = crate::positions::random_position(&mut rng, 28 + (i % 32) as u32);
+        let run = || [pairing_ae_refutes(&p, 0), pairing_ae_refutes(&p, 1), odd_threat2_wins(&p, true), odd_threat2_wins(&p, false), two_odd_threats_wins(&p), pairing_refutes(&p, 0), pairing_refutes(&p, 1)];
+        let with = run();
+        NO_ZIP_FILTER.with(|f| f.set(true));
+        let without = run();
+        NO_ZIP_FILTER.with(|f| f.set(false));
+        assert_eq!(with, without, "{}", p.to_string_board());
+        hits[0] += with[0] as usize + with[1] as usize;
+        hits[1] += with[2] as usize + with[4] as usize;
+    }
+    // the rules must actually fire on this sample
+    assert!(hits[0] > 100 && hits[1] > 100, "{hits:?}");
+}
+
+/// Necessary condition for `zip_odd` / `zip_ae` to block all lines in
+/// `lines` (lines not covered otherwise): a line meeting the empty cells of
+/// exactly one odd column `c` can only be blocked by `c`'s vertical pair,
+/// i.e. `c` has 3 empties and the line contains the cell two above `c`'s
+/// lowest empty cell (horizontal pairs only block lines meeting two odd
+/// columns).
+#[inline]
+fn zip_feasible(occ: u64, odd: u64, mut lines: u128) -> bool {
+    #[cfg(test)]
+    if NO_ZIP_FILTER.with(|f| f.get()) {
+        return true;
+    }
+    let g = geo();
+    let in_odd = !occ & rep(odd);
+    let mut partner = [255u8; 16];
+    while lines != 0 {
+        let li = lines.trailing_zeros() as usize;
+        lines &= lines - 1;
+        let m = g.lines[li] & in_odd;
+        let cols = (m | m >> 16 | m >> 32 | m >> 48) & 0xFFFF;
+        let l = g.lines[li];
+        // blockable by the vertical pair above a zipped 3-empty column
+        let vert = |c: usize| {
+            let (lc, ec) = col_low(occ, c);
+            ec == 3 && l >> (lc + 32) & 1 != 0
+        };
+        if cols & (cols - 1) == 0 {
+            if !vert(cols.trailing_zeros() as usize) {
+                return false;
+            }
+        } else if cols.count_ones() == 2 {
+            let c = cols.trailing_zeros() as usize;
+            let d = (cols & (cols - 1)).trailing_zeros() as usize;
+            if vert(c) || vert(d) {
+                continue;
+            }
+            // only a horizontal pair of c and d can block it
+            let (lc, ec) = col_low(occ, c);
+            let (ld, ed) = col_low(occ, d);
+            let levels = if ec == 3 && ed == 3 { 3 } else { 1 };
+            if !(0..levels).any(|t| g.pair_line[(lc + 16 * t) * 64 + ld + 16 * t] as usize == li) {
+                return false;
+            }
+            if partner[c] != 255 && partner[c] as usize != d || partner[d] != 255 && partner[d] as usize != c {
+                return false;
+            }
+            partner[c] = d as u8;
+            partner[d] = c as u8;
+        }
+    }
+    true
 }
 
 fn zip_ae(pos: &Pos, attacker: usize, occ: u64, odd: u64, rem: u128, guard: u64, max_cover: u128) -> bool {

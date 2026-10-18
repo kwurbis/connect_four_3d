@@ -14,7 +14,7 @@
 //! mixed with a bijection on 128 bits; the top bits index the table and the
 //! rest is stored as a tag, so lookups are exact (no hash collisions).
 
-use crate::board::{apply_sym, Pos, GROUPS};
+use crate::board::{apply_sym, Pos};
 use crate::solver::Table;
 
 #[cfg(target_arch = "x86_64")]
@@ -34,14 +34,17 @@ pub enum KeyMode {
 /// Union of all live lines (lines that do not contain stones of both players).
 #[inline(always)]
 pub fn live_cells(x: u64, o: u64) -> u64 {
-    let mut r = 0u64;
-    for &(base, s) in &GROUPS {
+    // 16 lanes (13 groups + padding with base 0) so that this vectorizes
+    let (bases, shifts) = crate::board::LANES;
+    let mut r = [0u64; 16];
+    for i in 0..16 {
+        let (base, s) = (bases[i], shifts[i]);
         let hx = (x | (x >> s) | (x >> (2 * s)) | (x >> (3 * s))) & base;
         let ho = (o | (o >> s) | (o >> (2 * s)) | (o >> (3 * s))) & base;
         let alive = base & !(hx & ho);
-        r |= alive | (alive << s) | (alive << (2 * s)) | (alive << (3 * s));
+        r[i] = alive | (alive << s) | (alive << (2 * s)) | (alive << (3 * s));
     }
-    r
+    r.iter().fold(0, |a, &v| a | v)
 }
 
 /// Normalised (occupancy, X stones, neutral stones, pooled tempo moves).

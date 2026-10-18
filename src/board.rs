@@ -162,6 +162,20 @@ pub const GROUPS: [(u64, u32); 13] = [
     (0x0000_0000_0000_8000, 11),
 ];
 
+/// The 13 direction groups padded to 16 lanes (base 0, stride 1), so that
+/// loops over them vectorize (AVX2 / AVX-512 variable shifts).
+pub const LANES: ([u64; 16], [u64; 16]) = {
+    let mut b = [0u64; 16];
+    let mut s = [1u64; 16];
+    let mut i = 0;
+    while i < 13 {
+        b[i] = GROUPS[i].0;
+        s[i] = GROUPS[i].1 as u64;
+        i += 1;
+    }
+    (b, s)
+};
+
 /// Bitmask over line indices of the lines fully contained in `b`.
 #[inline]
 pub fn lines_within(b: u64) -> u128 {
@@ -215,6 +229,22 @@ pub fn has_line(b: u64) -> bool {
 /// (the returned set may contain occupied cells; callers mask with empty).
 #[inline]
 pub fn threat_cells(p: u64) -> u64 {
+    // 16 lanes so that this vectorizes (see `LANES`)
+    let (bases, shifts) = LANES;
+    let mut t = [0u64; 16];
+    for i in 0..16 {
+        let (base, s) = (bases[i], shifts[i]);
+        let q0 = p & base;
+        let q1 = (p >> s) & base;
+        let q2 = (p >> (2 * s)) & base;
+        let q3 = (p >> (3 * s)) & base;
+        t[i] = (q1 & q2 & q3) | (q0 & q2 & q3) << s | (q0 & q1 & q3) << (2 * s) | (q0 & q1 & q2) << (3 * s);
+    }
+    t.iter().fold(0, |a, &v| a | v)
+}
+
+/// Scalar version of `threat_cells` (reference for tests and benchmarks).
+pub fn threat_cells_scalar(p: u64) -> u64 {
     let mut t = 0u64;
     for &(base, s) in &GROUPS {
         let q0 = p & base;
@@ -471,6 +501,29 @@ mod tests {
                 p = p.play(c);
                 assert_eq!(p.threats, p.recompute_threats());
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod lane_tests {
+    use super::*;
+
+    #[test]
+    fn vectorized_kernels_match_scalar() {
+        let mut rng = crate::rng::Rng::new(9);
+        for _ in 0..200_000 {
+            let (a, b) = (rng.next(), rng.next());
+            let (x, o) = (a & !b, b & !a);
+            assert_eq!(threat_cells(x), threat_cells_scalar(x));
+            // live cells: union of the lines that do not hold both colours
+            let mut live = 0u64;
+            for &l in &geo().lines {
+                if l & x == 0 || l & o == 0 {
+                    live |= l;
+                }
+            }
+            assert_eq!(crate::ntt::live_cells(x, o), live);
         }
     }
 }
