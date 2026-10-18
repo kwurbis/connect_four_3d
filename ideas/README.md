@@ -20,7 +20,8 @@ measured results.
 | 12 | [Residual-game isomorphism](12-residual-isomorphism/) | Negative: merges at most 1–2 % more positions before 50 stones. |
 | 13 | [What makes the middle game expensive](13-midgame-structure/) | Proofs are wide: hundreds of thousands of distinct quick X wins at 35–45 stones. Allis' rules settle < 1 %, X's wrong tries cost 2–20 %. |
 | 14 | [Proof-number search (df-pn)](14-dfpn/) | df-pn with depth-first probes beats depth-first search 3–100x at 12 stones and proved four replies the driver could not. Very sensitive to ε, probe size and initialization. |
-| 15 | [Learned initial numbers, randomization, probe anatomy](15-learned-pn/) | A logistic model predicts settled outcomes well (AUC 0.83–0.85) but does not make df-pn cheaper. Random move-order noise changes cost 4–44x: costs are heavy-tailed. Probe work sits at 44–56 stones. |
+| 15 | [Learned initial numbers, randomization, probe anatomy](15-learned-pn/) | A logistic model predicts settled outcomes well (AUC 0.83–0.85) but does not make df-pn cheaper. Random move-order noise changes cost 4–44x: costs are heavy-tailed. Probe work sits at 44–56 stones. The final proof is 0.5–5 % of the search; an oracle X policy would give 5–18x, but learned, transferred and skeleton policies do not. |
+| 16 | [Node speed and engine-level tries](16-node-speed/) | Exact zipping pre-filter, vectorized kernels, table-free key: −41 % instructions per node, identical trees. Deep df-pn, probe budgets by side, portfolio exchange, restarts with kept results: noise or no gain. |
 
 ## The picture so far
 

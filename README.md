@@ -86,6 +86,17 @@ Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md
   and by over 100x on the hardest position measured. Depth-first search
   commits to expensive winning moves; proof-number search finds cheap proofs
   ([`ideas/14-dfpn`](ideas/14-dfpn/)).
+* **Search, not proof, is the cost.** The final df-pn proof is only
+  0.5–5 % of the work spent finding it; almost all the rest goes into X's
+  alternative moves. Knowing X's moves would make proofs 5–18x cheaper, but
+  no learned, transferred or skeleton policy has captured that yet, and
+  costs are heavy-tailed (4–44x across random seeds)
+  ([`ideas/15-learned-pn`](ideas/15-learned-pn/)).
+* **Engine speed.** An exact pre-filter for the zipping rules and
+  vectorized line kernels cut the instructions per node by 41 % (about
+  1.3x wall time, identical search trees); df-pn runs checkpoint every 30
+  minutes and survive container restarts
+  ([`ideas/16-node-speed`](ideas/16-node-speed/)).
 * **Why the game is hard.** Proofs are intrinsically wide in the middle
   game (hundreds of thousands of distinct quick X wins at 35–45 stones), and
   no static rule settles positions before about 40 stones
@@ -94,6 +105,6 @@ Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md
   ([`ideas/12`](ideas/12-residual-isomorphism/)) and global BDDs
   ([`ideas/08-bdd`](ideas/08-bdd/)) do not help.
 * **Soundness.** A differential stress test (full rules + tempo key against
-  plain search, 120,000 positions) found and fixed a real bug in the
+  plain search, 150,000 positions) found and fixed a real bug in the
   tempo-pooled key. The driver never expands decided positions, and
-  df-pn is tested against the solver in three modes.
+  df-pn is tested against the solver in five modes.
