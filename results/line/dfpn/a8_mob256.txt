@@ -8,3 +8,4 @@
   [dfpn] root pn 2884 dn 398100, 28307456 calls, 14513235777 probe nodes
   [dfpn] root pn 3071 dn 413137, 32051200 calls, 16356055316 probe nodes
   [dfpn] root pn 3404 dn 434834, 35414016 calls, 18264846735 probe nodes
+  [dfpn] root pn 3606 dn 454546, 38825984 calls, 20090858148 probe nodes

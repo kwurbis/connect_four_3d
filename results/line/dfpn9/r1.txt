@@ -1,4 +1,0 @@
-  [dfpn] root pn 373 dn 201083, 3403776 calls, 3772161733 probe nodes
-  [dfpn] root pn 534 dn 321601, 6737920 calls, 7549819555 probe nodes
-  [dfpn] root pn 624 dn 473703, 10088448 calls, 11277347799 probe nodes
-  [dfpn] root pn 681 dn 505458, 13553664 calls, 15128148243 probe nodes

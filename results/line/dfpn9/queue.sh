@@ -6,5 +6,5 @@ R="--pairing --oddthreat --oddthreat2 --xae --aftereven --twothreats"
 for m in "$@"; do
   f=results/line/dfpn9/r$m.txt
   [ -s $f ] && grep -q "Some" $f && continue
-  ./target/release/c43d dfpn 0fc3484b7$m $R --pn-mb 1536 --tt-mb 768 --dfs-probe 1024 --mobility --report 1800 > $f 2>&1
+  ./target/release/c43d dfpn 0fc3484b7$m $R --pn-mb 1536 --tt-mb 768 --dfs-probe 1024 --mobility --eps 1.0 --report 1800 > $f 2>&1
 done

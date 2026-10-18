@@ -1,0 +1,2 @@
+  [dfpn] root pn 303 dn 34032, 1388544 calls, 1839348166 probe nodes, probes solved 208805/1091063
+  [dfpn] root pn 575 dn 58348, 2838528 calls, 3669609794 probe nodes, probes solved 482802/2232723

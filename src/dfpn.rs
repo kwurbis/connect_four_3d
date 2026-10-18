@@ -114,6 +114,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     /// depth-first probes run / successful
     pub probes: u64,
     pub probe_hits: u64,
+    /// weak proof numbers (Ueda et al. 2008)
+    pub weak: bool,
 }
 
 enum Static {
@@ -123,7 +125,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -290,9 +292,14 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             }
             let (mut best, mut b_pn, mut b_dn, mut second) = (0usize, INF, INF, INF);
             let (mut sum, mut minv) = (0u64, INF);
+            let (mut maxo, mut open) = (0u32, 0u64);
             for (i, &(cpn, cdn)) in cn.iter().enumerate() {
                 let (sel, other) = if or { (cpn, cdn) } else { (cdn, cpn) };
                 sum += other as u64;
+                if other > 0 {
+                    maxo = maxo.max(other);
+                    open += 1;
+                }
                 if sel < minv {
                     second = minv;
                     minv = sel;
@@ -303,6 +310,8 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                     second = sel;
                 }
             }
+            // weak proof numbers: max + (open - 1) instead of the sum
+            let sum = if self.weak && maxo < INF && open > 0 { (maxo as u64 + open - 1).min(sum) } else { sum };
             let sum = sum.min(INF as u64) as u32;
             let (pn, dn) = if or { (minv, sum) } else { (sum, minv) };
             if self.depth == 0 {
@@ -359,13 +368,17 @@ mod tests {
                 let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
                 let tt = NormTT::new(1 << 24, KeyMode::Tempo);
                 let e = Solver::new(&tt, cfg).solve(&p).unwrap();
-                for mode in 0..3 {
+                for mode in 0..4 {
                     let dtt = NormTT::new(1 << 24, KeyMode::Tempo);
                     // a small table forces replacements (the livelock case)
                     let mut d = Dfpn::new(cfg, 1 << 16, &dtt);
                     match mode {
                         1 => d.dfs_from = 48,
                         2 => d.probe = 64,
+                        3 => {
+                            d.weak = true;
+                            d.mobility = true;
+                        }
                         _ => {}
                     }
                     let r = d.solve(&p).unwrap();
