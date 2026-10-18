@@ -305,6 +305,7 @@ fn driver(a: &Args) {
     d.dfpn_probe = a.get("dfpn-probe", 0);
     d.pn_bytes = a.get::<usize>("pn-mb", 256) << 20;
     d.mobility = a.flag("mobility");
+    d.dfpn_eps = a.get("eps", 0.25);
     let log: String = a.get("log", "results/driver_log.txt".to_string());
     d.load_log(&log);
     let hours: f64 = a.get("hours", 1.0);

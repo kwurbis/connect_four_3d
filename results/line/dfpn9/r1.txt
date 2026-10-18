@@ -1,0 +1,3 @@
+  [dfpn] root pn 187 dn 126920, 2703360 calls, 3749178536 probe nodes, probes solved 416598/2219913
+  [dfpn] root pn 369 dn 206558, 5382144 calls, 7484986147 probe nodes, probes solved 778978/4380934
+  [dfpn] root pn 369 dn 206558, 8314880 calls, 11323566716 probe nodes, probes solved 1400975/6815851

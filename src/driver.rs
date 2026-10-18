@@ -74,6 +74,8 @@ pub struct Driver<'a, T: Table + ?Sized> {
     pub pn_bytes: usize,
     /// df-pn leaf jobs: initial proof numbers by mobility
     pub mobility: bool,
+    /// df-pn leaf jobs: 1+ε threshold trick
+    pub dfpn_eps: f64,
 }
 
 impl<'a, T: Table + ?Sized> Driver<'a, T> {
@@ -97,6 +99,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
             dfpn_probe: 0,
             pn_bytes: 256 << 20,
             mobility: false,
+            dfpn_eps: 0.25,
         };
         d.add(root, root_moves.to_string(), None);
         d
@@ -381,7 +384,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                 let (tx, rx) = mpsc::channel::<Option<(usize, u64, Pos, Config)>>();
                 job_txs.push(tx);
                 let res_tx = res_tx.clone();
-                let (dfpn_probe, pn_bytes, mobility) = (self.dfpn_probe, self.pn_bytes, self.mobility);
+                let (dfpn_probe, pn_bytes, mobility, eps) = (self.dfpn_probe, self.pn_bytes, self.mobility, self.dfpn_eps);
                 sc.spawn(move || {
                     while let Ok(Some((i, budget, pos, cfg))) = rx.recv() {
                         if dfpn_probe > 0 {
@@ -389,6 +392,7 @@ impl<'a, T: Table + ?Sized> Driver<'a, T> {
                             let mut d = crate::dfpn::Dfpn::new(cfg, pn_bytes, tt);
                             d.probe = dfpn_probe;
                             d.mobility = mobility;
+                            d.eps = eps;
                             d.node_limit = budget;
                             d.deadline = deadline;
                             let r = d.solve(&pos);

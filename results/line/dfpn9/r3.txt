@@ -1,0 +1,3 @@
+  [dfpn] root pn 411 dn 54630, 2961408 calls, 3766940993 probe nodes, probes solved 446895/2259103
+  [dfpn] root pn 739 dn 77482, 5984256 calls, 7563862566 probe nodes, probes solved 960875/4588937
+  [dfpn] root pn 739 dn 77482, 9084928 calls, 11459372821 probe nodes, probes solved 1579944/7053434
