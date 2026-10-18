@@ -31,3 +31,6 @@ seeded 266 logged results
   [dfpn] checkpoint written (16.1s)
 seeded 266 logged results
   [dfpn] resumed from /home/user/ckpt/a8_eps2_nomob: 8560640 calls, 11472849147 probe nodes so far
+  [dfpn] root pn 148 dn 26043, 10928128 calls, 14946343664 probe nodes, probes solved 2457279/9500413
+         children pn/dn 1:400/175 2:157/217 5:148/3176 6:415/14076 d:427/211 e:154/208 0:160/198 3:178/52 7:148/195 9:175/84 a:157/618 b:448/187 c:169/175 f:176/58 4:445/6226 8:173/187
+  [dfpn] checkpoint written (9.9s)

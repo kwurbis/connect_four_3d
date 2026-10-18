@@ -17,3 +17,6 @@ seeded 266 logged results
   [dfpn] checkpoint written (17.6s)
 seeded 266 logged results
   [dfpn] resumed from /home/user/ckpt/a84: 10166272 calls, 11931716136 probe nodes so far
+  [dfpn] root pn 1 dn 15, 12718080 calls, 15180780316 probe nodes, probes solved 4945070/11704520
+         children pn/dn 
+  [dfpn] checkpoint written (12.0s)
