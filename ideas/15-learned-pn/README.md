@@ -148,3 +148,29 @@ Proving "O cannot win" (attacker O) is not cheaper than "X wins":
 `0fc3484b79a1` 6.8 M vs 6.2 M, `0fc3484b79a2` 5.7 M vs 5.2 M,
 `0fc3484b79ac` 1.23 G vs 0.26 G (`draw_vs_win.txt`). The pairing rules only
 help when X is the attacker.
+
+### Oracle hints at both levels, and proof skeletons
+
+`--record-out FILE` writes every winning X move found by the probes plus the
+df-pn proof moves; `--probe-hints` makes the probes try hinted moves first.
+
+* **Oracle at both levels** (hints from the position's own run):
+  `0fc3484b79a1` 0.77 M against 1.12 M with df-pn-level hints only and
+  6.2 M without: inside the probes, hints add only 1.45x.
+* **Proof skeletons.** Prove X wins against a weakened O that may only play
+  its k best moves (`--defender-limit k`, unsound, only used to generate
+  hints; the skeletons cost 10³–10⁶ nodes), then prove the real position
+  with the skeleton's X moves as hints (`skeleton.txt`):
+
+  | position | normal | k = 2 | k = 3 | k = 5 |
+  |---|---|---|---|---|
+  | `0fc3484b79a1` | 6.2 M | 903 M | 6.2 M | 6.2 M |
+  | `c4518ec6050c7b73643b` | 7.1 M | 5.0 M | 0.66 M | **0.55 M** |
+  | `1836787f365ed977a48d` | 54.5 M | 49 M | 110 M | 65 M |
+
+  (strong hints, factor 1000). With soft hints (factor 2–4) the costs
+  equal the unguided ones within ±2 %, except a 2.9x loss on `1836787…`.
+  A weakened O loses to moves that the real O refutes. When the
+  skeleton's moves happen to be right, the gain approaches the oracle
+  (13x). When they are wrong, df-pn commits to them and loses up to 150x.
+  Unusable as a general method; at most one member of a portfolio.

@@ -106,7 +106,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), killer: a.flag("killer"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), defender_limit: a.get("defender-limit", 0), killer: a.flag("killer"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -405,6 +405,19 @@ fn dfpn(a: &Args) {
             w[1].copy_from_slice(&v[13..26]);
             d.heur = Some((w, a.get("heur-k", 2.0)));
         }
+        if a.opts.contains_key("record-out") {
+            d.dfs_record = Some(std::collections::HashMap::new());
+        }
+        if let Some(path) = a.opts.get("hints") {
+            if a.flag("probe-hints") {
+                let mut m = std::collections::HashMap::new();
+                for l in std::fs::read_to_string(path).unwrap().lines() {
+                    let f: Vec<&str> = l.split_whitespace().collect();
+                    m.insert((u64::from_str_radix(f[0], 16).unwrap(), u64::from_str_radix(f[1], 16).unwrap()), f[2].parse::<u8>().unwrap());
+                }
+                d.dfs_hints = Some(std::sync::Arc::new(m));
+            }
+        }
         if let Some(path) = a.opts.get("dump") {
             d.dump = Some(std::io::BufWriter::new(std::fs::File::create(path).unwrap()));
         }
@@ -416,6 +429,17 @@ fn dfpn(a: &Args) {
         }
         if keep {
             kept = Some(std::mem::replace(&mut d.tt, c43d::dfpn::PnTable::new(1 << 10)));
+        }
+        if let (Some(path), Some(rec)) = (a.opts.get("record-out"), d.dfs_record.take()) {
+            // probe-level winning moves plus the df-pn proof moves
+            if r == Some(true) {
+                d.proof_size(&pos);
+            }
+            let mut s: String = rec.iter().map(|((x, o), c)| format!("{x:016x} {o:016x} {c}\n")).collect();
+            for (x, o, c, _) in &d.proof_moves {
+                s += &format!("{x:016x} {o:016x} {c}\n");
+            }
+            std::fs::write(path, s).unwrap();
         }
         if a.flag("proof-size") && r == Some(true) {
             let (n, l, w) = d.proof_size(&pos);

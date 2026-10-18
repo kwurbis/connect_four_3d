@@ -88,6 +88,9 @@ pub struct Config {
     pub rules_max_moves: u32,
     /// order the attacker's moves by the learned policy (`policy_score`)
     pub policy: bool,
+    /// UNSOUND relaxation for proof skeletons: the defender may only play its
+    /// `defender_limit` best moves (0 = all)
+    pub defender_limit: u32,
     /// knowledge rules only at positions with at least this many stones
     pub rules_min_moves: u32,
     /// killer-move ordering (last cut move per stone count first)
@@ -123,7 +126,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, killer: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, killer: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -170,6 +173,10 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pub sample_moves: u32,
     /// killer moves: last cell that produced a cut, per stone count
     killer: [u8; 64],
+    /// hinted attacker moves (X stones, O stones) -> cell, tried first
+    pub hints: Option<std::sync::Arc<std::collections::HashMap<(u64, u64), u8>>>,
+    /// if set, records the winning move of every attacker node that wins
+    pub record: Option<std::collections::HashMap<(u64, u64), u8>>,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -865,7 +872,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64] }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1041,6 +1048,16 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
         }
 
+        if me == a {
+            if let Some(h) = self.hints.as_ref().and_then(|h| h.get(&(pos.stones[0], pos.stones[1]))) {
+                if let Some(i) = moves[..n].iter().position(|m| m.1 == *h) {
+                    moves[..=i].rotate_right(1);
+                }
+            }
+        }
+        if self.cfg.defender_limit > 0 && me != a {
+            n = n.min(self.cfg.defender_limit as usize);
+        }
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
         // cut decides this node without searching.
@@ -1081,6 +1098,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     result = want;
                     self.stats.cut_index_sum[kind] += i as u64 + 1;
                     self.killer[pos.moves as usize] = cell;
+                    if want {
+                        if let Some(rec) = self.record.as_mut() {
+                            rec.insert((pos.stones[0], pos.stones[1]), cell);
+                        }
+                    }
                     break;
                 }
             }

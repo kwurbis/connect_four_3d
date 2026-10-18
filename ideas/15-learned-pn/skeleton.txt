@@ -1,0 +1,35 @@
+0fc3484b79a1 k=2 hf=2  guided total 6224293
+0fc3484b79a1 k=2 hf=2 --probe-hints guided total 6224293
+0fc3484b79a1 k=2 hf=4  guided total 6224293
+0fc3484b79a1 k=2 hf=4 --probe-hints guided total 6224293
+0fc3484b79a1 k=3 hf=2  guided total 6224293
+0fc3484b79a1 k=3 hf=2 --probe-hints guided total 6224293
+0fc3484b79a1 k=3 hf=4  guided total 6224293
+0fc3484b79a1 k=3 hf=4 --probe-hints guided total 6224293
+0fc3484b79a1 k=5 hf=2  guided total 6224293
+0fc3484b79a1 k=5 hf=2 --probe-hints guided total 6224293
+0fc3484b79a1 k=5 hf=4  guided total 6224293
+0fc3484b79a1 k=5 hf=4 --probe-hints guided total 6224293
+c4518ec6050c7b73643b k=2 hf=2  guided total 7063927
+c4518ec6050c7b73643b k=2 hf=2 --probe-hints guided total 7068194
+c4518ec6050c7b73643b k=2 hf=4  guided total 7100691
+c4518ec6050c7b73643b k=2 hf=4 --probe-hints guided total 7104971
+c4518ec6050c7b73643b k=3 hf=2  guided total 7080458
+c4518ec6050c7b73643b k=3 hf=2 --probe-hints guided total 7075488
+c4518ec6050c7b73643b k=3 hf=4  guided total 7113567
+c4518ec6050c7b73643b k=3 hf=4 --probe-hints guided total 6808245
+c4518ec6050c7b73643b k=5 hf=2  guided total 7040866
+c4518ec6050c7b73643b k=5 hf=2 --probe-hints guided total 7035424
+c4518ec6050c7b73643b k=5 hf=4  guided total 7074360
+c4518ec6050c7b73643b k=5 hf=4 --probe-hints guided total 6761967
+1836787f365ed977a48d k=2 hf=2  guided total 57966095
+1836787f365ed977a48d k=2 hf=2 --probe-hints guided total 57966337
+1836787f365ed977a48d k=2 hf=4  guided total 58505061
+1836787f365ed977a48d k=2 hf=4 --probe-hints guided total 58505326
+1836787f365ed977a48d k=3 hf=2  guided total 157767405
+1836787f365ed977a48d k=3 hf=2 --probe-hints guided total 157767439
+1836787f365ed977a48d k=3 hf=4  guided total 57195791
+1836787f365ed977a48d k=3 hf=4 --probe-hints guided total 57196056
+1836787f365ed977a48d k=5 hf=2  guided None
+total 200000329
+1836787f365ed977a48d k=5 hf=2 --probe-hints guided 

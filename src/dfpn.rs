@@ -237,6 +237,10 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     /// gives the hint
     pub fuzzy: Vec<Vec<(u64, u64, u8)>>,
     pub hint_dist: u32,
+    /// hints for the depth-first probes
+    pub dfs_hints: Option<std::sync::Arc<std::collections::HashMap<(u64, u64), u8>>>,
+    /// if set, collects the winning attacker moves found by the probes
+    pub dfs_record: Option<std::collections::HashMap<(u64, u64), u8>>,
     /// use the learned policy inside depth-first probes too
     pub probe_policy: bool,
     /// checkpoint file of the proof-number table (resumed from if present)
@@ -279,7 +283,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, probe_policy: false, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -358,6 +362,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             moves.push((sc, cell));
         }
         moves.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+        if self.cfg.defender_limit > 0 && pos.side() != self.cfg.attacker {
+            moves.truncate(self.cfg.defender_limit as usize);
+        }
         moves.into_iter().map(|m| m.1).collect()
     }
 
@@ -523,7 +530,16 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             cfg.node_limit = self.probe << (3 * level.min(10));
             let mut s = Solver::new(self.dfs_tt, cfg);
             s.deadline = self.deadline;
+            s.hints = self.dfs_hints.clone();
+            if self.dfs_record.is_some() {
+                s.record = Some(std::collections::HashMap::new());
+            }
             let r = s.solve(pos);
+            if let (Some(all), Some(rec)) = (self.dfs_record.as_mut(), s.record.take()) {
+                if r == Some(true) {
+                    all.extend(rec);
+                }
+            }
             self.dfs_nodes += s.stats.nodes;
             self.probes += 1;
             for (m, r) in s.stats.rule_by_moves.iter().enumerate() {
