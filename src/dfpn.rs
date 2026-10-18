@@ -188,6 +188,9 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub probe_min: u32,
     /// per stone count: probes, successful probes, probe nodes
     pub hist: Vec<[u64; 3]>,
+    /// per stone count, summed over probes: rule checks, pairing and
+    /// odd-threat hits
+    pub rule_hist: Vec<[u64; 3]>,
     /// learned initial numbers: per side to move, bias then one weight per
     /// `pn_features` entry, a logistic model of P(X wins); scale K
     pub heur: Option<([[f64; 13]; 2], f64)>,
@@ -206,7 +209,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -368,6 +371,11 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             let r = s.solve(pos);
             self.dfs_nodes += s.stats.nodes;
             self.probes += 1;
+            for (m, r) in s.stats.rule_by_moves.iter().enumerate() {
+                for j in 0..3 {
+                    self.rule_hist[m][j] += r[j];
+                }
+            }
             let h = &mut self.hist[pos.moves as usize];
             h[0] += 1;
             h[2] += s.stats.nodes;

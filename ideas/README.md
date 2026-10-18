@@ -16,9 +16,11 @@ measured results.
 | 8 | [Symbolic search with BDDs](08-bdd/) | Validated against Böck's 2D counts. Global solve infeasible: the 4x4x4 win-test BDD grows ~20x per 8 lines. Local symbolic solves are exact but far slower than search. |
 | 9 | [Allis' rules (VICTOR) on 4 layers](09-allis-rules/) | All 8 rules plus cover search, both sides, sound after two test-found bugs. −5–10 % nodes but 2–3x time: net loss in the current form. |
 | 10 | [Shape of X-win proofs](10-proof-shape/) | Many O nodes are forced (b_eff 1). Unforced O nodes have b_eff 1.1–3.5. The cheapest winning X move can be 4x cheaper than the one the solver finds. |
-| 11 | [Solving backwards along a line](11-root-attempt/) | A differential stress test found and fixed a real bug in the tempo key. The line is proven an X win from 14 stones and from 10 stones (see README). Growth near the opening is ~10–15x per two plies. |
+| 11 | [Solving backwards along a line](11-root-attempt/) | A differential stress test found and fixed a real bug in the tempo key. The line is proven an X win from 14 stones; at 10 stones 15 of O's 16 replies are proven (see README). Growth near the opening is ~10–15x per two plies. |
 | 12 | [Residual-game isomorphism](12-residual-isomorphism/) | Negative: merges at most 1–2 % more positions before 50 stones. |
 | 13 | [What makes the middle game expensive](13-midgame-structure/) | Proofs are wide: hundreds of thousands of distinct quick X wins at 35–45 stones. Allis' rules settle < 1 %, X's wrong tries cost 2–20 %. |
+| 14 | [Proof-number search (df-pn)](14-dfpn/) | df-pn with depth-first probes beats depth-first search 3–100x at 12 stones and proved four replies the driver could not. Very sensitive to ε, probe size and initialization. |
+| 15 | [Learned initial numbers, randomization, probe anatomy](15-learned-pn/) | A logistic model predicts settled outcomes well (AUC 0.83–0.85) but does not make df-pn cheaper. Random move-order noise changes cost 4–44x: costs are heavy-tailed. Probe work sits at 44–56 stones. |
 
 ## The picture so far
 

@@ -16,3 +16,9 @@ seed 7 0fc3484b79a2 Some(true) 2.94s dfpn nodes 3616 dfs nodes 4919008 total 492
 seed 8 0fc3484b79a2 Some(true) 20.31s dfpn nodes 32390 dfs nodes 39545927 total 39578317
 seed 1 c4518ec6050c7b73643b Some(true) 3.88s dfpn nodes 6533 dfs nodes 7040880 total 7047413
 seed 2 c4518ec6050c7b73643b Some(true) 4.46s dfpn nodes 8629 dfs nodes 8454434 total 8463063
+seed 3 c4518ec6050c7b73643b Some(true) 9.26s dfpn nodes 16115 dfs nodes 19467292 total 19483407
+seed 4 c4518ec6050c7b73643b Some(true) 15.53s dfpn nodes 33030 dfs nodes 34972141 total 35005171
+seed 5 c4518ec6050c7b73643b Some(true) 3.82s dfpn nodes 8565 dfs nodes 8983354 total 8991919
+seed 6 c4518ec6050c7b73643b Some(true) 12.39s dfpn nodes 28557 dfs nodes 30843353 total 30871910
+seed 7 c4518ec6050c7b73643b Some(true) 2.75s dfpn nodes 5685 dfs nodes 6530548 total 6536233
+seed 8 c4518ec6050c7b73643b Some(true) 2.87s dfpn nodes 6334 dfs nodes 7028706 total 7035040

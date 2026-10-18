@@ -106,7 +106,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), killer: a.flag("killer"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), killer: a.flag("killer"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -387,6 +387,9 @@ fn dfpn(a: &Args) {
         if a.flag("hist") {
             for (s, h) in d.hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
                 println!("  stones {s:2}: probes {:9} solved {:5.1}% nodes {:12} ({:.1}%)", h[0], 100.0 * h[1] as f64 / h[0] as f64, h[2], 100.0 * h[2] as f64 / d.dfs_nodes as f64);
+            }
+            for (s, h) in d.rule_hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
+                println!("  stones {s:2}: rule checks {:11} pairing {:6.3}% odd threat {:6.3}%", h[0], 100.0 * h[1] as f64 / h[0] as f64, 100.0 * h[2] as f64 / h[0] as f64);
             }
         }
     }

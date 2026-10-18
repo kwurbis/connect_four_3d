@@ -86,6 +86,8 @@ pub struct Config {
     pub etc_max_moves: u32,
     /// knowledge rules only at nodes with fewer stones
     pub rules_max_moves: u32,
+    /// knowledge rules only at positions with at least this many stones
+    pub rules_min_moves: u32,
     /// killer-move ordering (last cut move per stone count first)
     pub killer: bool,
     /// Iterative widening at attacker nodes with fewer stones than this.
@@ -119,7 +121,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, killer: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, killer: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -144,6 +146,8 @@ pub struct Stats {
     pub es_hits: u64,
     /// subtree sizes (log2 histogram) of attacker-to-move nodes that failed
     pub fail_work: [u64; 32],
+    /// per number of stones: rule checks, pairing refutations, odd-threat wins
+    pub rule_by_moves: [[u64; 3]; 65],
 }
 
 pub struct Solver<'a, T: Table + ?Sized> {
@@ -920,7 +924,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 return r;
             }
         }
-        let rules = pos.moves < self.cfg.rules_max_moves;
+        let rules = pos.moves < self.cfg.rules_max_moves && pos.moves >= self.cfg.rules_min_moves;
+        if rules {
+            self.stats.rule_by_moves[pos.moves as usize][0] += 1;
+        }
         if rules
             && self.cfg.pairing
             && (if self.cfg.aftereven {
@@ -932,6 +939,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             })
         {
             self.stats.pairing_hits += 1;
+            self.stats.rule_by_moves[pos.moves as usize][1] += 1;
             return false;
         }
         if self.cfg.allis_max_moves > pos.moves && a == 0 && me == 0 && crate::allis::defender_holds(pos) {
@@ -949,6 +957,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 || (self.cfg.twothreats && two_odd_threats_wins(pos)))
         {
             self.stats.oddthreat_hits += 1;
+            self.stats.rule_by_moves[pos.moves as usize][2] += 1;
             return a == 0;
         }
         if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
