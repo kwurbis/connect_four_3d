@@ -26,3 +26,5 @@
   [dfpn] root pn 1361 dn 222235, 39071744 calls, 49094257012 probe nodes, probes solved 8654495/31667913
   [dfpn] root pn 1361 dn 222235, 40452096 calls, 51006287018 probe nodes, probes solved 8858155/32786194
   [dfpn] root pn 1361 dn 222235, 41836544 calls, 52893071393 probe nodes, probes solved 9122074/33942246
+  [dfpn] root pn 1361 dn 222235, 43122688 calls, 54750355796 probe nodes, probes solved 9292558/35004905
+  [dfpn] root pn 1442 dn 243539, 44441600 calls, 56631763864 probe nodes, probes solved 9418173/36039398

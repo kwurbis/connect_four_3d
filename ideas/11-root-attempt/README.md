@@ -113,3 +113,39 @@ No. As in the earlier hard-suite measurement, the "O cannot win" direction
 is slightly more expensive. X, the first player, cannot use the
 claimeven-type pairing rules as a defender: with O to move the number of
 empty cells is odd, so one column is always left unpaired.
+
+## Cost model for the whole game (updated with df-pn)
+
+Measured costs of proving X-to-move positions at 12 stones on the line, one
+core, df-pn with probes (idea 14):
+
+| reply at move 12 | nodes |
+|---|---|
+| `…a1` | 1.4·10⁶ |
+| `…a2` | 8·10⁶ |
+| `…ac` | 2.5·10⁸ |
+| `…a0` | 7.4·10⁸ |
+| `…a6` | 8.9·10⁹ |
+| `…aa` | 1.3·10¹⁰ |
+| `…a8` | > 1·10¹¹ (still running) |
+| the other 9 | proven by the depth-first driver, mostly 10⁸–10⁹ |
+
+The costs are heavy-tailed. One or two hard replies per O node dominate,
+and the median is around 10⁹. At the 9-stone node (`0fc3484b7`), the
+10-stone replies cost more than 10¹⁰ each and were still running after
+several hours.
+
+A proof from the empty board needs the 12-stone positions reachable with
+O's choices at moves 2, 4, …, 12. On this line two of those six O levels
+are forced by X threats. With about 15 replies at each free level and
+transpositions merging some of them, that is on the order of 10⁴–10⁵
+positions at 12 stones, each costing about 10⁹–10¹⁰ nodes:
+
+* **10¹³–10¹⁵ nodes for the whole game**, instead of the 10¹⁵–10¹⁷
+  estimated with depth-first search alone;
+* about 1.5–15 core-years at 2·10⁶ nodes/s per core: weeks on a cluster
+  of a few hundred cores, out of reach for this 4-core machine.
+
+The estimate rests on one line and could be off by an order of magnitude
+either way; the heavy tail (positions like `…a8`) is the largest
+uncertainty.
