@@ -109,4 +109,15 @@ between siblings too often and re-expands them. About 20–25 % of probes
 succeed, so roughly three quarters of the probe work is spent on positions
 the probe cannot settle.
 
-RESULTS5
+### Other variants (`tune2.txt`, `tune3.txt`)
+
+* **Depth-first search below S stones** (`--dfs-from`, ε = 2, mobility):
+  S = 44 and 40 change nothing; S = 36 is 1.3–9x worse.
+* **Progressive probes** (`--probe-levels`): a cheap probe on a new node,
+  8x larger probes only when df-pn returns to it. Against one 1024-node
+  probe: 0.85x to 6.9x the nodes on `…ac`, 1.3x on `…a1`, 3x on `c4518…`,
+  0.6–0.8x on `1836787…`. No consistent gain.
+* **Sensitivity.** The best setting varies by position, by up to an order of
+  magnitude (`1836787…`: 49 M nodes with ε = 0.25 and no mobility, 116 M
+  with ε = 2 and mobility). For hard positions it pays to race several
+  settings on different cores and take the first proof.

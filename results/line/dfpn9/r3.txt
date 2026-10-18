@@ -2,3 +2,4 @@
   [dfpn] root pn 463 dn 41174, 5681152 calls, 7549333001 probe nodes, probes solved 1450211/4991974
   [dfpn] root pn 463 dn 41174, 8974336 calls, 11285948389 probe nodes, probes solved 2747974/7956893
   [dfpn] root pn 463 dn 41174, 12083200 calls, 14988907158 probe nodes, probes solved 3851647/10744008
+  [dfpn] root pn 463 dn 41174, 15360000 calls, 18764717074 probe nodes, probes solved 5115710/13698216

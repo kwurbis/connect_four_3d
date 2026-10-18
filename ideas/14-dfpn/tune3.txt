@@ -10,3 +10,7 @@ c4518ec6050c7b73643b [--dfs-probe 1024] c4518ec6050c7b73643b Some(true) 3.43s df
 c4518ec6050c7b73643b [--dfs-probe 128 --probe-levels 3] c4518ec6050c7b73643b Some(true) 12.88s dfpn nodes 35293 dfs nodes 26373584 total 26408877 
 c4518ec6050c7b73643b [--dfs-probe 64 --probe-levels 4] c4518ec6050c7b73643b Some(true) 10.77s dfpn nodes 32898 dfs nodes 22608906 total 22641804 
 c4518ec6050c7b73643b [--dfs-probe 256 --probe-levels 2] c4518ec6050c7b73643b Some(true) 11.81s dfpn nodes 32851 dfs nodes 23793173 total 23826024 
+1836787f365ed977a48d [--dfs-probe 1024] 1836787f365ed977a48d Some(true) 58.53s dfpn nodes 121959 dfs nodes 115737358 total 115859317 
+1836787f365ed977a48d [--dfs-probe 128 --probe-levels 3] 1836787f365ed977a48d Some(true) 46.22s dfpn nodes 135551 dfs nodes 87954261 total 88089812 
+1836787f365ed977a48d [--dfs-probe 64 --probe-levels 4] 1836787f365ed977a48d Some(true) 35.16s dfpn nodes 112662 dfs nodes 69291876 total 69404538 
+1836787f365ed977a48d [--dfs-probe 256 --probe-levels 2] 1836787f365ed977a48d Some(true) 45.17s dfpn nodes 143220 dfs nodes 88432459 total 88575679 

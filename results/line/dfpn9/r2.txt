@@ -2,3 +2,4 @@
   [dfpn] root pn 166 dn 46703, 5623808 calls, 7637386224 probe nodes, probes solved 1553385/5112227
   [dfpn] root pn 166 dn 46703, 8409088 calls, 11380071929 probe nodes, probes solved 2337638/7639876
   [dfpn] root pn 166 dn 46703, 11603968 calls, 15135816527 probe nodes, probes solved 3551737/10541057
+  [dfpn] root pn 166 dn 46703, 14450688 calls, 18837607418 probe nodes, probes solved 4421888/13115845
