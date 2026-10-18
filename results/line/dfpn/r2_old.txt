@@ -16,3 +16,5 @@
   [dfpn] root pn 499 dn 348685, 43458560 calls, 57988332661 probe nodes, probes solved 12658455/39500220
   [dfpn] root pn 499 dn 348685, 45756416 calls, 61612656254 probe nodes, probes solved 13036125/41609972
   [dfpn] root pn 499 dn 348685, 48140288 calls, 65251567715 probe nodes, probes solved 13492404/43787983
+  [dfpn] root pn 499 dn 348685, 50573312 calls, 68665875398 probe nodes, probes solved 14146200/46026970
+  [dfpn] root pn 499 dn 348685, 52891648 calls, 71952797461 probe nodes, probes solved 14767917/48176148
