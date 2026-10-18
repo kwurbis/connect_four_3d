@@ -87,3 +87,64 @@ sibling replies are too few to matter.
 unit) instead of always keeping proven entries. With a 2 MB table on
 `0fc3484b79ac`: 6.0·10⁸ nodes against 1.4·10⁹; with 4 MB: 7.2·10⁸ against
 3.5·10⁸. No clear winner (see the variance above).
+
+## How much of the work ends up in the proof?
+
+`--proof-size` walks the finished proof in the table: at X nodes the first
+proven child, at O nodes all children; positions settled by a probe are
+leaves, costed by their stored work (2^w, an overestimate of up to 2x).
+
+| position | all work | df-pn nodes in proof | leaves | probe nodes in leaves | share of all work |
+|---|---|---|---|---|---|
+| `0fc3484b79a2` | 5.2 M | 395 | 177 | 25 k | 0.5 % |
+| `0fc3484b79a1` | 6.2 M | 991 | 596 | 295 k | 4.8 % |
+| `c4518ec6050c7b73643b` | 7.1 M | 299 | 198 | 39 k | 0.6 % |
+| `0fc3484b79ac` | 259 M | 9,996 | 5,538 | 2.3 M | 0.9 % |
+
+**More than 95 % of the work is search outside the final proof.** Almost all
+of it goes into X's alternatives at proof nodes: the stored work of the
+unused X moves at proof X-nodes adds up to about the whole run (122–158 %,
+inflated by the 2^w rounding). The current move ordering ranks the proof move
+first at only 28–50 % of the proof X-nodes (`0fc3484b79ac`: rank
+histogram 778, 460, 321, 210, 189, …).
+
+### Upper bound: an oracle X policy
+
+Re-proving each position with its own proof's X moves as hints
+(`--hints proof.txt --hint-factor 1000`: the hinted child first, the
+others' initial proof numbers ×1000):
+
+| position | normal | with the oracle policy | gain |
+|---|---|---|---|
+| `0fc3484b79a1` | 6.2 M | 1.13 M | 5.5x |
+| `c4518ec6050c7b73643b` | 7.1 M | 0.39 M | 18x |
+| `1836787f365ed977a48d` | 54.5 M | 9.2 M | 5.9x |
+| `0fc3484b79ac` | 259 M | 17.2 M | 15x |
+
+So knowing X's moves is worth 5–18x per position. That is the
+headroom; the question is how to get such a policy without the proof.
+
+### Attempts at a policy (all negative)
+
+* **Learned policy** (`policy.py`, conditional logit over the candidates
+  at 4,239 proof X-nodes): top-1 accuracy 53 % against 24 % for the
+  current ordering, mean rank 1.3 against 3.0 on held-out nodes. The
+  strongest features are forcing moves: a new immediately playable threat
+  (+2.5) and a move directly below one's own threat (+3.0, forcing O to
+  block). Used as ordering (`--policy`) the proofs get *more* expensive:
+  in df-pn only 0.9–2x worse, also inside the probes (`--probe-policy`)
+  1.3–7x worse. The labels are the moves the baseline happened to prove
+  first, not the moves with the cheapest proofs, and forcing-first sends the
+  search into expensive forcing lines.
+* **Transfer from a sibling proof** (positions differing only in O's 12th
+  move; `--hints` with the two differing columns masked): exact matches
+  hit only 42–91 nodes and change nothing; nearest-neighbour matches
+  (`--hint-dist 2..6`) make `0fc3484b79a1` 1.2–7x more expensive. After a
+  few plies the sibling trees want different X moves.
+
+## X at least draws vs X wins
+
+Proving "O cannot win" (attacker O) is not cheaper than "X wins":
+`0fc3484b79a1` 6.8 M vs 6.2 M, `0fc3484b79a2` 5.7 M vs 5.2 M,
+`0fc3484b79ac` 1.23 G vs 0.26 G (`draw_vs_win.txt`). The pairing rules only
+help when X is the attacker.

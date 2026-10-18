@@ -106,7 +106,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), killer: a.flag("killer"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), killer: a.flag("killer"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -367,7 +367,35 @@ fn dfpn(a: &Args) {
         d.probe_levels = a.get("probe-levels", 1);
         d.probe_min = a.get("probe-min", 0);
         d.seed = a.get("seed", 0);
+        d.probe_policy = a.flag("probe-policy");
         d.checkpoint = a.opts.get("checkpoint").cloned();
+        // --hints FILE --hint-cols COLS: X's proof moves of a sibling
+        if let Some(path) = a.opts.get("hints") {
+            let cols: String = a.get("hint-cols", String::new());
+            let mut cm = 0u64;
+            for ch in cols.chars() {
+                cm |= 1 << ch.to_digit(16).unwrap();
+            }
+            d.hint_mask = c43d::board::rep(cm);
+            d.hint_factor = a.get("hint-factor", 4);
+            d.hint_dist = a.get("hint-dist", 0);
+            for l in std::fs::read_to_string(path).unwrap().lines() {
+                let f: Vec<&str> = l.split_whitespace().collect();
+                let x = u64::from_str_radix(f[0], 16).unwrap() & !d.hint_mask;
+                let o = u64::from_str_radix(f[1], 16).unwrap() & !d.hint_mask;
+                let c: u8 = f[2].parse().unwrap();
+                if (1u64 << c) & d.hint_mask == 0 {
+                    d.hints.insert((x, o), c);
+                }
+                let (fx, fo) = (u64::from_str_radix(f[0], 16).unwrap(), u64::from_str_radix(f[1], 16).unwrap());
+                let n = (fx | fo).count_ones() as usize;
+                if d.fuzzy.len() <= n {
+                    d.fuzzy.resize(n + 1, Vec::new());
+                }
+                d.fuzzy[n].push((fx, fo, c));
+            }
+            eprintln!("loaded {} hints", d.hints.len());
+        }
         d.checkpoint_secs = a.get("checkpoint-secs", 1800);
         // --heur file: 26 weights (side 0 then side 1: bias, 12 features)
         if let Some(path) = a.opts.get("heur") {
@@ -383,8 +411,20 @@ fn dfpn(a: &Args) {
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+        if d.hint_hits > 0 {
+            println!("  hint hits {}", d.hint_hits);
+        }
         if keep {
             kept = Some(std::mem::replace(&mut d.tt, c43d::dfpn::PnTable::new(1 << 10)));
+        }
+        if a.flag("proof-size") && r == Some(true) {
+            let (n, l, w) = d.proof_size(&pos);
+            println!("  proof: {n} df-pn nodes, {l} leaves, ~{w} probe nodes in leaves ({:.1}% of all work)", 100.0 * (n + w) as f64 / (d.nodes + d.dfs_nodes) as f64);
+            if let Some(path) = a.opts.get("proof-out") {
+                let s: String = d.proof_moves.iter().map(|(x, o, c, l)| format!("{x:016x} {o:016x} {c} {l}\n")).collect();
+                std::fs::write(path, s).unwrap();
+            }
+            println!("  work on unused X alternatives at proof nodes: ~{} ({:.1}%), proof move rank histogram {:?}", d.alt_work, 100.0 * d.alt_work as f64 / (d.nodes + d.dfs_nodes) as f64, d.rank_hist);
         }
         if a.flag("hist") {
             for (s, h) in d.hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {

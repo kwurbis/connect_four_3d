@@ -134,6 +134,18 @@ impl PnTable {
         None
     }
 
+    /// Stored work exponent of a position (0 if absent).
+    pub fn work(&self, key: u128) -> u32 {
+        let i = self.idx(key);
+        for j in 0..2 {
+            let e = &self.data[i + j];
+            if e[0] == key && e[1] >> 96 & 1 != 0 {
+                return (e[1] >> 64) as u32 & 0xFFFF_FFFF;
+            }
+        }
+        0
+    }
+
     /// Probe level of a stored position (0 if absent).
     pub fn level(&self, key: u128) -> u32 {
         let i = self.idx(key);
@@ -206,6 +218,27 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     root_key: u128,
     /// root children (column, key) for reports
     root_children: Vec<(usize, u128)>,
+    /// filled by `proof_size`: work on unused alternatives at proof OR
+    /// nodes, and how often the proof move had rank i in the move ordering
+    pub alt_work: u64,
+    pub rank_hist: [u64; 16],
+    /// filled by `proof_size`: (X stones, O stones, proof move, previous move) at proof OR nodes
+    pub proof_moves: Vec<(u64, u64, u8, u8)>,
+    /// hints from another proof: masked position -> X's move there; the
+    /// mask removes whole columns (where the two positions differ)
+    pub hints: std::collections::HashMap<(u64, u64), u8>,
+    pub hint_mask: u64,
+    /// initial proof numbers of non-hinted moves at hinted OR nodes are
+    /// multiplied by this factor
+    pub hint_factor: u32,
+    pub hint_hits: u64,
+    /// fuzzy hints: per stone count, (X stones, O stones, move) of another
+    /// proof; the nearest stored position within `hint_dist` differing cells
+    /// gives the hint
+    pub fuzzy: Vec<Vec<(u64, u64, u8)>>,
+    pub hint_dist: u32,
+    /// use the learned policy inside depth-first probes too
+    pub probe_policy: bool,
     /// checkpoint file of the proof-number table (resumed from if present)
     pub checkpoint: Option<String>,
     pub checkpoint_secs: u64,
@@ -246,7 +279,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, probe_policy: false, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -313,7 +346,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let mut sc = move_score(pos, cell, playable);
+            let mut sc = if self.cfg.policy && pos.side() == self.cfg.attacker { crate::solver::policy_key(pos, cell, playable) } else { move_score(pos, cell, playable) };
             if self.seed != 0 {
                 let mut h = pos.stones[0].wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pos.stones[1].wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (cell as u64) << 56 ^ self.seed;
                 h ^= h >> 31;
@@ -352,6 +385,62 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         let forced = pos.threats[opp] & playable;
         let n = if forced != 0 { 1 } else { (playable & !(pos.threats[opp] >> 16)).count_ones().max(1) };
         if me == self.cfg.attacker { (1, n) } else { (n, 1) }
+    }
+
+    /// Size of the proof stored in the table below a proven `pos`:
+    /// (df-pn nodes in the proof, leaves, estimated probe nodes of the
+    /// leaves from the stored work exponents). Positions are counted once.
+    pub fn proof_size(&mut self, pos: &Pos) -> (u64, u64, u64) {
+        let mut seen = std::collections::HashSet::new();
+        let mut acc = (0, 0, 0);
+        self.proof_walk(pos, 255, &mut seen, &mut acc);
+        acc
+    }
+
+    fn proof_walk(&mut self, pos: &Pos, last: u8, seen: &mut std::collections::HashSet<u128>, acc: &mut (u64, u64, u64)) {
+        let key = pkey(pos);
+        if !seen.insert(key) {
+            return;
+        }
+        acc.0 += 1;
+        let moves = match self.evaluate(pos, true) {
+            Static::Value(_) => {
+                acc.1 += 1;
+                acc.2 += 1;
+                return;
+            }
+            Static::Moves(m) => m,
+        };
+        let or = pos.side() == self.cfg.attacker;
+        let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
+        let proven: Vec<bool> = children.iter().map(|c| self.tt.get(pkey(c)).is_some_and(|v| v.0 == 0)).collect();
+        let expanded = if or { proven.iter().any(|&p| p) } else { proven.iter().all(|&p| p) };
+        if !expanded {
+            // settled by a probe: a leaf
+            acc.1 += 1;
+            acc.2 += 1u64 << self.tt.work(key).min(40);
+            return;
+        }
+        if or {
+            let i = proven.iter().position(|&p| p).unwrap();
+            // work spent on the alternatives at this proof OR node, and the
+            // rank of the proof move in the move ordering
+            for (j, c) in children.iter().enumerate() {
+                if j != i {
+                    let w = self.tt.work(pkey(c));
+                    if w > 0 {
+                        self.alt_work += 1u64 << w.min(40);
+                    }
+                }
+            }
+            self.rank_hist[i.min(15)] += 1;
+            self.proof_moves.push((pos.stones[0], pos.stones[1], moves[i] as u8, last));
+            self.proof_walk(&children[i], moves[i] as u8, seen, acc);
+        } else {
+            for (c, &m) in children.iter().zip(&moves) {
+                self.proof_walk(c, m as u8, seen, acc);
+            }
+        }
     }
 
     fn save_checkpoint(&mut self) {
@@ -430,6 +519,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         if self.probe > 0 && pos.moves < self.dfs_from && pos.moves >= self.probe_min && (known.is_none() || level < self.probe_levels) {
             probed = true;
             let mut cfg = self.cfg;
+            cfg.policy = self.probe_policy;
             cfg.node_limit = self.probe << (3 * level.min(10));
             let mut s = Solver::new(self.dfs_tt, cfg);
             s.deadline = self.deadline;
@@ -469,6 +559,31 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             return v;
         }
         let or = pos.side() == self.cfg.attacker;
+        let mut moves = moves;
+        let mut hinted = false;
+        if or && !self.hints.is_empty() {
+            let m = !self.hint_mask;
+            let mut hint = self.hints.get(&(pos.stones[0] & m, pos.stones[1] & m)).copied();
+            if hint.is_none() && self.hint_dist > 0 {
+                let mut best = (self.hint_dist + 1, 0u8);
+                for &(x, o, c) in self.fuzzy.get(pos.moves as usize).map(|v| &v[..]).unwrap_or(&[]) {
+                    let dd = (x ^ pos.stones[0]).count_ones() + (o ^ pos.stones[1]).count_ones();
+                    if dd < best.0 && moves.contains(&(c as usize)) {
+                        best = (dd, c);
+                    }
+                }
+                if best.0 <= self.hint_dist {
+                    hint = Some(best.1);
+                }
+            }
+            if let Some(h) = hint {
+                if let Some(i) = moves.iter().position(|&c| c == h as usize) {
+                    moves[..=i].rotate_right(1);
+                    hinted = true;
+                    self.hint_hits += 1;
+                }
+            }
+        }
         let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
         let keys: Vec<u128> = children.iter().map(|c| pkey(c)).collect();
         // children's numbers: from the table when present, else the last
@@ -491,6 +606,13 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 })
             })
             .collect();
+        if hinted {
+            for (i, &k) in keys.iter().enumerate().skip(1) {
+                if self.tt.get(k).is_none() {
+                    cn[i].0 = cn[i].0.saturating_mul(self.hint_factor).min(INF - 1);
+                }
+            }
+        }
         loop {
             for (i, &k) in keys.iter().enumerate() {
                 if let Some(v) = self.tt.get(k) {

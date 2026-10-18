@@ -2,7 +2,7 @@
 //! write-up: no alpha-beta window, the search only distinguishes "attacker
 //! wins" from "attacker does not win" (draw and loss are merged).
 
-use crate::board::{bit, geo, has_line, lines_within, rep, Pos};
+use crate::board::{bit, geo, has_line, lines_within, rep, threat_cells, Pos};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
@@ -86,6 +86,8 @@ pub struct Config {
     pub etc_max_moves: u32,
     /// knowledge rules only at nodes with fewer stones
     pub rules_max_moves: u32,
+    /// order the attacker's moves by the learned policy (`policy_score`)
+    pub policy: bool,
     /// knowledge rules only at positions with at least this many stones
     pub rules_min_moves: u32,
     /// killer-move ordering (last cut move per stone count first)
@@ -121,7 +123,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, killer: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, killer: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -239,6 +241,49 @@ pub fn move_score(pos: &Pos, cell: usize, playable: u64) -> u32 {
         };
     }
     score
+}
+
+/// Learned move policy for the attacker (idea 15): a conditional-logit
+/// model fitted to the moves X chose in df-pn proofs. Forcing moves (a new
+/// playable threat, or a move directly below the mover's own threat) weigh
+/// most. Returns a score, higher is better.
+pub fn policy_score(pos: &Pos, cell: usize, playable: u64) -> f32 {
+    const W: [f32; 13] = [0.330790, -0.166704, 0.114866, -0.008939, 0.058376, 0.613093, 0.0, 0.920781, 0.868290, 2.514084, 2.955957, 0.094263, 0.191247];
+    let g = geo();
+    let me = pos.side();
+    let own = pos.stones[me];
+    let opp = pos.stones[me ^ 1];
+    let occ = own | opp;
+    let z = cell >> 4;
+    let good_rows: u64 = if me == 0 { 0x0000_FFFF_0000_FFFF } else { 0xFFFF_0000_FFFF_0000 };
+    let mut f = [0f32; 13];
+    f[0] = z as f32;
+    f[1] = (good_rows >> cell & 1) as f32;
+    for &l in &g.cell_lines[cell][..g.cell_nlines[cell] as usize] {
+        let (a, b) = ((l & own).count_ones(), (l & opp).count_ones());
+        if b == 0 && (a == 1 || a == 2) {
+            f[1 + a as usize] += 1.0;
+        }
+        if a == 0 && (1..=3).contains(&b) {
+            f[3 + b as usize] += 1.0;
+        }
+    }
+    let after = (playable & !bit(cell)) | if cell < 48 { bit(cell + 16) } else { 0 };
+    let empty_after = !(occ | bit(cell));
+    let new = threat_cells(own | bit(cell)) & empty_after & !pos.threats[me];
+    f[7] = (new & good_rows).count_ones() as f32;
+    f[8] = (new & !good_rows).count_ones() as f32;
+    f[9] = (new & after).count_ones() as f32;
+    f[10] = (cell < 48 && pos.threats[me] >> (cell + 16) & 1 != 0) as u32 as f32;
+    f[11] = (after & !(pos.threats[me ^ 1] >> 16)).count_ones() as f32;
+    f[12] = (1.0 + move_score(pos, cell, playable) as f32).ln();
+    f.iter().zip(&W).map(|(a, b)| a * b).sum()
+}
+
+/// `policy_score` as a sortable integer.
+#[inline]
+pub fn policy_key(pos: &Pos, cell: usize, playable: u64) -> u32 {
+    ((policy_score(pos, cell, playable) + 100.0).max(0.0) * 1000.0) as u32
 }
 
 /// Static claimeven test, from the attacker's point of view: if the defender
@@ -973,7 +1018,13 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let s = if self.cfg.parity_order { move_score_parity(pos, cell, playable) } else { move_score(pos, cell, playable) };
+            let s = if self.cfg.policy && me == a {
+                policy_key(pos, cell, playable)
+            } else if self.cfg.parity_order {
+                move_score_parity(pos, cell, playable)
+            } else {
+                move_score(pos, cell, playable)
+            };
             // insertion sort, best first
             let mut j = n;
             while j > 0 && moves[j - 1].0 < s {

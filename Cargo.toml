@@ -70,3 +70,7 @@ path = "ideas/13-midgame-structure/analyze.rs"
 [[example]]
 name = "pn_features"
 path = "ideas/15-learned-pn/features.rs"
+
+[[example]]
+name = "policy_data"
+path = "ideas/15-learned-pn/policy_data.rs"
