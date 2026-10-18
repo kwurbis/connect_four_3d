@@ -134,6 +134,15 @@ impl PnTable {
         None
     }
 
+    /// All settled entries (key, attacker wins) with work exponent in `min_work..=max_work`.
+    pub fn settled(&self, min_work: u32, max_work: u32) -> Vec<(u128, bool)> {
+        self.data
+            .iter()
+            .filter(|e| e[1] >> 96 & 1 != 0 && (min_work..=max_work).contains(&((e[1] >> 64) as u32)) && ((e[1] as u32) == 0 || ((e[1] >> 32) as u32) == 0))
+            .map(|e| (e[0], e[1] as u32 == 0))
+            .collect()
+    }
+
     /// Stored work exponent of a position (0 if absent).
     pub fn work(&self, key: u128) -> u32 {
         let i = self.idx(key);
@@ -241,12 +250,23 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub dfs_hints: Option<std::sync::Arc<std::collections::HashMap<(u64, u64), u8>>>,
     /// if set, collects the winning attacker moves found by the probes
     pub dfs_record: Option<std::collections::HashMap<(u64, u64), u8>>,
+    /// Allis' rules at df-pn nodes
+    pub allis: bool,
+    pub allis_hits: u64,
     /// use the learned policy inside depth-first probes too
     pub probe_policy: bool,
     /// checkpoint file of the proof-number table (resumed from if present)
     pub checkpoint: Option<String>,
     pub checkpoint_secs: u64,
     last_checkpoint: Option<std::time::Instant>,
+    /// portfolio exchange: every `checkpoint_secs`, settled entries with work
+    /// exponent >= `share_min_work` are written to `share_out`, and the
+    /// `share_in` files of the other runs are read into the table
+    pub share_out: Option<String>,
+    pub share_in: Vec<String>,
+    pub share_min_work: u32,
+    share_seen: std::collections::HashMap<String, std::time::SystemTime>,
+    pub shared_in: u64,
     depth: u32,
     root_numbers: (u32, u32),
     /// depth-first probes run / successful
@@ -283,7 +303,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -340,6 +360,19 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 || (self.cfg.twothreats && two_odd_threats_wins(pos)))
         {
             return Static::Value(a == 0);
+        }
+        // Allis' rule set (idea 9): too slow for every depth-first node, but
+        // cheap relative to a probe at the few df-pn nodes
+        if self.allis {
+            let me = pos.side();
+            if a == 0 && me == 0 && crate::allis::defender_holds(pos) {
+                self.allis_hits += 1;
+                return Static::Value(false);
+            }
+            if me == 1 && crate::allis::odd_threat_holds(pos) {
+                self.allis_hits += 1;
+                return Static::Value(a == 0);
+            }
         }
         Static::Moves(self.order(pos, cand, playable))
     }
@@ -450,7 +483,40 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
     }
 
+    /// Writes this run's settled entries and reads the other runs' ones.
+    pub fn exchange(&mut self) {
+        if let Some(path) = &self.share_out {
+            let mut out = Vec::new();
+            for (k, r) in self.tt.settled(self.share_min_work, 64) {
+                out.extend_from_slice(&k.to_le_bytes());
+                out.push(r as u8);
+            }
+            let tmp = format!("{path}.tmp");
+            if std::fs::write(&tmp, out).is_ok() {
+                let _ = std::fs::rename(tmp, path);
+            }
+        }
+        for path in self.share_in.clone() {
+            let Ok(m) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
+            if self.share_seen.get(&path) == Some(&m) {
+                continue;
+            }
+            self.share_seen.insert(path.clone(), m);
+            let Ok(data) = std::fs::read(&path) else { continue };
+            for rec in data.chunks_exact(17) {
+                let k = u128::from_le_bytes(rec[..16].try_into().unwrap());
+                if self.tt.get(k).is_some_and(|(p, d)| p == 0 || d == 0) {
+                    continue;
+                }
+                let (pn, dn) = if rec[16] == 1 { (0, INF) } else { (INF, 0) };
+                self.tt.put(k, pn, dn, self.share_min_work);
+                self.shared_in += 1;
+            }
+        }
+    }
+
     fn save_checkpoint(&mut self) {
+        self.exchange();
         if let Some(path) = &self.checkpoint {
             let t = std::time::Instant::now();
             match self.tt.save(path) {
@@ -475,6 +541,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     /// limit was reached.
     pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
         self.root_key = pkey(pos);
+        if self.share_out.is_some() || !self.share_in.is_empty() {
+            self.last_checkpoint = Some(std::time::Instant::now());
+        }
         if let Some(path) = self.checkpoint.clone() {
             if self.tt.load(&path) {
                 if let Ok(st) = std::fs::read_to_string(format!("{path}.stats")) {

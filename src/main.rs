@@ -339,6 +339,21 @@ fn dfpn(a: &Args) {
         if let Some(t) = kept.take() {
             d.tt = t;
         }
+        // --share-in FILES (comma separated): settled entries of other runs
+        if let Some(files) = a.opts.get("share-in") {
+            let mut n = 0;
+            for path in files.split(',') {
+                if let Ok(data) = std::fs::read(path) {
+                    for rec in data.chunks_exact(17) {
+                        let k = u128::from_le_bytes(rec[..16].try_into().unwrap());
+                        let (pn, dn) = if rec[16] == 1 { (0, c43d::dfpn::INF) } else { (c43d::dfpn::INF, 0) };
+                        d.tt.put(k, pn, dn, 30);
+                        n += 1;
+                    }
+                }
+            }
+            eprintln!("seeded {n} shared entries");
+        }
         // --log: seed both tables with logged results for this attacker
         if let Some(path) = a.opts.get("log") {
             let att: usize = a.get("attacker", 0);
@@ -368,6 +383,7 @@ fn dfpn(a: &Args) {
         d.probe_min = a.get("probe-min", 0);
         d.seed = a.get("seed", 0);
         d.probe_policy = a.flag("probe-policy");
+        d.allis = a.flag("dfpn-allis");
         d.checkpoint = a.opts.get("checkpoint").cloned();
         // --hints FILE --hint-cols COLS: X's proof moves of a sibling
         if let Some(path) = a.opts.get("hints") {
@@ -397,6 +413,9 @@ fn dfpn(a: &Args) {
             eprintln!("loaded {} hints", d.hints.len());
         }
         d.checkpoint_secs = a.get("checkpoint-secs", 1800);
+        d.share_out = a.opts.get("share").cloned();
+        d.share_in = a.opts.get("share-from").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();
+        d.share_min_work = a.get("share-work", 14);
         // --heur file: 26 weights (side 0 then side 1: bias, 12 features)
         if let Some(path) = a.opts.get("heur") {
             let v: Vec<f64> = std::fs::read_to_string(path).unwrap().split_whitespace().map(|t| t.parse().unwrap()).collect();
@@ -427,8 +446,23 @@ fn dfpn(a: &Args) {
         if d.hint_hits > 0 {
             println!("  hint hits {}", d.hint_hits);
         }
+        if d.shared_in > 0 {
+            println!("  imported {} settled entries from other runs", d.shared_in);
+        }
+        if d.allis_hits > 0 {
+            println!("  allis hits {}", d.allis_hits);
+        }
         if keep {
             kept = Some(std::mem::replace(&mut d.tt, c43d::dfpn::PnTable::new(1 << 10)));
+        }
+        if let Some(path) = a.opts.get("share-out") {
+            let mut out = Vec::new();
+            for (k, r) in d.tt.settled(a.get("share-min-work", 16), a.get("share-max-work", 64)) {
+                out.extend_from_slice(&k.to_le_bytes());
+                out.push(r as u8);
+            }
+            std::fs::write(path, out).unwrap();
+            println!("  shared {} settled entries", d.tt.settled(a.get("share-min-work", 16), a.get("share-max-work", 64)).len());
         }
         if let (Some(path), Some(rec)) = (a.opts.get("record-out"), d.dfs_record.take()) {
             // probe-level winning moves plus the df-pn proof moves
