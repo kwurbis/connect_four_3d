@@ -332,6 +332,7 @@ fn dfpn(a: &Args) {
         d.mobility = a.flag("mobility");
         d.report = a.get("report", 0);
         d.weak = a.flag("weak");
+        d.probe_levels = a.get("probe-levels", 1);
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);

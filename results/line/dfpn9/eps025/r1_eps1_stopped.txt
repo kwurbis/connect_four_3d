@@ -7,3 +7,6 @@
   [dfpn] root pn 375 dn 428246, 19451904 calls, 26626703220 probe nodes, probes solved 3213644/15951154
   [dfpn] root pn 377 dn 584169, 21970944 calls, 30326341204 probe nodes, probes solved 3478217/18003564
   [dfpn] root pn 377 dn 584169, 24559616 calls, 33991720333 probe nodes, probes solved 3809501/20099183
+  [dfpn] root pn 413 dn 703744, 27238400 calls, 37799170996 probe nodes, probes solved 4164197/22284260
+  [dfpn] root pn 713 dn 755232, 29954048 calls, 41602151059 probe nodes, probes solved 4556432/24502801
+  [dfpn] root pn 713 dn 755232, 32747520 calls, 45292073206 probe nodes, probes solved 5031756/26734585

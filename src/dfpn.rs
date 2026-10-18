@@ -56,11 +56,32 @@ impl PnTable {
         let i = self.idx(key);
         for j in 0..2 {
             let e = &self.data[i + j];
-            if e[0] == key && e[1] >> 96 != 0 {
+            if e[0] == key && e[1] >> 96 & 1 != 0 {
                 return Some((e[1] as u32, (e[1] >> 32) as u32));
             }
         }
         None
+    }
+
+    /// Probe level of a stored position (0 if absent).
+    pub fn level(&self, key: u128) -> u32 {
+        let i = self.idx(key);
+        for j in 0..2 {
+            let e = &self.data[i + j];
+            if e[0] == key && e[1] >> 96 & 1 != 0 {
+                return (e[1] >> 97) as u32 & 0xFF;
+            }
+        }
+        0
+    }
+
+    pub fn set_level(&mut self, key: u128, level: u32) {
+        let i = self.idx(key);
+        for j in 0..2 {
+            if self.data[i + j][0] == key && self.data[i + j][1] >> 96 & 1 != 0 {
+                self.data[i + j][1] = self.data[i + j][1] & !(0xFFu128 << 97) | ((level.min(255) as u128) << 97);
+            }
+        }
     }
 
     pub fn put(&mut self, key: u128, pn: u32, dn: u32, work: u32) {
@@ -76,7 +97,9 @@ impl PnTable {
         };
         for j in 0..2 {
             if self.data[i + j][0] == key {
-                self.data[i + j][1] = val(pn, dn, work);
+                // keep the probe level (bits 97..104)
+                let level = self.data[i + j][1] & (0xFFu128 << 97);
+                self.data[i + j][1] = val(pn, dn, work) | level;
                 return;
             }
         }
@@ -116,6 +139,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub probe_hits: u64,
     /// weak proof numbers (Ueda et al. 2008)
     pub weak: bool,
+    /// progressive probes: number of probe levels (1 = one probe per node)
+    pub probe_levels: u32,
 }
 
 enum Static {
@@ -125,7 +150,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -243,10 +268,15 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             }
             Static::Moves(m) => m,
         };
-        // a new position: a small depth-first probe first
-        if known.is_none() && self.probe > 0 && pos.moves < self.dfs_from {
+        // a new position: a small depth-first probe first. With progressive
+        // probes, a position that is visited again gets a probe 8x larger
+        // (up to `probe_levels` probes in total).
+        let level = if known.is_some() { self.tt.level(key) } else { 0 };
+        let mut probed = false;
+        if self.probe > 0 && pos.moves < self.dfs_from && (known.is_none() || level < self.probe_levels) {
+            probed = true;
             let mut cfg = self.cfg;
-            cfg.node_limit = self.probe;
+            cfg.node_limit = self.probe << (3 * level.min(10));
             let mut s = Solver::new(self.dfs_tt, cfg);
             s.deadline = self.deadline;
             let r = s.solve(pos);
@@ -333,6 +363,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {
                 let w = 64 - (self.nodes + self.dfs_nodes - start).leading_zeros();
                 self.tt.put(key, pn, dn, w);
+                if probed {
+                    self.tt.set_level(key, level + 1);
+                }
                 return (pn, dn);
             }
             let grow = |v: u32| -> u32 {
@@ -378,6 +411,9 @@ mod tests {
                         3 => {
                             d.weak = true;
                             d.mobility = true;
+                            d.probe = 8;
+                            d.probe_levels = 3;
+                            d.eps = 2.0;
                         }
                         _ => {}
                     }
