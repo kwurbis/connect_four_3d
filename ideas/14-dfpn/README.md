@@ -88,7 +88,7 @@ last five of O's 16 replies at move 12 and finished none of them. df-pn
 | `0fc3484b79ac` | X wins | 7.7·10⁸ | 7 min |
 | `0fc3484b79a6` | X wins | 8.9·10⁹ | 72 min (mobility) |
 | `0fc3484b79aa` | X wins | 1.3·10¹⁰ | 112 min |
-| `0fc3484b79a8` | running | | |
+| `0fc3484b79a8` | X wins (X's move 4, dedicated run) | 3.5·10¹⁰ | 95 min after a restart, several hours in total |
 
 ### Parameter scan (`tune.txt`)
 

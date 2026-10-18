@@ -46,20 +46,24 @@ Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
 |---|---|---|---|---|
 | `0fc3484b79a944` (14) | X wins | 1.8·10⁹ | 7.5 min (3 threads) | includes the 16-stone subtree |
 | `0fc3484b79a9` (12) | X wins | trivial | 0 s | X's 13th move threatens; O's reply is forced into the 14-stone position |
-| `0fc3484b79` (10) | 15 of 16 O replies proven | see below | | X's 11th move (column a) is forced, blocking O's threat at (a,0); O then has 16 replies at move 12 |
+| `0fc3484b79` (10) | **X wins** | 5.0·10¹⁰ (successful proofs) | see below | X's 11th move (column a) is forced, blocking O's threat at (a,0); O then has 16 replies at move 12, all proven |
 
-**The 10-stone position.** The depth-first driver proved 11 of O's 16
-replies at move 12 in about 5 hours, then got stuck on the other five.
+**The 10-stone position is an X win.** The depth-first driver proved 11 of
+O's 16 replies at move 12 in about 5 hours, then got stuck on the other five.
 df-pn (idea 14) proved four of them in 7–112 minutes each (7.4·10⁸ to
-1.3·10¹⁰ nodes). The last one, `0fc3484b79a8`, is still running past
-1.5·10¹⁰ nodes.
+1.3·10¹⁰ nodes). The last one, `0fc3484b79a8`, resisted every whole-position
+df-pn setting: four portfolio runs spent about 1.5·10¹¹ nodes without a
+proof. Their root children showed that X's 13th moves 4, 5 and 6 were the
+hardest to refute. A dedicated run on X's move 4 (`0fc3484b79a84`, the move
+that also wins in most sibling positions) proved it in 3.5·10¹⁰ nodes
+(including a restart from its checkpoint onto the faster binary of idea 16).
+With all 16 replies proven, `0fc3484b79a` (O to move) and hence the
+10-stone position are X wins; the log records the derived entries.
 
 **Forced moves on the line.** At 5 stones X threatens (8,0), so O's 6th
 move is forced; at 8 stones O threatens (7,0), so X's 9th move is forced; at
 10 stones X's 11th move is forced. From the 4-stone position, O makes real
 choices only at moves 8, 10 and 12.
-
-LINE10
 
 **Independent check of the 14-stone result** (`verify14_plain.txt`): plain
 exact keys (no tempo pooling, no dead-stone normalization) and only the basic
@@ -127,13 +131,15 @@ core, df-pn with probes (idea 14):
 | `…a0` | 7.4·10⁸ |
 | `…a6` | 8.9·10⁹ |
 | `…aa` | 1.3·10¹⁰ |
-| `…a8` | > 1·10¹¹ (still running) |
+| `…a8` | 3.5·10¹⁰ (X's move 4; after ~1.5·10¹¹ in unsuccessful whole-position runs) |
 | the other 9 | proven by the depth-first driver, mostly 10⁸–10⁹ |
 
 The costs are heavy-tailed. One or two hard replies per O node dominate,
 and the median is around 10⁹. At the 9-stone node (`0fc3484b7`), the
 10-stone replies cost more than 10¹⁰ each and were still running after
-several hours.
+several hours. They are now queued (`results/line/scheduler.sh`, four
+checkpointed jobs at a time): proving all 16 gives the 8-stone position
+`0fc3484b`, because X's 9th move is forced.
 
 A proof from the empty board needs the 12-stone positions reachable with
 O's choices at moves 2, 4, …, 12. On this line two of those six O levels

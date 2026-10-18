@@ -11,3 +11,4 @@ while read -r name pos opts; do
   results/line/job.sh $name $pos $opts
 done < /home/user/ckpt/jobs.prev
 pgrep -f results/line/watch.sh >/dev/null || nohup results/line/watch.sh >/dev/null 2>&1 &
+ps -eo args | grep -q "[s]cheduler.sh" || nohup results/line/scheduler.sh >/dev/null 2>&1 &

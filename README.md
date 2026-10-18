@@ -79,8 +79,10 @@ Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md
 
 * **Proven opening line.** The line `0fc3484b79a94465` is proven an X win
   from 14 stones (1.8·10⁹ nodes; independently re-checked with plain keys
-  and basic rules), and the 10-stone position is nearly done: X's 11th move
-  is forced, and 15 of O's 16 replies are proven X wins
+  and basic rules), and **from 10 stones** (`0fc3484b79`, 5·10¹⁰ nodes in
+  the successful proofs): X's 11th move is forced, and all 16 of O's
+  replies at move 12 are proven X wins. Next: the 8-stone position, which
+  needs the 16 O replies at move 10
   ([`ideas/11-root-attempt`](ideas/11-root-attempt/)).
 * **df-pn beats depth-first search near the opening** by 3–5x at 12 stones,
   and by over 100x on the hardest position measured. Depth-first search
