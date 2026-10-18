@@ -3,6 +3,10 @@
 cd /home/user/connect_four_3d
 declare -A done
 while true; do
+  # live logs of job.sh runs are outside the repository: copy finished ones in
+  for g in /home/user/ckpt/logs/*.txt; do
+    [ -f "$g" ] && grep -q "Some\|None" "$g" && cp "$g" results/line/dfpn/
+  done
   for f in results/line/dfpn/*.txt results/line/dfpn9/r*.txt; do
     [ -f "$f" ] || continue
     [ -n "${done[$f]}" ] && continue

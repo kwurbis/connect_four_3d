@@ -6,7 +6,7 @@ cd /home/user/connect_four_3d
 cp /home/user/ckpt/jobs.txt /home/user/ckpt/jobs.prev
 : > /home/user/ckpt/jobs.txt
 while read -r name pos opts; do
-  f=results/line/dfpn/$name.txt
+  f=/home/user/ckpt/logs/$name.txt
   if grep -q "Some\|None" "$f" 2>/dev/null; then echo "$name $pos $opts" >> /home/user/ckpt/jobs.done; continue; fi
   results/line/job.sh $name $pos $opts
 done < /home/user/ckpt/jobs.prev
