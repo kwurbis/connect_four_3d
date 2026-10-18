@@ -578,7 +578,13 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         let pl = pos.playable();
         self.root_children = (0..64).filter(|&c| pl >> c & 1 != 0).map(|c| (c % 16, pkey(&pos.play(c)))).collect();
         self.last_report = Some(std::time::Instant::now());
+        if !self.share_in.is_empty() {
+            self.exchange();
+        }
         let (pn, dn) = self.mid(pos, INF - 1, INF - 1);
+        if self.share_out.is_some() {
+            self.exchange();
+        }
         if pn == 0 {
             Some(true)
         } else if dn == 0 {

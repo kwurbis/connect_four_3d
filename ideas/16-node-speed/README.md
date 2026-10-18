@@ -82,3 +82,14 @@ differences are of the same size as the spread over random seeds (idea 15:
 4–44x), so none of them is an improvement; they are at best extra members
 for a portfolio. Deep df-pn (Ishitobi et al. 2015; Zhang et al. 2017) is
 `--deep D`, the probe factor is `--probe-def8 F` (eighths).
+
+## Restarts that keep settled results
+
+Against heavy tails (idea 15) the classic remedy is restarting with new
+randomization and growing budgets. `restarts.sh` runs df-pn with budgets
+2 M, 4 M, 8 M, … and a new seed each time, each run importing the settled
+entries (work ≥ 2^10) of all earlier runs (`--share`, `--share-from`).
+On `0fc3484b79a2` (single runs over 8 seeds: 2.6–115 M, mean 33 M), four
+restart sequences took 75.4, 7.4, 47.8 and 3.6 M nodes: mean 33.5 M, the
+same as single runs. The imported entries do not make the later runs
+measurably cheaper, so the restarts only add a second lottery.
