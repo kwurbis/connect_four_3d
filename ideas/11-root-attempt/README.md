@@ -143,7 +143,7 @@ positions at 12 stones, each costing about 10⁹–10¹⁰ nodes:
 
 * **10¹³–10¹⁵ nodes for the whole game**, instead of the 10¹⁵–10¹⁷
   estimated with depth-first search alone;
-* about 1.5–15 core-years at 2·10⁶ nodes/s per core: weeks on a cluster
+* about 0.2–15 core-years at 2·10⁶ nodes/s per core: days to weeks on a cluster
   of a few hundred cores, out of reach for this 4-core machine.
 
 The estimate rests on one line and could be off by an order of magnitude
