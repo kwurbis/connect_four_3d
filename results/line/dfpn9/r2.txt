@@ -3,3 +3,10 @@
   [dfpn] root pn 166 dn 46703, 8409088 calls, 11380071929 probe nodes, probes solved 2337638/7639876
   [dfpn] root pn 166 dn 46703, 11603968 calls, 15135816527 probe nodes, probes solved 3551737/10541057
   [dfpn] root pn 166 dn 46703, 14450688 calls, 18837607418 probe nodes, probes solved 4421888/13115845
+  [dfpn] root pn 166 dn 46703, 17117184 calls, 22300389963 probe nodes, probes solved 5250271/15546236
+  [dfpn] root pn 166 dn 141754, 19533824 calls, 25755855416 probe nodes, probes solved 5779701/17709772
+  [dfpn] root pn 166 dn 141754, 22159360 calls, 29368529261 probe nodes, probes solved 6440993/20055138
+  [dfpn] root pn 181 dn 241913, 24702976 calls, 33003536518 probe nodes, probes solved 7033719/22355837
+  [dfpn] root pn 181 dn 241913, 27344896 calls, 36484745462 probe nodes, probes solved 7794221/24734440
+  [dfpn] root pn 181 dn 241913, 29769728 calls, 39981494540 probe nodes, probes solved 8320582/26914825
+  [dfpn] root pn 181 dn 241913, 32116736 calls, 43446273302 probe nodes, probes solved 8807658/29039180

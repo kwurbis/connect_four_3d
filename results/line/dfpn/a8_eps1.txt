@@ -28,3 +28,18 @@
   [dfpn] root pn 1361 dn 222235, 41836544 calls, 52893071393 probe nodes, probes solved 9122074/33942246
   [dfpn] root pn 1361 dn 222235, 43122688 calls, 54750355796 probe nodes, probes solved 9292558/35004905
   [dfpn] root pn 1442 dn 243539, 44441600 calls, 56631763864 probe nodes, probes solved 9418173/36039398
+  [dfpn] root pn 1442 dn 243539, 45813760 calls, 58533855145 probe nodes, probes solved 9594768/37128819
+  [dfpn] root pn 1587 dn 253186, 47054848 calls, 60382503080 probe nodes, probes solved 9709572/38135494
+  [dfpn] root pn 1587 dn 253186, 48242688 calls, 62169640490 probe nodes, probes solved 9842547/39128312
+  [dfpn] root pn 1587 dn 253186, 49508352 calls, 64023769586 probe nodes, probes solved 10031238/40202720
+  [dfpn] root pn 1587 dn 253186, 50847744 calls, 65856982879 probe nodes, probes solved 10272393/41313911
+  [dfpn] root pn 1587 dn 253186, 52166656 calls, 67645344857 probe nodes, probes solved 10527966/42415177
+  [dfpn] root pn 1587 dn 253186, 53489664 calls, 69517877955 probe nodes, probes solved 10700287/43484581
+  [dfpn] root pn 1587 dn 253186, 54870016 calls, 71398988799 probe nodes, probes solved 10934657/44616643
+  [dfpn] root pn 1587 dn 253186, 56221696 calls, 73214136070 probe nodes, probes solved 11253518/45785411
+  [dfpn] root pn 1587 dn 253186, 57479168 calls, 75112949157 probe nodes, probes solved 11393308/46839170
+  [dfpn] root pn 1587 dn 253186, 58806272 calls, 77033442272 probe nodes, probes solved 11583428/47946301
+  [dfpn] root pn 1587 dn 253186, 60100608 calls, 78927686750 probe nodes, probes solved 11747575/49019187
+  [dfpn] root pn 1587 dn 253186, 61427712 calls, 80784636001 probe nodes, probes solved 11972102/50125279
+  [dfpn] root pn 1587 dn 253186, 62799872 calls, 82661356804 probe nodes, probes solved 12281159/51311467
+  [dfpn] root pn 1587 dn 253186, 64065536 calls, 84512124093 probe nodes, probes solved 12488564/52399301

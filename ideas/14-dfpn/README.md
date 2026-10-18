@@ -121,3 +121,20 @@ the probe cannot settle.
   magnitude (`1836787…`: 49 M nodes with ε = 0.25 and no mobility, 116 M
   with ε = 2 and mobility). For hard positions it pays to race several
   settings on different cores and take the first proof.
+
+### Table size
+
+`0fc3484b79ac` makes about 190,000 df-pn calls. Its node count against the
+size of the proof-number table (32-byte entries):
+
+| table | entries | nodes | time |
+|---|---|---|---|
+| 1024 MB | 33 M | 2.48·10⁸ | 135 s |
+| 128 MB | 4 M | 2.48·10⁸ | 128 s |
+| 32 MB | 1 M | 2.45·10⁸ | 124 s |
+| 4 MB | 131 k | 3.45·10⁸ | 175 s |
+| 2 MB | 65 k | 1.41·10⁹ | 691 s |
+
+The search degrades gracefully while the table holds most of the visited
+positions and collapses below that (5.7x at a third of the calls). Long runs
+of 10⁷–10⁸ calls need tables of several GB.

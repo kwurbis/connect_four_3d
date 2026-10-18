@@ -1,0 +1,7 @@
+  [dfpn] root pn 139 dn 10927, 2564096 calls, 3426710765 probe nodes, probes solved 618059/2234033
+  [dfpn] root pn 139 dn 10927, 5431296 calls, 6845209480 probe nodes, probes solved 1564207/4742691
+  [dfpn] root pn 148 dn 30007, 8187904 calls, 10422762063 probe nodes, probes solved 2281600/7128872
+  [dfpn] root pn 148 dn 36267, 10784768 calls, 14182110420 probe nodes, probes solved 2747613/9382580
+  [dfpn] root pn 148 dn 36267, 13340672 calls, 17893232329 probe nodes, probes solved 3209158/11605626
+  [dfpn] root pn 154 dn 45102, 16048128 calls, 21623778060 probe nodes, probes solved 3808416/13966612
+  [dfpn] root pn 187 dn 55124, 18325504 calls, 25153701776 probe nodes, probes solved 4081552/15948810
