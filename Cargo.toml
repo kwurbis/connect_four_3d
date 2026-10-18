@@ -66,3 +66,7 @@ path = "ideas/10-proof-shape/xchoice.rs"
 [[example]]
 name = "midgame"
 path = "ideas/13-midgame-structure/analyze.rs"
+
+[[example]]
+name = "pn_features"
+path = "ideas/15-learned-pn/features.rs"

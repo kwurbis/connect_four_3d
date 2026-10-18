@@ -320,11 +320,43 @@ fn driver(a: &Args) {
 /// Depth-first proof-number search on one or more positions (moves strings).
 fn dfpn(a: &Args) {
     use c43d::dfpn::Dfpn;
+    use c43d::solver::Table;
     use c43d::ntt::{KeyMode, NormTT};
+    // --keep: one pair of tables for all positions (measures sharing)
+    let keep = a.flag("keep");
+    let shared_tt = NormTT::new(if keep { a.get::<usize>("tt-mb", 1024) << 20 } else { 1 << 16 }, KeyMode::Tempo);
+    let mut kept: Option<c43d::dfpn::PnTable> = None;
     for m in &a.pos {
         let pos = Pos::from_moves(m).unwrap();
-        let dtt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, KeyMode::Tempo);
-        let mut d = Dfpn::new(config(a, a.get("attacker", 0)), a.get::<usize>("pn-mb", 1024) << 20, &dtt);
+        let own_tt;
+        let dtt = if keep {
+            &shared_tt
+        } else {
+            own_tt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, KeyMode::Tempo);
+            &own_tt
+        };
+        let mut d = Dfpn::new(config(a, a.get("attacker", 0)), if keep && kept.is_some() { 1 << 10 } else { a.get::<usize>("pn-mb", 1024) << 20 }, dtt);
+        if let Some(t) = kept.take() {
+            d.tt = t;
+        }
+        // --log: seed both tables with logged results for this attacker
+        if let Some(path) = a.opts.get("log") {
+            let att: usize = a.get("attacker", 0);
+            let mut n = 0;
+            for l in std::fs::read_to_string(path).unwrap_or_default().lines() {
+                let f: Vec<&str> = l.split_whitespace().collect();
+                if f.len() >= 3 && f[1].parse::<usize>().ok() == Some(att) {
+                    if let Ok(p) = Pos::from_moves(if f[0] == "-" { "" } else { f[0] }) {
+                        let r = f[2] == "true";
+                        dtt.put(dtt.key(&p), r, 63);
+                        let (pn, dn) = if r { (0, c43d::dfpn::INF) } else { (c43d::dfpn::INF, 0) };
+                        d.tt.put(c43d::dfpn::pkey(&p), pn, dn, 40);
+                        n += 1;
+                    }
+                }
+            }
+            eprintln!("seeded {n} logged results");
+        }
         d.dfs_from = a.get("dfs-from", 65);
         d.eps = a.get("eps", 0.25);
         d.node_limit = a.get("limit", 0);
@@ -333,8 +365,29 @@ fn dfpn(a: &Args) {
         d.report = a.get("report", 0);
         d.weak = a.flag("weak");
         d.probe_levels = a.get("probe-levels", 1);
+        d.probe_min = a.get("probe-min", 0);
+        d.seed = a.get("seed", 0);
+        // --heur file: 26 weights (side 0 then side 1: bias, 12 features)
+        if let Some(path) = a.opts.get("heur") {
+            let v: Vec<f64> = std::fs::read_to_string(path).unwrap().split_whitespace().map(|t| t.parse().unwrap()).collect();
+            let mut w = [[0.0; 13]; 2];
+            w[0].copy_from_slice(&v[..13]);
+            w[1].copy_from_slice(&v[13..26]);
+            d.heur = Some((w, a.get("heur-k", 2.0)));
+        }
+        if let Some(path) = a.opts.get("dump") {
+            d.dump = Some(std::io::BufWriter::new(std::fs::File::create(path).unwrap()));
+        }
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+        if keep {
+            kept = Some(std::mem::replace(&mut d.tt, c43d::dfpn::PnTable::new(1 << 10)));
+        }
+        if a.flag("hist") {
+            for (s, h) in d.hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
+                println!("  stones {s:2}: probes {:9} solved {:5.1}% nodes {:12} ({:.1}%)", h[0], 100.0 * h[1] as f64 / h[0] as f64, h[2], 100.0 * h[2] as f64 / d.dfs_nodes as f64);
+            }
+        }
     }
 }

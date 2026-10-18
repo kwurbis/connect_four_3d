@@ -1,0 +1,20 @@
+K=1 0fc3484b79a1 Some(true) 11.23s dfpn nodes 7168 dfs nodes 9601060 total 9608228
+K=3 0fc3484b79a1 Some(true) 7.20s dfpn nodes 11162 dfs nodes 14877167 total 14888329
+mob 0fc3484b79a1 Some(true) 2.94s dfpn nodes 5755 dfs nodes 6218538 total 6224293
+K=1 0fc3484b79a2 Some(true) 1.68s dfpn nodes 2046 dfs nodes 2799047 total 2801093
+K=3 0fc3484b79a2 Some(true) 6.62s dfpn nodes 7797 dfs nodes 10581047 total 10588844
+mob 0fc3484b79a2 Some(true) 3.05s dfpn nodes 3952 dfs nodes 5232792 total 5236744
+K=1 c4518ec6050c7b73643b Some(true) 3.68s dfpn nodes 6878 dfs nodes 7692883 total 7699761
+K=3 c4518ec6050c7b73643b Some(true) 13.88s dfpn nodes 28292 dfs nodes 29494450 total 29522742
+mob c4518ec6050c7b73643b Some(true) 3.13s dfpn nodes 6768 dfs nodes 7073222 total 7079990
+K=1 1836787f365ed977a48d Some(true) 111.75s dfpn nodes 172146 dfs nodes 212182538 total 212354684
+K=3 1836787f365ed977a48d Some(true) 57.57s dfpn nodes 95034 dfs nodes 109688544 total 109783578
+mob 1836787f365ed977a48d Some(true) 26.34s dfpn nodes 57727 dfs nodes 54423405 total 54481132
+mob*heur K=0.5 0fc3484b79a1 Some(true) 4.05s dfpn nodes 1911 dfs nodes 2612530 total 2614441
+mob*heur K=1 0fc3484b79a1 Some(true) 2.87s dfpn nodes 4514 dfs nodes 6581877 total 6586391
+mob*heur K=0.5 0fc3484b79a2 Some(true) 1.62s dfpn nodes 2136 dfs nodes 3064130 total 3066266
+mob*heur K=1 0fc3484b79a2 Some(true) 2.08s dfpn nodes 2096 dfs nodes 2995002 total 2997098
+mob*heur K=0.5 c4518ec6050c7b73643b Some(true) 55.51s dfpn nodes 108413 dfs nodes 121542794 total 121651207
+mob*heur K=1 c4518ec6050c7b73643b Some(true) 9.62s dfpn nodes 17000 dfs nodes 21891319 total 21908319
+mob*heur K=0.5 1836787f365ed977a48d Some(true) 59.49s dfpn nodes 120732 dfs nodes 119548018 total 119668750
+mob*heur K=1 1836787f365ed977a48d Some(true) 68.31s dfpn nodes 133774 dfs nodes 148212292 total 148346066

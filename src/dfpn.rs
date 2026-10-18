@@ -23,11 +23,53 @@ use crate::solver::{
 
 pub const INF: u32 = u32::MAX / 4;
 
+/// Position features for the learned initial numbers (idea 15), from X's
+/// point of view: stones, candidate moves, X threats on X's rows (z = 0, 2)
+/// and on O's rows, O threats on O's rows and on X's rows, X / O threats
+/// directly above a playable cell, X lines with 1 / 2 stones and no O stone,
+/// the same for O, and empty lines.
+pub fn pn_features(p: &Pos) -> [f64; 12] {
+    let g = crate::board::geo();
+    let (x, o) = (p.stones[0], p.stones[1]);
+    let occ = x | o;
+    let playable = p.playable();
+    const XROWS: u64 = 0x0000_FFFF_0000_FFFF;
+    let tx = p.threats[0] & !occ;
+    let to = p.threats[1] & !occ;
+    let mut live = [[0u32; 4]; 2];
+    for &l in &g.lines {
+        if l & o == 0 {
+            live[0][(l & x).count_ones() as usize] += 1;
+        }
+        if l & x == 0 {
+            live[1][(l & o).count_ones() as usize] += 1;
+        }
+    }
+    let cand = (playable & !(p.threats[p.side() ^ 1] >> 16)).count_ones();
+    [
+        p.moves as f64,
+        cand as f64,
+        (tx & XROWS).count_ones() as f64,
+        (tx & !XROWS).count_ones() as f64,
+        (to & !XROWS).count_ones() as f64,
+        (to & XROWS).count_ones() as f64,
+        (tx & (playable << 16)).count_ones() as f64,
+        (to & (playable << 16)).count_ones() as f64,
+        live[0][1] as f64,
+        live[0][2] as f64,
+        live[1][1] as f64,
+        live[1][2] as f64,
+    ]
+}
+
 /// Table of (pn, dn) per position: 2-way buckets of 32-byte entries
 /// [key: u128][pn: u32, dn: u32, work: u32, used: u32].
 pub struct PnTable {
     data: Vec<[u128; 2]>,
     mask: usize,
+    /// replacement policy (C43D_PN_POLICY): 0 = proven entries always win,
+    /// 1 = by work, proven entries get one extra unit
+    policy: u32,
 }
 
 /// Table key: dead-stone normalised, tempo pooled, symmetry below 24 stones
@@ -42,7 +84,7 @@ impl PnTable {
         let n = (bytes / 64).next_power_of_two().max(2);
         let data = vec![[0u128; 2]; 2 * n];
         crate::tt::advise_huge_pages(&data[..]);
-        PnTable { data, mask: n - 1 }
+        PnTable { data, mask: n - 1, policy: std::env::var("C43D_PN_POLICY").ok().and_then(|v| v.parse().ok()).unwrap_or(0) }
     }
 
     #[inline]
@@ -88,12 +130,13 @@ impl PnTable {
         let i = self.idx(key);
         let val = |pn: u32, dn: u32, work: u32| (pn as u128) | (dn as u128) << 32 | (work as u128) << 64 | 1u128 << 96;
         // proven / disproven entries count as very valuable
+        let bonus = if self.policy == 1 { 1 } else { 1 << 40 };
         let worth = |e: &[u128; 2]| {
             if e[1] >> 96 == 0 {
                 return 0u64;
             }
             let (pn, dn, w) = (e[1] as u32, (e[1] >> 32) as u32, (e[1] >> 64) as u32);
-            w as u64 + if pn == 0 || dn == 0 { 1 << 40 } else { 0 }
+            w as u64 + if pn == 0 || dn == 0 { bonus } else { 0 }
         };
         for j in 0..2 {
             if self.data[i + j][0] == key {
@@ -141,6 +184,19 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub weak: bool,
     /// progressive probes: number of probe levels (1 = one probe per node)
     pub probe_levels: u32,
+    /// probes only at positions with at least this many stones
+    pub probe_min: u32,
+    /// per stone count: probes, successful probes, probe nodes
+    pub hist: Vec<[u64; 3]>,
+    /// learned initial numbers: per side to move, bias then one weight per
+    /// `pn_features` entry, a logistic model of P(X wins); scale K
+    pub heur: Option<([[f64; 13]; 2], f64)>,
+    /// seed for randomized move order (0 = deterministic); the noise is a
+    /// hash of (position, move, seed), so revisits see the same order
+    pub seed: u64,
+    /// optional record of every position settled by a probe or by search:
+    /// `x o moves result work` (hex stones, result 1 = attacker wins)
+    pub dump: Option<std::io::BufWriter<std::fs::File>>,
 }
 
 enum Static {
@@ -150,7 +206,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -217,10 +273,33 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            moves.push((move_score(pos, cell, playable), cell));
+            let mut sc = move_score(pos, cell, playable);
+            if self.seed != 0 {
+                let mut h = pos.stones[0].wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pos.stones[1].wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (cell as u64) << 56 ^ self.seed;
+                h ^= h >> 31;
+                h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                h ^= h >> 29;
+                // score × uniform factor in [0.5, 1.5)
+                sc = (sc as u64 * (512 + (h & 1023)) / 1024) as u32;
+            }
+            moves.push((sc, cell));
         }
         moves.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
         moves.into_iter().map(|m| m.1).collect()
+    }
+
+    /// Initial numbers from the learned model: pn = 1 + K·(−ln p),
+    /// dn = 1 + K·(−ln(1 − p)), p = P(attacker wins).
+    fn initial_heur(&self, pos: &Pos, w: &[[f64; 13]; 2], k: f64) -> (u32, u32) {
+        let f = pn_features(pos);
+        let w = &w[pos.side()];
+        let z = w[0] + f.iter().zip(&w[1..]).map(|(a, b)| a * b).sum::<f64>();
+        let mut p = 1.0 / (1.0 + (-z).exp());
+        if self.cfg.attacker == 1 {
+            p = 1.0 - p;
+        }
+        let p = p.clamp(1e-4, 1.0 - 1e-4);
+        (1 + (k * -p.ln()) as u32, 1 + (k * -(1.0 - p).ln()) as u32)
     }
 
     /// Initial estimate by mobility: the side to move at a new position has
@@ -233,6 +312,13 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         let forced = pos.threats[opp] & playable;
         let n = if forced != 0 { 1 } else { (playable & !(pos.threats[opp] >> 16)).count_ones().max(1) };
         if me == self.cfg.attacker { (1, n) } else { (n, 1) }
+    }
+
+    fn record(&mut self, pos: &Pos, r: bool, work: u64) {
+        if let Some(f) = self.dump.as_mut() {
+            use std::io::Write;
+            let _ = writeln!(f, "{:016x} {:016x} {} {} {}", pos.stones[0], pos.stones[1], pos.moves, r as u8, work);
+        }
     }
 
     /// Proves or disproves `pos` (attacker `cfg.attacker`). None if the node
@@ -273,7 +359,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         // (up to `probe_levels` probes in total).
         let level = if known.is_some() { self.tt.level(key) } else { 0 };
         let mut probed = false;
-        if self.probe > 0 && pos.moves < self.dfs_from && (known.is_none() || level < self.probe_levels) {
+        if self.probe > 0 && pos.moves < self.dfs_from && pos.moves >= self.probe_min && (known.is_none() || level < self.probe_levels) {
             probed = true;
             let mut cfg = self.cfg;
             cfg.node_limit = self.probe << (3 * level.min(10));
@@ -282,11 +368,16 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             let r = s.solve(pos);
             self.dfs_nodes += s.stats.nodes;
             self.probes += 1;
+            let h = &mut self.hist[pos.moves as usize];
+            h[0] += 1;
+            h[2] += s.stats.nodes;
             if let Some(r) = r {
+                h[1] += 1;
                 self.probe_hits += 1;
                 let v = if r { (0, INF) } else { (INF, 0) };
                 let w = 64 - s.stats.nodes.leading_zeros();
                 self.tt.put(key, v.0, v.1, w);
+                self.record(pos, r, s.stats.nodes);
                 return v;
             }
         }
@@ -312,7 +403,19 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         let mut cn: Vec<(u32, u32)> = keys
             .iter()
             .zip(&children)
-            .map(|(&k, c)| self.tt.get(k).unwrap_or_else(|| if self.mobility { self.initial(c) } else { (1, 1) }))
+            .map(|(&k, c)| {
+                self.tt.get(k).unwrap_or_else(|| match &self.heur {
+                    Some((w, kk)) if self.mobility => {
+                        // both: mobility numbers scaled by the learned estimate
+                        let (hp, hd) = self.initial_heur(c, w, *kk);
+                        let (mp, md) = self.initial(c);
+                        (mp * hp, md * hd)
+                    }
+                    Some((w, kk)) => self.initial_heur(c, w, *kk),
+                    None if self.mobility => self.initial(c),
+                    None => (1, 1),
+                })
+            })
             .collect();
         loop {
             for (i, &k) in keys.iter().enumerate() {
@@ -361,6 +464,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             }
             let limit_hit = self.stopped || (self.node_limit != 0 && self.nodes + self.dfs_nodes > self.node_limit);
             if pn >= thpn || dn >= thdn || pn == 0 || dn == 0 || limit_hit {
+                if pn == 0 || dn == 0 {
+                    self.record(pos, pn == 0, self.nodes + self.dfs_nodes - start);
+                }
                 let w = 64 - (self.nodes + self.dfs_nodes - start).leading_zeros();
                 self.tt.put(key, pn, dn, w);
                 if probed {
@@ -401,7 +507,7 @@ mod tests {
                 let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
                 let tt = NormTT::new(1 << 24, KeyMode::Tempo);
                 let e = Solver::new(&tt, cfg).solve(&p).unwrap();
-                for mode in 0..4 {
+                for mode in 0..5 {
                     let dtt = NormTT::new(1 << 24, KeyMode::Tempo);
                     // a small table forces replacements (the livelock case)
                     let mut d = Dfpn::new(cfg, 1 << 16, &dtt);
@@ -414,6 +520,16 @@ mod tests {
                             d.probe = 8;
                             d.probe_levels = 3;
                             d.eps = 2.0;
+                        }
+                        4 => {
+                            // randomized order, learned initial numbers
+                            let mut w = [[0.0; 13]; 2];
+                            w[0][3] = 1.0;
+                            w[1][5] = -1.0;
+                            d.heur = Some((w, 1.0));
+                            d.mobility = true;
+                            d.seed = 7 + i as u64;
+                            d.probe = 16;
                         }
                         _ => {}
                     }
