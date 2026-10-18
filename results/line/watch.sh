@@ -17,9 +17,13 @@ while true; do
     total=$(echo "$line" | grep -o "total [0-9]*" | cut -d' ' -f2)
     case "$f" in *attackerO*) att=1 ;; *) att=0 ;; esac
     case "$line" in
-      *"Some(true)"*) grep -q "^$pos $att " results/line/log.txt || echo "$pos $att true $total" >> results/line/log.txt ;;
-      *"Some(false)"*) grep -q "^$pos $att " results/line/log.txt || echo "$pos $att false $total" >> results/line/log.txt ;;
+      *"Some(true)"*) r=true ;;
+      *"Some(false)"*) r=false ;;
+      *) r="" ;;
     esac
+    # results already in the log (e.g. after a restart of this script) are not committed again
+    [ -n "$r" ] && ! grep -q "^$pos $att " results/line/log.txt || continue
+    echo "$pos $att $r $total" >> results/line/log.txt
     git add -A results/line >/dev/null 2>&1
     git commit -qm "Line: $pos attacker $att: $(echo "$line" | cut -d' ' -f2) ($f)
 

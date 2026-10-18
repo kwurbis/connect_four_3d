@@ -20,3 +20,6 @@ seeded 266 logged results
   [dfpn] root pn 1 dn 15, 12718080 calls, 15180780316 probe nodes, probes solved 4945070/11704520
          children pn/dn 
   [dfpn] checkpoint written (12.0s)
+  [dfpn] root pn 1 dn 15, 15671296 calls, 19201340307 probe nodes, probes solved 5772401/14397111
+         children pn/dn 
+  [dfpn] checkpoint written (7.5s)
