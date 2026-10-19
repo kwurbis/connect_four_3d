@@ -93,3 +93,32 @@ On `0fc3484b79a2` (single runs over 8 seeds: 2.6–115 M, mean 33 M), four
 restart sequences took 75.4, 7.4, 47.8 and 3.6 M nodes: mean 33.5 M, the
 same as single runs. The imported entries do not make the later runs
 measurably cheaper, so the restarts only add a second lottery.
+
+## Seeding a position with a finished sibling's settled entries
+
+Siblings (positions differing only in O's 12th move) can share deep
+positions once the differing stone is dead or pooled as tempo. Test: export
+the 550,443 settled entries (work ≥ 2^8) of a finished proof of
+`0fc3484b79ac`, import them into proofs of other siblings (same settings,
+probe table 192 MB):
+
+| position, seed | unseeded | seeded with `…ac` |
+|---|---|---|
+| `…a0`, seed 0 / 1 / 2 | 2.14 / 2.54 / 2.41·10⁹ | 0.95 / 2.30 / 3.84·10⁹ |
+| `…a1`, seed 0 / 1 / 2 | 6.2 / 7.0 / 26.2 M | 6.3 / 6.9 / 26.9 M |
+| `…a2`, seed 0 / 1 / 2 | 5.2 / 53.5 / 5.1 M | 5.1 / 50.5 / 5.1 M |
+
+For the small siblings the imported entries change almost nothing (the
+seeded runs follow nearly the same path), and for `…a0` the effect is
+within the seed noise in both directions. No gain. (Also notable: the same
+`…ac` proof cost 2.6·10⁸ nodes with a 256 MB probe table and 4.1·10⁹ with
+192 MB — the heavy tails again.)
+
+## Table-driven aftereven
+
+`aftereven_refuted` now looks up a 76 × 16 table (per line and subset of
+its empty cells) instead of looping over the cells; test
+`aftereven_table_matches_loop` (100,000 positions). Only −0.8 %
+instructions: most of its cost was the `lines_within` call. With the
+instrumentation counters removed from the hot path the profile run is at
+6.37·10⁹ instructions, about 1,220 per node.
