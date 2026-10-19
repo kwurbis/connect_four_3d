@@ -1,0 +1,7 @@
+  [dfpn] checkpoint written (2.2s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 6029312 calls, 8620727961 probe nodes, probes solved 1409106/5447392
+         children pn/dn 
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.7s)
+0fc3484b79a64 Some(true) 2510.02s dfpn nodes 9215192 dfs nodes 11963777591 total 11972992783
