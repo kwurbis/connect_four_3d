@@ -254,6 +254,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub allis: bool,
     /// probe budget at defender-to-move positions, in eighths of `probe`
     pub probe_def8: u64,
+    /// plain exact keys for the proof-number table (independent verification)
+    pub plain: bool,
     /// Deep df-pn depth parameter (0 = off)
     pub deep_d: u32,
     root_moves: u32,
@@ -308,7 +310,18 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+    }
+
+    /// Table key of a position: `pkey`, or with `plain` the exact plain key
+    /// (no dead-stone erasure, no tempo pooling, no symmetry).
+    #[inline]
+    fn key(&self, pos: &Pos) -> u128 {
+        if self.plain {
+            crate::ntt::key_sym(pos, KeyMode::Plain, false)
+        } else {
+            pkey(pos)
+        }
     }
 
     /// Static evaluation exactly as in `Solver::search`, or the moves to try.
@@ -456,7 +469,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     }
 
     fn proof_walk(&mut self, pos: &Pos, last: u8, seen: &mut std::collections::HashSet<u128>, acc: &mut (u64, u64, u64)) {
-        let key = pkey(pos);
+        let key = self.key(pos);
         if !seen.insert(key) {
             return;
         }
@@ -471,7 +484,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         };
         let or = pos.side() == self.cfg.attacker;
         let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
-        let proven: Vec<bool> = children.iter().map(|c| self.tt.get(pkey(c)).is_some_and(|v| v.0 == 0)).collect();
+        let proven: Vec<bool> = children.iter().map(|c| self.tt.get(self.key(c)).is_some_and(|v| v.0 == 0)).collect();
         let expanded = if or { proven.iter().any(|&p| p) } else { proven.iter().all(|&p| p) };
         if !expanded {
             // settled by a probe: a leaf
@@ -485,7 +498,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             // rank of the proof move in the move ordering
             for (j, c) in children.iter().enumerate() {
                 if j != i {
-                    let w = self.tt.work(pkey(c));
+                    let w = self.tt.work(self.key(c));
                     if w > 0 {
                         self.alt_work += 1u64 << w.min(40);
                     }
@@ -558,7 +571,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     /// Proves or disproves `pos` (attacker `cfg.attacker`). None if the node
     /// limit was reached.
     pub fn solve(&mut self, pos: &Pos) -> Option<bool> {
-        self.root_key = pkey(pos);
+        self.root_key = self.key(pos);
         self.root_moves = pos.moves;
         if self.share_out.is_some() || !self.share_in.is_empty() {
             self.last_checkpoint = Some(std::time::Instant::now());
@@ -576,7 +589,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             self.last_checkpoint = Some(std::time::Instant::now());
         }
         let pl = pos.playable();
-        self.root_children = (0..64).filter(|&c| pl >> c & 1 != 0).map(|c| (c % 16, pkey(&pos.play(c)))).collect();
+        self.root_children = (0..64).filter(|&c| pl >> c & 1 != 0).map(|c| (c % 16, self.key(&pos.play(c)))).collect();
         self.last_report = Some(std::time::Instant::now());
         if !self.share_in.is_empty() {
             self.exchange();
@@ -596,7 +609,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
 
     fn mid(&mut self, pos: &Pos, thpn: u32, thdn: u32) -> (u32, u32) {
         self.nodes += 1;
-        let key = pkey(pos);
+        let key = self.key(pos);
         let start = self.nodes + self.dfs_nodes;
         let known = self.tt.get(key);
         if let Some((pn, dn)) = known {
@@ -699,7 +712,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             }
         }
         let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
-        let keys: Vec<u128> = children.iter().map(|c| pkey(c)).collect();
+        let keys: Vec<u128> = children.iter().map(|c| self.key(c)).collect();
         // children's numbers: from the table when present, else the last
         // value returned by the recursive call (the table may refuse to keep
         // an entry; re-reading the default would make the search livelock)
@@ -826,7 +839,7 @@ mod tests {
                 let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
                 let tt = NormTT::new(1 << 24, KeyMode::Tempo);
                 let e = Solver::new(&tt, cfg).solve(&p).unwrap();
-                for mode in 0..5 {
+                for mode in 0..6 {
                     let dtt = NormTT::new(1 << 24, KeyMode::Tempo);
                     // a small table forces replacements (the livelock case)
                     let mut d = Dfpn::new(cfg, 1 << 16, &dtt);
@@ -849,6 +862,11 @@ mod tests {
                             d.mobility = true;
                             d.seed = 7 + i as u64;
                             d.probe = 16;
+                        }
+                        5 => {
+                            // plain exact keys (independent verification)
+                            d.plain = true;
+                            d.probe = 64;
                         }
                         _ => {}
                     }

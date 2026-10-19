@@ -324,15 +324,25 @@ fn dfpn(a: &Args) {
     use c43d::ntt::{KeyMode, NormTT};
     // --keep: one pair of tables for all positions (measures sharing)
     let keep = a.flag("keep");
-    let shared_tt = NormTT::new(if keep { a.get::<usize>("tt-mb", 1024) << 20 } else { 1 << 16 }, KeyMode::Tempo);
+    // --plain: exact plain keys everywhere, no symmetry, no logged results
+    // (independent verification of earlier proofs)
+    let plain = a.flag("plain");
+    let mode = if plain { KeyMode::Plain } else { KeyMode::Tempo };
+    let mut shared_tt = NormTT::new(if keep { a.get::<usize>("tt-mb", 1024) << 20 } else { 1 << 16 }, mode);
+    if plain {
+        shared_tt.sym_max = 0;
+    }
     let mut kept: Option<c43d::dfpn::PnTable> = None;
     for m in &a.pos {
         let pos = Pos::from_moves(m).unwrap();
-        let own_tt;
+        let mut own_tt;
         let dtt = if keep {
             &shared_tt
         } else {
-            own_tt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, KeyMode::Tempo);
+            own_tt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, mode);
+            if plain {
+                own_tt.sym_max = 0;
+            }
             &own_tt
         };
         let mut d = Dfpn::new(config(a, a.get("attacker", 0)), if keep && kept.is_some() { 1 << 10 } else { a.get::<usize>("pn-mb", 1024) << 20 }, dtt);
@@ -354,8 +364,9 @@ fn dfpn(a: &Args) {
             }
             eprintln!("seeded {n} shared entries");
         }
+        d.plain = plain;
         // --log: seed both tables with logged results for this attacker
-        if let Some(path) = a.opts.get("log") {
+        if let Some(path) = a.opts.get("log").filter(|_| !plain) {
             let att: usize = a.get("attacker", 0);
             let mut n = 0;
             for l in std::fs::read_to_string(path).unwrap_or_default().lines() {

@@ -21,9 +21,13 @@ while true; do
       *"Some(false)"*) r=false ;;
       *) r="" ;;
     esac
+    # verification runs (v_*) go to their own log
+    log=results/line/log.txt
+    case "$f" in */v_*) log=results/line/verify_log.txt ;; esac
+    touch $log
     # results already in the log (e.g. after a restart of this script) are not committed again
-    [ -n "$r" ] && ! grep -q "^$pos $att " results/line/log.txt || continue
-    echo "$pos $att $r $total" >> results/line/log.txt
+    [ -n "$r" ] && ! grep -q "^$pos $att " $log || continue
+    echo "$pos $att $r $total" >> $log
     git add -A results/line >/dev/null 2>&1
     git commit -qm "Line: $pos attacker $att: $(echo "$line" | cut -d' ' -f2) ($f)
 

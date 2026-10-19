@@ -155,3 +155,19 @@ positions at 12 stones, each costing about 10⁹–10¹⁰ nodes:
 The estimate rests on one line and could be off by an order of magnitude
 either way; the heavy tail (positions like `…a8`) is the largest
 uncertainty.
+
+## Independent verification of the 10-stone result (queued)
+
+`c43d dfpn --plain` keys both tables on the exact position (no dead-stone
+erasure, no tempo pooling, no symmetry) and ignores the proof log. The
+verification jobs (`v_*` in the queue, `results/line/job.sh` gives `--plain`
+jobs only the basic pairing and odd-threat rules) re-prove each of O's 16
+replies at move 12: through X's earlier winning reply where one is known
+(proving X wins after reply+move proves the reply), else the reply position
+itself. Results go to `results/line/verify_log.txt`;
+`python3 results/line/check10.py` checks that they cover the claim. What
+stays shared with the original proof: the board code (moves, threats, line
+tests), the depth-first solver and df-pn search, and the basic rules.
+What is independent: the key normalization (where the earlier soundness bug
+was), the aftereven and generalized odd-threat rules, and every logged
+result. On small positions this costs 1–12x the original work.
