@@ -138,3 +138,14 @@ size of the proof-number table (32-byte entries):
 The search degrades gracefully while the table holds most of the visited
 positions and collapses below that (5.7x at a third of the calls). Long runs
 of 10⁷–10⁸ calls need tables of several GB.
+
+### Table saturation in long runs: SmallTreeGC
+
+After about 10⁸ df-pn calls (the 9-stone replies, 1.5·10¹¹ nodes each) the
+2 GB table (67 M slots) was 86 % used with 78 % of its 2-way buckets full;
+settled entries are kept preferentially, so in-progress nodes get evicted
+and re-expanded. `--gc-above 0.8` (default in `results/line/job.sh`)
+removes, at each checkpoint, the entries with the smallest work exponents
+until 65 % of the slots are used (Nagai's SmallTreeGC). Correctness does
+not depend on the table's contents; removed entries are recomputed if they
+are needed again. Test `dfpn::tests::gc_keeps_large_work_entries`.

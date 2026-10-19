@@ -426,6 +426,8 @@ fn dfpn(a: &Args) {
             eprintln!("loaded {} hints", d.hints.len());
         }
         d.checkpoint_secs = a.get("checkpoint-secs", 1800);
+        d.gc_above = a.get("gc-above", 0.0);
+        d.gc_target = a.get("gc-target", 0.65);
         d.share_out = a.opts.get("share").cloned();
         d.share_in = a.opts.get("share-from").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();
         d.share_min_work = a.get("share-work", 14);

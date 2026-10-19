@@ -134,6 +134,43 @@ impl PnTable {
         None
     }
 
+    /// Fraction of used slots.
+    pub fn occupancy(&self) -> f64 {
+        self.data.iter().filter(|e| e[1] >> 96 & 1 != 0).count() as f64 / self.data.len() as f64
+    }
+
+    /// SmallTreeGC (Nagai): removes the entries with the least work behind
+    /// them (lowest work exponents first) until at most `target` of the slots
+    /// are used. Removed entries are only recomputed if they are needed
+    /// again; correctness does not depend on the table's contents. Returns
+    /// (work threshold, entries removed).
+    pub fn gc(&mut self, target: f64) -> (u32, u64) {
+        let mut hist = [0u64; 65];
+        let mut used = 0u64;
+        for e in self.data.iter() {
+            if e[1] >> 96 & 1 != 0 {
+                used += 1;
+                hist[((e[1] >> 64) as u32 & 0xFFFF_FFFF).min(64) as usize] += 1;
+            }
+        }
+        let keep = (target * self.data.len() as f64) as u64;
+        // smallest threshold w such that removing all entries with work < w
+        // leaves at most `keep` entries
+        let (mut w, mut left) = (0usize, used);
+        while left > keep && w < 64 {
+            left -= hist[w];
+            w += 1;
+        }
+        let mut removed = 0;
+        for e in self.data.iter_mut() {
+            if e[1] >> 96 & 1 != 0 && (((e[1] >> 64) as u32 & 0xFFFF_FFFF) as usize) < w {
+                *e = [0, 0];
+                removed += 1;
+            }
+        }
+        (w as u32, removed)
+    }
+
     /// All settled entries (key, attacker wins) with work exponent in `min_work..=max_work`.
     pub fn settled(&self, min_work: u32, max_work: u32) -> Vec<(u128, bool)> {
         self.data
@@ -254,6 +291,10 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub allis: bool,
     /// probe budget at defender-to-move positions, in eighths of `probe`
     pub probe_def8: u64,
+    /// garbage collection at checkpoints: when more than `gc_above` of the
+    /// proof-number table is used, shrink to `gc_target` (0 = off)
+    pub gc_above: f64,
+    pub gc_target: f64,
     /// plain exact keys for the proof-number table (independent verification)
     pub plain: bool,
     /// Deep df-pn depth parameter (0 = off)
@@ -310,7 +351,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, dfs_from: 65, dfs_tt, dfs_nodes: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -548,6 +589,14 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
 
     fn save_checkpoint(&mut self) {
         self.exchange();
+        if self.gc_above > 0.0 {
+            let occ = self.tt.occupancy();
+            if occ > self.gc_above {
+                let t = std::time::Instant::now();
+                let (w, n) = self.tt.gc(self.gc_target);
+                eprintln!("  [dfpn] gc: occupancy {:.1} %, removed {n} entries with work < 2^{w} ({:.1}s)", occ * 100.0, t.elapsed().as_secs_f64());
+            }
+        }
         if let Some(path) = &self.checkpoint {
             let t = std::time::Instant::now();
             match self.tt.save(path) {
@@ -829,6 +878,20 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gc_keeps_large_work_entries() {
+        let mut t = PnTable::new(1 << 16);
+        let n = t.data.len() as u128;
+        for k in 0..n {
+            t.put(k * 0x9E37_79B9_7F4A_7C15 + 1, 3, 4, (k % 20) as u32);
+        }
+        let before = t.occupancy();
+        let (w, removed) = t.gc(0.3);
+        assert!(removed > 0 && t.occupancy() <= 0.3 + 1e-9 && t.occupancy() < before, "{before} {w} {removed}");
+        // every remaining entry has work >= w
+        assert!(t.data.iter().filter(|e| e[1] >> 96 & 1 != 0).all(|e| ((e[1] >> 64) as u32) >= w));
+    }
 
     #[test]
     fn dfpn_matches_solver() {

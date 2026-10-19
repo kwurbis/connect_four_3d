@@ -12,5 +12,5 @@ LOG="--log results/line/log.txt"
 case " $* " in *" --plain "*) R="--pairing --oddthreat"; LOG="" ;; esac
 mkdir -p /home/user/ckpt
 nohup ./target/release/c43d dfpn $pos $R --dfs-probe 1024 --report 1800 $LOG \
-  --checkpoint /home/user/ckpt/$name --checkpoint-secs 600 "$@" >> /home/user/ckpt/logs/$name.txt 2>&1 &
+  --checkpoint /home/user/ckpt/$name --checkpoint-secs 600 --gc-above 0.8 "$@" >> /home/user/ckpt/logs/$name.txt 2>&1 &
 echo "$name $pos $*" >> /home/user/ckpt/jobs.txt
