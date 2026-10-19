@@ -1,0 +1,255 @@
+seeded 270 logged results
+  [dfpn] root pn 163 dn 107140, 3506176 calls, 4947430923 probe nodes, probes solved 821101/3157388
+         children pn/dn 2:186/57 5:163/33515 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:166/44543
+  [dfpn] checkpoint written (8.4s)
+  [dfpn] root pn 163 dn 107140, 7262208 calls, 9905763254 probe nodes, probes solved 1951623/6577188
+         children pn/dn 2:186/57 5:163/33515 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:166/44543
+  [dfpn] checkpoint written (11.5s)
+  [dfpn] root pn 163 dn 107140, 10743808 calls, 14932537998 probe nodes, probes solved 2643562/9656068
+         children pn/dn 2:186/57 5:163/33515 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:166/44543
+  [dfpn] checkpoint written (7.1s)
+  [dfpn] root pn 166 dn 200414, 13467648 calls, 18823478766 probe nodes, probes solved 3255698/12108440
+         children pn/dn 2:186/57 5:499/126789 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:166/44543
+  [dfpn] checkpoint written (16.8s)
+  [dfpn] root pn 166 dn 200414, 16101376 calls, 22502228759 probe nodes, probes solved 3906736/14487128
+         children pn/dn 2:186/57 5:499/126789 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:166/44543
+  [dfpn] checkpoint written (12.5s)
+  [dfpn] root pn 166 dn 323634, 18653184 calls, 26191477154 probe nodes, probes solved 4471562/16794055
+         children pn/dn 2:186/57 5:499/126789 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:499/167763
+  [dfpn] checkpoint written (4.5s)
+  [dfpn] root pn 166 dn 323634, 21360640 calls, 29972264861 probe nodes, probes solved 5132951/19233296
+         children pn/dn 2:186/57 5:499/126789 6:185/93 9:490/5922 a:166/226 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:499/167763
+  [dfpn] checkpoint written (6.5s)
+seeded 270 logged results
+  [dfpn] resumed from /home/user/ckpt/r1: 21463040 calls, 30147086446 probe nodes so far
+  [dfpn] root pn 181 dn 352135, 25567232 calls, 36599107242 probe nodes, probes solved 5726754/23007084
+         children pn/dn 2:186/57 5:499/126789 6:185/93 9:490/5922 a:544/28727 d:181/58 e:187/57 0:181/5999 1:188/16 3:188/16 7:192/56 8:184/15734 b:421/57 c:181/775 f:188/16 4:499/167763
+  [dfpn] checkpoint written (6.9s)
+seeded 270 logged results
+  [dfpn] resumed from /home/user/ckpt/r1: 25567232 calls, 36599107242 probe nodes so far
+seeded 270 logged results
+  [dfpn] resumed from /home/user/ckpt/r1: 25567232 calls, 36599107242 probe nodes so far
+  [dfpn] checkpoint written (8.1s)
+  [dfpn] checkpoint written (7.1s)
+  [dfpn] root pn 192 dn 406758, 29700096 calls, 42785721054 probe nodes, probes solved 6511626/26733944
+         children pn/dn 2:566/78 5:499/126789 6:559/207 9:490/5922 a:544/28727 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (6.4s)
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 192 dn 406758, 34316288 calls, 48898903256 probe nodes, probes solved 7877406/30922814
+         children pn/dn 2:566/78 5:499/126789 6:559/207 a:544/28727 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (2.4s)
+  [dfpn] root pn 192 dn 406758, 39280640 calls, 55051383564 probe nodes, probes solved 9687679/35496656
+         children pn/dn 2:566/78 5:499/126789 6:559/207 a:544/28727 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 192 dn 406758, 44138496 calls, 61331636124 probe nodes, probes solved 11279878/39954600
+         children pn/dn 2:566/78 5:499/126789 6:559/207 a:544/28727 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (2.3s)
+  [dfpn] checkpoint written (4.7s)
+  [dfpn] checkpoint written (4.8s)
+  [dfpn] root pn 192 dn 406758, 49512448 calls, 67777568941 probe nodes, probes solved 13273186/44864340
+         children pn/dn 2:566/78 5:499/126789 6:559/207 a:544/28727 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] checkpoint written (4.0s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 192 dn 406758, 54845440 calls, 74060896845 probe nodes, probes solved 15429608/49809880
+         children pn/dn 5:499/126789 6:559/207 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 f:577/57 4:499/167763
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] checkpoint written (2.4s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] root pn 192 dn 406758, 60334080 calls, 80158997568 probe nodes, probes solved 17975592/54978485
+         children pn/dn 5:499/126789 6:559/207 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (5.7s)
+  [dfpn] checkpoint written (4.0s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] root pn 192 dn 406758, 65507328 calls, 86248645805 probe nodes, probes solved 20210930/59871720
+         children pn/dn 5:499/126789 6:559/207 d:553/195 e:572/69 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (8.8s)
+  [dfpn] checkpoint written (6.6s)
+  [dfpn] checkpoint written (6.8s)
+  [dfpn] root pn 192 dn 406758, 70176768 calls, 92045228008 probe nodes, probes solved 22063872/64295129
+         children pn/dn 5:499/126789 6:559/207 d:553/195 0:544/46378 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (5.1s)
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 192 dn 406758, 74788864 calls, 98227783186 probe nodes, probes solved 23579484/68624483
+         children pn/dn 5:499/126789 6:559/207 d:553/195 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] root pn 192 dn 406758, 79130624 calls, 104167589368 probe nodes, probes solved 24952948/72709356
+         children pn/dn 5:499/126789 6:559/207 d:553/195 1:570/57 3:573/57 7:192/56 8:556/25965 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] root pn 192 dn 406758, 83398656 calls, 110316466894 probe nodes, probes solved 26082029/76693140
+         children pn/dn 5:499/126789 6:559/207 d:553/195 1:570/57 3:573/57 7:192/56 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 192 dn 406758, 87744512 calls, 116411968773 probe nodes, probes solved 27354976/80776941
+         children pn/dn 5:499/126789 6:559/207 d:553/195 1:570/57 3:573/57 7:192/56 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (4.7s)
+  [dfpn] checkpoint written (4.3s)
+  [dfpn] checkpoint written (10.8s)
+seeded 270 logged results
+  [dfpn] resumed from /home/user/ckpt/r1: 90677248 calls, 120471755578 probe nodes so far
+  [dfpn] checkpoint written (7.1s)
+  [dfpn] checkpoint written (4.5s)
+  [dfpn] root pn 101 dn 423812, 94531584 calls, 126317460716 probe nodes, probes solved 29099478/87151944
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 181 dn 444397, 98959360 calls, 132334197960 probe nodes, probes solved 30588039/91374776
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 181 dn 444397, 103608320 calls, 138368870522 probe nodes, probes solved 32297597/95794530
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381 4:499/167763
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 181 dn 444397, 107307008 calls, 144344421770 probe nodes, probes solved 32914262/99264977
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (5.0s)
+seeded 270 logged results
+  [dfpn] resumed from /home/user/ckpt/r1: 108691456 calls, 146347987893 probe nodes so far
+  [dfpn] gc: occupancy 86.1 %, removed 15483526 entries with work < 2^4 (0.8s)
+  [dfpn] checkpoint written (7.9s)
+  [dfpn] checkpoint written (7.4s)
+  [dfpn] root pn 49 dn 415951, 112930816 calls, 152573737802 probe nodes, probes solved 34221972/104457816
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (5.7s)
+  [dfpn] checkpoint written (6.3s)
+  [dfpn] checkpoint written (4.7s)
+  [dfpn] root pn 49 dn 415951, 117051392 calls, 158379916900 probe nodes, probes solved 35306077/108258707
+         children pn/dn 6:559/207 d:553/195 1:570/57 3:573/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.9s)
+  [dfpn] root pn 181 dn 416555, 121577472 calls, 164208634541 probe nodes, probes solved 36874468/112474584
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 3:573/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (5.1s)
+  [dfpn] checkpoint written (5.0s)
+  [dfpn] checkpoint written (4.9s)
+  [dfpn] root pn 181 dn 416555, 126275584 calls, 169963495770 probe nodes, probes solved 38684084/116866043
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (4.7s)
+  [dfpn] checkpoint written (5.6s)
+  [dfpn] root pn 181 dn 416555, 130891776 calls, 175615580067 probe nodes, probes solved 40443493/121180118
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (4.8s)
+  [dfpn] checkpoint written (4.8s)
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] root pn 181 dn 416555, 135106560 calls, 181127395665 probe nodes, probes solved 41897896/125139894
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (2.7s)
+  [dfpn] root pn 181 dn 416555, 139460608 calls, 186583783201 probe nodes, probes solved 43531655/129236139
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] gc: occupancy 80.6 %, removed 12356296 entries with work < 2^10 (0.8s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (2.7s)
+  [dfpn] root pn 181 dn 416555, 143745024 calls, 192379443214 probe nodes, probes solved 44816908/133208178
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 181 dn 416555, 147656704 calls, 197917444051 probe nodes, probes solved 45802766/136792523
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] root pn 181 dn 416555, 151797760 calls, 203770464593 probe nodes, probes solved 46888092/140610912
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 181 dn 416555, 156131328 calls, 209691357969 probe nodes, probes solved 48162284/144624792
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.3s)
+  [dfpn] root pn 181 dn 416555, 160800768 calls, 215959822513 probe nodes, probes solved 49651441/148979757
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 181 dn 416555, 165978112 calls, 222448471877 probe nodes, probes solved 51637610/153869077
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 181 dn 416555, 171524096 calls, 228994315203 probe nodes, probes solved 53989166/159116348
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] gc: occupancy 80.0 %, removed 10119961 entries with work < 2^11 (0.8s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 181 dn 416555, 175759360 calls, 235263039878 probe nodes, probes solved 54922649/163001936
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] root pn 181 dn 416555, 179884032 calls, 241277832548 probe nodes, probes solved 55925349/166805763
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 181 dn 416555, 184152064 calls, 247420467368 probe nodes, probes solved 57006477/170748255
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 181 dn 416555, 188026880 calls, 253258156037 probe nodes, probes solved 57832206/174326218
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 181 dn 416555, 192409600 calls, 259300288928 probe nodes, probes solved 59122277/178408077
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 181 dn 416555, 196988928 calls, 265309444193 probe nodes, probes solved 60732437/182736666
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] gc: occupancy 80.2 %, removed 11310688 entries with work < 2^12 (0.9s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 181 dn 416555, 202240000 calls, 271507875114 probe nodes, probes solved 62953425/187685503
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 b:421/57 c:544/4381
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (2.4s)
+  [dfpn] root pn 181 dn 416555, 208482304 calls, 277894144646 probe nodes, probes solved 66236221/193610591
+         children pn/dn 6:559/207 d:553/195 0:418/72179 1:570/57 c:544/4381
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 181 dn 416555, 214667264 calls, 284357468451 probe nodes, probes solved 69385833/199471329
+         children pn/dn 6:559/207 d:553/195 1:570/57 c:544/4381
+  [dfpn] checkpoint written (5.5s)
+  [dfpn] checkpoint written (4.4s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 181 dn 416555, 219873280 calls, 290984657511 probe nodes, probes solved 71315046/204381701
+         children pn/dn 6:559/207 d:553/195 1:570/57 c:544/4381
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] root pn 181 dn 416555, 225624064 calls, 297803903406 probe nodes, probes solved 73823271/209861611
+         children pn/dn d:553/195 1:570/57 c:544/4381
+  [dfpn] checkpoint written (4.6s)
+  [dfpn] gc: occupancy 80.8 %, removed 11155610 entries with work < 2^12 (0.8s)
+  [dfpn] checkpoint written (4.9s)
+0fc3484b71 Some(true) 46580.04s dfpn nodes 231100945 dfs nodes 303856718905 total 304087819850
