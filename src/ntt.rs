@@ -375,6 +375,17 @@ const TAGMASK: u128 = !0xFFu128 | 0x80;
 
 impl Table for NormTT {
     #[inline(always)]
+    fn prefetch(&self, key: u128) {
+        let (i, _) = self.slot(key);
+        #[cfg(target_arch = "x86_64")]
+        // SAFETY: prefetching never faults; the index is within the table
+        unsafe {
+            use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
+            _mm_prefetch(self.data.as_ptr().add(self.off + 2 * i) as *const i8, _MM_HINT_T0);
+        }
+    }
+
+    #[inline(always)]
     fn key(&self, pos: &Pos) -> u128 {
         if pos.moves >= self.plain_from {
             return key_sym(pos, KeyMode::Plain, false);

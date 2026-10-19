@@ -122,3 +122,13 @@ its empty cells) instead of looping over the cells; test
 instructions: most of its cost was the `lines_within` call. With the
 instrumentation counters removed from the hot path the profile run is at
 6.37·10⁹ instructions, about 1,220 per node.
+
+## Table prefetching (now on by default)
+
+While one child is searched, the next child's key is computed and its table
+bucket prefetched; the child takes its key from the parent instead of
+recomputing it (`Config::prefetch`, `--no-prefetch` to turn it off). Node
+counts are identical (test `solver::prefetch_changes_nothing`). With a
+768 MB table: benchmark suite (difficulty 32, 300 positions) 7.67 / 7.48 s
+against 8.02 / 7.77 s, df-pn on `1836787f365ed977a48d` 35.98 / 32.66 s
+against 36.90 / 33.85 s: about 3–4 % faster.

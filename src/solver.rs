@@ -35,6 +35,9 @@ pub trait Table: Sync {
     fn key(&self, pos: &Pos) -> u128;
     fn get(&self, key: u128) -> Option<bool>;
     fn put(&self, key: u128, result: bool, work: u32);
+    /// Hint that `key` will be looked up soon (no-op by default).
+    #[inline(always)]
+    fn prefetch(&self, _key: u128) {}
 }
 
 /// Romen's canonical compact 80-bit key (min over the 8 symmetries).
@@ -88,6 +91,9 @@ pub struct Config {
     pub rules_max_moves: u32,
     /// order the attacker's moves by the learned policy (`policy_score`)
     pub policy: bool,
+    /// prefetch the table bucket of the next child while searching the
+    /// current one (the child gets its key from the parent)
+    pub prefetch: bool,
     /// UNSOUND relaxation for proof skeletons: the defender may only play its
     /// `defender_limit` best moves (0 = all)
     pub defender_limit: u32,
@@ -126,7 +132,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, killer: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64 }
     }
 }
 
@@ -177,6 +183,9 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pub hints: Option<std::sync::Arc<std::collections::HashMap<(u64, u64), u8>>>,
     /// if set, records the winning move of every attacker node that wins
     pub record: Option<std::collections::HashMap<(u64, u64), u8>>,
+    /// key of the next position to search, computed by its parent (see
+    /// `Config::prefetch`)
+    pending_key: Option<u128>,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -667,6 +676,25 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
 }
 
 #[cfg(test)]
+#[test]
+fn prefetch_changes_nothing() {
+    use crate::ntt::{KeyMode, NormTT};
+    let mut rng = crate::rng::Rng::new(8);
+    for i in 0..400 {
+        let p = crate::positions::random_position(&mut rng, 34 + (i % 14) as u32);
+        for attacker in 0..2 {
+            let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+            let run = |prefetch: bool| {
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                let mut s = Solver::new(&tt, Config { prefetch, ..cfg });
+                (s.solve(&p), s.stats.nodes)
+            };
+            assert_eq!(run(false), run(true));
+        }
+    }
+}
+
+#[cfg(test)]
 thread_local! {
     static NO_ZIP_FILTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -1017,7 +1045,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1032,6 +1060,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
     }
 
     pub fn search(&mut self, pos: &Pos) -> bool {
+        // a key computed by the parent for exactly this position
+        let pending = self.pending_key.take();
         self.stats.nodes += 1;
         self.stats.by_moves[pos.moves as usize] += 1;
         if self.stats.nodes > self.local_limit {
@@ -1113,7 +1143,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             return false;
         }
         let use_tt = pos.moves < self.cfg.tt_max_moves;
-        let key = if use_tt { self.tt.key(pos) } else { 0 };
+        let key = if use_tt { pending.unwrap_or_else(|| self.tt.key(pos)) } else { 0 };
         if use_tt {
             self.stats.tt_queries += 1;
             if let Some(r) = self.tt.get(key) {
@@ -1232,6 +1262,36 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             result = self.expand_abdada(pos, &moves[..n], want);
             if self.aborted {
                 return false;
+            }
+        } else if self.cfg.prefetch && use_tt && pos.moves + 1 < self.cfg.tt_max_moves {
+            // pipelined: the next child's bucket is fetched while this one is searched
+            let mut next = pos.play(moves[0].1 as usize);
+            let mut next_key = self.tt.key(&next);
+            self.tt.prefetch(next_key);
+            for i in 0..n {
+                let child = next;
+                let child_key = next_key;
+                if i + 1 < n {
+                    next = pos.play(moves[i + 1].1 as usize);
+                    next_key = self.tt.key(&next);
+                    self.tt.prefetch(next_key);
+                }
+                self.pending_key = Some(child_key);
+                let r = self.search(&child);
+                if self.aborted {
+                    return false;
+                }
+                if r == want {
+                    result = want;
+                    self.stats.cut_index_sum[kind] += i as u64 + 1;
+                    self.killer[pos.moves as usize] = moves[i].1;
+                    if want {
+                        if let Some(rec) = self.record.as_mut() {
+                            rec.insert((pos.stones[0], pos.stones[1]), moves[i].1);
+                        }
+                    }
+                    break;
+                }
             }
         } else {
             for (i, &(_, cell)) in moves[..n].iter().enumerate() {
