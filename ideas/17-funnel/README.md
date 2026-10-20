@@ -48,3 +48,31 @@ so that O's replies are forced. If such a strategy were winning, the
 (the 10-stone proof of idea 11) about 3·10¹⁴ for the game, 10–100x less than
 the estimate along the current line. The open question is whether the
 funnel keeps X winning: it only minimizes O's options.
+
+### Does the funnel keep X winning? (sampled: apparently not)
+
+* **Depth 10 from the empty board:** 12 random leaves of the funnel
+  strategy, df-pn with 2·10⁸ nodes each: all unresolved (`sample10_result.txt`).
+  Inconclusive — 10-stone positions need ~10¹¹ nodes.
+* **From the 6-stone line position `0fc348` to depth 12:** the funnel
+  needs only 284 positions at 12 stones (against 4,096 with O's three free
+  moves unforced; principal line `750001`). 10 random leaves, df-pn with
+  2·10⁹ nodes each: **none proven** (`sample12_result.txt`). On the main
+  line, about 12 of O's 16 replies at the same depth were proven within
+  roughly that budget (1.4·10⁶ to 2·10⁹ nodes; the rest up to 3.5·10¹⁰).
+
+The funnel's positions are much harder for X, or not wins at all: forcing
+moves spend X's threats to restrict O, and a threat that O can simply
+block is gone. **Narrowing the tree by forcing alone does not work**; a
+useful funnel would have to choose only forcing moves that keep the win,
+and checking that is as expensive as the proof it is meant to shorten.
+
+What remains plausible:
+
+* The funnel count is a multi-ply version of df-pn's mobility
+  initialization (O's replies one ply ahead). As an initial proof number
+  near the opening it would bias df-pn toward forcing lines without
+  committing to them — a candidate portfolio member, not tested yet.
+* Convergence (part A) is negligible in the middle game, so lookup tables
+  of middle-game positions cannot replace the search there: the positions a
+  proof needs are nearly all distinct.
