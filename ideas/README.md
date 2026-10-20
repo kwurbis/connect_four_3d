@@ -22,6 +22,7 @@ measured results.
 | 14 | [Proof-number search (df-pn)](14-dfpn/) | df-pn with depth-first probes beats depth-first search 3–100x at 12 stones and proved four replies the driver could not. Very sensitive to ε, probe size and initialization. |
 | 15 | [Learned initial numbers, randomization, probe anatomy](15-learned-pn/) | A logistic model predicts settled outcomes well (AUC 0.83–0.85) but does not make df-pn cheaper. Random move-order noise changes cost 4–44x: costs are heavy-tailed. Probe work sits at 44–56 stones. The final proof is 0.5–5 % of the search; an oracle X policy would give 5–18x, but learned, transferred and skeleton policies do not. |
 | 16 | [Node speed and engine-level tries](16-node-speed/) | Exact zipping pre-filter, vectorized kernels, table-free key: −41 % instructions per node, identical trees. Deep df-pn, probe budgets by side, portfolio exchange, restarts with kept results: noise or no gain. |
+| 17 | [Funnels](17-funnel/) | Proof positions in the middle game are all distinct (convergence 1.0–1.4 up to 31 stones). Forcing can narrow the opening 158x (6,634 sequences at depth 10), but the funnel's positions are much harder or lost for X (0/10 proven at 2·10⁹ vs ~3/4 on the main line). |
 
 ## The picture so far
 
