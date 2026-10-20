@@ -78,3 +78,7 @@ path = "ideas/15-learned-pn/policy_data.rs"
 [[example]]
 name = "kernel_bench"
 path = "ideas/16-node-speed/bench.rs"
+
+[[example]]
+name = "funnel"
+path = "ideas/17-funnel/funnel.rs"

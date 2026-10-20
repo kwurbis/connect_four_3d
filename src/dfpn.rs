@@ -587,6 +587,44 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
     }
 
+    /// Level-by-level shape of the proof stored in the table below a proven
+    /// `pos`: per stone count, (distinct positions by table key, distinct
+    /// exact positions, number of move sequences from the root reaching
+    /// them). The ratio sequences / positions measures how much the proof's
+    /// O choices converge (transpositions, symmetry, dead-stone merging).
+    pub fn proof_levels(&mut self, pos: &Pos) -> Vec<(u32, u64, u64, f64)> {
+        use std::collections::{HashMap, HashSet};
+        let mut out = Vec::new();
+        let mut level: HashMap<u128, (Pos, f64)> = HashMap::new();
+        level.insert(self.key(pos), (*pos, 1.0));
+        while !level.is_empty() {
+            let moves_here = level.values().next().unwrap().0.moves;
+            let exact: HashSet<(u64, u64)> = level.values().map(|(p, _)| (p.stones[0], p.stones[1])).collect();
+            let paths: f64 = level.values().map(|v| v.1).sum();
+            out.push((moves_here, level.len() as u64, exact.len() as u64, paths));
+            let mut next: HashMap<u128, (Pos, f64)> = HashMap::new();
+            for (_, (p, w)) in level {
+                let moves = match self.evaluate(&p, true) {
+                    Static::Value(_) => continue,
+                    Static::Moves(m) => m,
+                };
+                let children: Vec<Pos> = moves.iter().map(|&c| p.play(c)).collect();
+                let proven: Vec<bool> = children.iter().map(|c| self.tt.get(self.key(c)).is_some_and(|v| v.0 == 0)).collect();
+                let or = p.side() == self.cfg.attacker;
+                let expanded = if or { proven.iter().any(|&b| b) } else { proven.iter().all(|&b| b) };
+                if !expanded {
+                    continue; // settled by a probe
+                }
+                let chosen: Vec<&Pos> = if or { vec![&children[proven.iter().position(|&b| b).unwrap()]] } else { children.iter().collect() };
+                for c in chosen {
+                    next.entry(self.key(c)).or_insert((*c, 0.0)).1 += w;
+                }
+            }
+            level = next;
+        }
+        out
+    }
+
     fn save_checkpoint(&mut self) {
         self.exchange();
         if self.gc_above > 0.0 {

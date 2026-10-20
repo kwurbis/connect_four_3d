@@ -490,6 +490,12 @@ fn dfpn(a: &Args) {
             }
             std::fs::write(path, s).unwrap();
         }
+        if a.flag("proof-levels") && r == Some(true) {
+            println!("  stones  positions(key)  exact  sequences  sequences/position");
+            for (m, k, e, w) in d.proof_levels(&pos) {
+                println!("  {m:6}  {k:14}  {e:5}  {w:9.0}  {:6.2}", w / k as f64);
+            }
+        }
         if a.flag("proof-size") && r == Some(true) {
             let (n, l, w) = d.proof_size(&pos);
             println!("  proof: {n} df-pn nodes, {l} leaves, ~{w} probe nodes in leaves ({:.1}% of all work)", 100.0 * (n + w) as f64 / (d.nodes + d.dfs_nodes) as f64);
