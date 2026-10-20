@@ -5,7 +5,11 @@ declare -A done
 while true; do
   # live logs of job.sh runs are outside the repository: copy finished ones in
   for g in /home/user/ckpt/logs/*.txt; do
-    [ -f "$g" ] && grep -q "Some\|None" "$g" && cp "$g" results/line/dfpn/
+    if [ -f "$g" ] && grep -q "Some\|None" "$g"; then
+      cp "$g" results/line/dfpn/
+      # the checkpoint (2 GB) of a finished job is no longer needed
+      n=$(basename "$g" .txt); rm -f /home/user/ckpt/$n /home/user/ckpt/$n.stats /home/user/ckpt/$n.tmp
+    fi
   done
   for f in results/line/dfpn/*.txt results/line/dfpn9/r*.txt; do
     [ -f "$f" ] || continue
