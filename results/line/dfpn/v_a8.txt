@@ -1,0 +1,337 @@
+  [dfpn] checkpoint written (2.4s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 6836224 calls, 8944225469 probe nodes, probes solved 2220156/6278734
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 13533184 calls, 18120054445 probe nodes, probes solved 3918656/12264304
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 20226048 calls, 27787579009 probe nodes, probes solved 5476665/18344595
+         children pn/dn 
+  [dfpn] checkpoint written (2.7s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 1 dn 15, 27942912 calls, 37815571125 probe nodes, probes solved 8203991/25542364
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 36802560 calls, 47867956640 probe nodes, probes solved 12309812/33922506
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 1 dn 15, 44105728 calls, 57736788983 probe nodes, probes solved 14709255/40777259
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 50946048 calls, 67265022234 probe nodes, probes solved 16732893/47157880
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 57516032 calls, 76883773562 probe nodes, probes solved 18251876/53175882
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 64020480 calls, 85845582598 probe nodes, probes solved 20132636/59187942
+         children pn/dn 
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 71815168 calls, 95070715311 probe nodes, probes solved 23425018/66547551
+         children pn/dn 
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 1 dn 15, 79065088 calls, 104183478790 probe nodes, probes solved 26214963/73400603
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 1 dn 15, 85831680 calls, 113650225896 probe nodes, probes solved 28157394/79742274
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 93863936 calls, 123354268174 probe nodes, probes solved 31615306/87446750
+         children pn/dn 
+  [dfpn] gc: occupancy 80.9 %, removed 12264446 entries with work < 2^3 (0.8s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 1 dn 15, 102174720 calls, 133424261194 probe nodes, probes solved 35066488/95316929
+         children pn/dn 
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] checkpoint written (5.0s)
+  [dfpn] checkpoint written (4.7s)
+  [dfpn] root pn 1 dn 15, 110546944 calls, 143592752640 probe nodes, probes solved 38567366/103289884
+         children pn/dn 
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (5.0s)
+  [dfpn] root pn 1 dn 15, 118996992 calls, 153682259184 probe nodes, probes solved 42278177/111409629
+         children pn/dn 
+  [dfpn] checkpoint written (5.5s)
+  [dfpn] checkpoint written (5.7s)
+  [dfpn] gc: occupancy 80.3 %, removed 11506807 entries with work < 2^9 (0.8s)
+  [dfpn] checkpoint written (4.1s)
+  [dfpn] root pn 1 dn 15, 128012288 calls, 164316674631 probe nodes, probes solved 46230974/120021502
+         children pn/dn 
+  [dfpn] checkpoint written (2.5s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 136085504 calls, 174984653482 probe nodes, probes solved 48937621/127596157
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 1 dn 15, 143863808 calls, 185717759896 probe nodes, probes solved 51322568/134922779
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 151097344 calls, 196070008742 probe nodes, probes solved 53391103/141768378
+         children pn/dn 
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 157687808 calls, 206572482861 probe nodes, probes solved 54594820/147985804
+         children pn/dn 
+  [dfpn] gc: occupancy 80.7 %, removed 11720254 entries with work < 2^11 (0.8s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.5s)
+  [dfpn] root pn 1 dn 15, 164429824 calls, 216513346274 probe nodes, probes solved 56257035/154299002
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (2.3s)
+  [dfpn] root pn 1 dn 15, 171278336 calls, 226985879395 probe nodes, probes solved 57787158/160746408
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] resumed from /home/user/ckpt/v_a8: 172462080 calls, 228676674238 probe nodes so far
+  [dfpn] checkpoint written (2.4s)
+  [dfpn] resumed from /home/user/ckpt/v_a8: 176046080 calls, 233379876307 probe nodes so far
+  [dfpn] checkpoint written (4.4s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 183353344 calls, 242451913951 probe nodes, probes solved 62433584/172276590
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.9s)
+  [dfpn] gc: occupancy 80.1 %, removed 12856478 entries with work < 2^12 (0.8s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 190820352 calls, 251671591596 probe nodes, probes solved 65603217/179470424
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 197169152 calls, 260583762020 probe nodes, probes solved 67479230/185443658
+         children pn/dn 
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 1 dn 15, 203563008 calls, 270005425777 probe nodes, probes solved 69056010/191412155
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 210112512 calls, 279225488962 probe nodes, probes solved 71006013/197606541
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 216530944 calls, 287891003015 probe nodes, probes solved 73160220/203703048
+         children pn/dn 
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 222179328 calls, 295966563477 probe nodes, probes solved 74813884/209068114
+         children pn/dn 
+  [dfpn] gc: occupancy 80.3 %, removed 21699729 entries with work < 2^13 (0.9s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] root pn 1 dn 15, 228065280 calls, 304890981722 probe nodes, probes solved 76074802/214530425
+         children pn/dn 
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] resumed from /home/user/ckpt/v_a8: 228388864 calls, 305413497950 probe nodes so far
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (2.7s)
+  [dfpn] root pn 1 dn 15, 234971136 calls, 313454307077 probe nodes, probes solved 78625245/220919739
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 241090560 calls, 321860460563 probe nodes, probes solved 80455058/226619179
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 1 dn 15, 246571008 calls, 329785534809 probe nodes, probes solved 82004925/231812183
+         children pn/dn 
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 252043264 calls, 337711118873 probe nodes, probes solved 83564310/237022817
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 258437120 calls, 345272186780 probe nodes, probes solved 86472118/243172955
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 263671808 calls, 351975794714 probe nodes, probes solved 88561087/248196368
+         children pn/dn 
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] root pn 1 dn 15, 268828672 calls, 359185010743 probe nodes, probes solved 90228654/253131738
+         children pn/dn 
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] gc: occupancy 80.0 %, removed 11119760 entries with work < 2^11 (0.9s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 1 dn 15, 273625088 calls, 366390592921 probe nodes, probes solved 91405922/257666662
+         children pn/dn 
+  [dfpn] checkpoint written (4.4s)
+  [dfpn] checkpoint written (4.4s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 279257088 calls, 373631881774 probe nodes, probes solved 93486009/262998250
+         children pn/dn 
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 1 dn 15, 285106176 calls, 381621291292 probe nodes, probes solved 95343774/268516865
+         children pn/dn 
+  [dfpn] checkpoint written (3.9s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 291553280 calls, 390057688044 probe nodes, probes solved 97672630/274648080
+         children pn/dn 
+  [dfpn] checkpoint written (3.9s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 298897408 calls, 398537681576 probe nodes, probes solved 101037466/281692015
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] gc: occupancy 80.1 %, removed 10302650 entries with work < 2^12 (1.0s)
+  [dfpn] checkpoint written (7.8s)
+  [dfpn] root pn 1 dn 15, 303812608 calls, 405091915565 probe nodes, probes solved 102694020/286330878
+         children pn/dn 
+  [dfpn] checkpoint written (3.9s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] root pn 1 dn 15, 308772864 calls, 411505054004 probe nodes, probes solved 104331960/290885770
+         children pn/dn 
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] root pn 1 dn 15, 313847808 calls, 417770357162 probe nodes, probes solved 106292706/295629494
+         children pn/dn 
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 319057920 calls, 423952009142 probe nodes, probes solved 108545027/300563139
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 325836800 calls, 432694771908 probe nodes, probes solved 111184532/307066412
+         children pn/dn 
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 331513856 calls, 441459616260 probe nodes, probes solved 112508491/312495263
+         children pn/dn 
+  [dfpn] gc: occupancy 80.9 %, removed 15445215 entries with work < 2^13 (0.9s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 338743296 calls, 450554006575 probe nodes, probes solved 115367762/319367667
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.7s)
+  [dfpn] checkpoint written (2.8s)
+  [dfpn] root pn 1 dn 15, 345989120 calls, 459579590643 probe nodes, probes solved 118322680/326276655
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.6s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 353284096 calls, 469241091359 probe nodes, probes solved 120976514/333248428
+         children pn/dn 
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] root pn 1 dn 15, 360235008 calls, 478807429071 probe nodes, probes solved 123300742/339912354
+         children pn/dn 
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 367677440 calls, 488566270950 probe nodes, probes solved 126181831/347104997
+         children pn/dn 
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] gc: occupancy 81.1 %, removed 10781725 entries with work < 2^12 (0.8s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] root pn 1 dn 15, 375607296 calls, 498514276371 probe nodes, probes solved 129501625/354756670
+         children pn/dn 
+  [dfpn] checkpoint written (2.7s)
+  [dfpn] checkpoint written (3.4s)
+  [dfpn] checkpoint written (4.2s)
+  [dfpn] root pn 1 dn 15, 383107072 calls, 508469560168 probe nodes, probes solved 132234328/361953132
+         children pn/dn 
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 390533120 calls, 518081318130 probe nodes, probes solved 135143776/369102339
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] root pn 1 dn 15, 397844480 calls, 528138881980 probe nodes, probes solved 137655670/376140745
+         children pn/dn 
+  [dfpn] gc: occupancy 80.5 %, removed 12669676 entries with work < 2^13 (0.8s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (3.8s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 406253568 calls, 537815472804 probe nodes, probes solved 141643620/384229110
+         children pn/dn 
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] checkpoint written (13.6s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] root pn 1 dn 15, 415105024 calls, 547702259684 probe nodes, probes solved 145960900/392742584
+         children pn/dn 
+  [dfpn] checkpoint written (2.9s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.0s)
+  [dfpn] root pn 1 dn 15, 422658048 calls, 557746767596 probe nodes, probes solved 148702953/399982782
+         children pn/dn 
+  [dfpn] checkpoint written (3.1s)
+  [dfpn] checkpoint written (2.6s)
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] root pn 1 dn 15, 430096384 calls, 567989110675 probe nodes, probes solved 151174981/407113258
+         children pn/dn 
+  [dfpn] gc: occupancy 80.0 %, removed 11682391 entries with work < 2^13 (0.8s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 437608448 calls, 578072355353 probe nodes, probes solved 153726407/414243788
+         children pn/dn 
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.3s)
+  [dfpn] checkpoint written (3.2s)
+  [dfpn] root pn 1 dn 15, 444858368 calls, 587766364347 probe nodes, probes solved 156249277/421135716
+         children pn/dn 
+  [dfpn] checkpoint written (3.5s)
+  [dfpn] checkpoint written (3.0s)
+0fc3484b79a84 Some(true) 60811.29s dfpn nodes 450879013 dfs nodes 595223896704 total 595674775717
