@@ -93,7 +93,8 @@ Not solved. The current frontier (details in [`ideas/README.md`](ideas/README.md
 * **Proven opening line.** The line `0fc3484b79a94465` is proven an X win
   from 14 stones (1.8·10⁹ nodes; independently re-checked with plain keys
   and basic rules), and **from 10 stones** (`0fc3484b79`, 5·10¹⁰ nodes in
-  the successful proofs): X's 11th move is forced, and all 16 of O's
+  the successful proofs; independently re-verified with plain keys, basic
+  rules and no logged results, 6·10¹¹ nodes): X's 11th move is forced, and all 16 of O's
   replies at move 12 are proven X wins. Next: the 8-stone position, which
   needs the 16 O replies at move 10
   ([`ideas/11-root-attempt`](ideas/11-root-attempt/)).

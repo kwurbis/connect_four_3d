@@ -156,7 +156,7 @@ The estimate rests on one line and could be off by an order of magnitude
 either way; the heavy tail (positions like `…a8`) is the largest
 uncertainty.
 
-## Independent verification of the 10-stone result (queued)
+## Independent verification of the 10-stone result: done
 
 `c43d dfpn --plain` keys both tables on the exact position (no dead-stone
 erasure, no tempo pooling, no symmetry) and ignores the proof log. The
@@ -171,3 +171,11 @@ tests), the depth-first solver and df-pn search, and the basic rules.
 What is independent: the key normalization (where the earlier soundness bug
 was), the aftereven and generalized odd-threat rules, and every logged
 result. On small positions this costs 1–12x the original work.
+
+**Result: verified.** All 16 replies were re-proven X wins
+(`results/line/verify_log.txt`; `check10.py` prints "VERIFIED X win"),
+6.35·10^11 nodes in total. Costs relative to the original
+proofs range from about 1x (easy replies) to 17x for `0fc3484b79a84`
+(5.96·10¹¹ nodes with plain keys and basic rules against 3.5·10¹⁰): on hard
+positions the aftereven and generalized odd-threat rules and the key
+normalization save an order of magnitude.
