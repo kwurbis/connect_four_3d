@@ -39,7 +39,10 @@ New unit tests: `ntt::tempo_tests::tempo_key_injective` and
 
 ## The line
 
-Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Columns
+Line `0fc3484b79a94465` (16 moves, a fast game, not optimal play). Its
+first nine moves are the line of Romen's cluster run (43 days on 28 cores,
+4.1·10¹⁴ positions): he proved 12 of Black's 16 replies at the 9-stone
+node `0fc3484b7` and left 4 open. Columns
 `c = x + 4y`; X makes moves 1, 3, 5, …
 
 | prefix (stones) | result | effort (nodes) | time | note |

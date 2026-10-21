@@ -83,7 +83,20 @@ single thread, measured while four proof jobs used the other cores):**
 | time per node | 271–278 ns | 490–498 ns | 346–361 ns |
 
 3.5–3.9x fewer nodes and 2.6–3.2x less time than Romen's algorithm on
-the same machine. For positions near the opening, df-pn with probes adds a
+the same machine.
+
+**Romen's cluster run and our line.** Besides the laptop benchmark, the
+write-up reports a parallel run on one 28-core node of the LRZ CooLMUC-2
+cluster: 43 days, about 4.1·10¹⁴ positions, on the position after
+`0 F C 3 4 8 4 B 7` (Black's 6th and White's 9th moves forced). That is
+exactly the 9-stone node `0fc3484b7` of our line (`ideas/11-root-attempt`):
+"The solver showed that 12 of the 16 possible moves for black lead to a win
+for white. The result of the other 4 moves remain unknown." So the TUM work
+solved 10-stone positions (12 of the 16 replies) but not the 9-stone
+position. Here the same replies cost 0.5–5.9·10¹¹ nodes each with df-pn
+and the parity rules (about 100x fewer than Romen's ~3·10¹³ per reply;
+node counting differs somewhat), and proving all 16 completes the position
+the cluster run could not. For positions near the opening, df-pn with probes adds a
 further 3–100x over depth-first search (idea 14).
 
 ## Where we stand on solving the game
