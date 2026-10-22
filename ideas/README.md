@@ -23,6 +23,7 @@ measured results.
 | 15 | [Learned initial numbers, randomization, probe anatomy](15-learned-pn/) | A logistic model predicts settled outcomes well (AUC 0.83–0.85) but does not make df-pn cheaper. Random move-order noise changes cost 4–44x: costs are heavy-tailed. Probe work sits at 44–56 stones. The final proof is 0.5–5 % of the search; an oracle X policy would give 5–18x, but learned, transferred and skeleton policies do not. |
 | 16 | [Node speed and engine-level tries](16-node-speed/) | Exact zipping pre-filter, vectorized kernels, table-free key: −41 % instructions per node, identical trees. Deep df-pn, probe budgets by side, portfolio exchange, restarts with kept results: noise or no gain. |
 | 17 | [Funnels](17-funnel/) | Proof positions in the middle game are all distinct (convergence 1.0–1.4 up to 31 stones). Forcing can narrow the opening 158x (6,634 sequences at depth 10), but the funnel's positions are much harder or lost for X (0/10 proven at 2·10⁹ vs ~3/4 on the main line). |
+| 18 | [How fast is random play punished?](18-random-play/) | One random move costs ~30 percentage points at every level from 18 to 52 stones: positions after O's random move are X wins ~2/3 of the time, after X's random move ~1/3. |
 
 ## The picture so far
 
