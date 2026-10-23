@@ -24,6 +24,7 @@ measured results.
 | 16 | [Node speed and engine-level tries](16-node-speed/) | Exact zipping pre-filter, vectorized kernels, table-free key: −41 % instructions per node, identical trees. Deep df-pn, probe budgets by side, portfolio exchange, restarts with kept results: noise or no gain. |
 | 17 | [Funnels](17-funnel/) | Proof positions in the middle game are all distinct (convergence 1.0–1.4 up to 31 stones). Forcing can narrow the opening 158x (6,634 sequences at depth 10), but the funnel's positions are much harder or lost for X (0/10 proven at 2·10⁹ vs ~3/4 on the main line). |
 | 18 | [How fast is random play punished?](18-random-play/) | One random move costs ~30 percentage points at every level from 18 to 52 stones: positions after O's random move are X wins ~2/3 of the time, after X's random move ~1/3. |
+| 19 | [Forcing sequences in the search](19-forcing-sequences/) | Threat-space search at X nodes (depth 4), replay of a refuting sequence against O's other moves, null-move must-play regions. Sound (replay-checked). 1.55x faster on small problems, 1.16x on medium ones; the gain shrinks with size. |
 
 ## The picture so far
 
