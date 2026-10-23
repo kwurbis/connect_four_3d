@@ -45,7 +45,7 @@ line positions, 10⁶–4·10⁸ nodes each):
 
 | options | nodes | time |
 |---|---|---|
-| `--vcf 2` (null move only) | — | 1.06x (5-position pilot) |
+| `--vcf 2` (null move only; 4-position pilot) | 1.33x | 1.06x |
 | `--vcf-or 1` | 1.60x | 1.41x |
 | `--vcf-or 2` | 1.70x | 1.47x |
 | `--vcf-or 3` | 1.73x | 1.51–1.54x |
