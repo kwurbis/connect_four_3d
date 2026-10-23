@@ -126,13 +126,22 @@ pub struct Config {
     pub parity_order: bool,
     /// Abort after this many nodes (0: unlimited).
     pub node_limit: u64,
+    /// Null-move forcing sequences at defender nodes: depth in attacker
+    /// moves (0: off), applied with at least `vcf_min` stones.
+    pub vcf: u32,
+    pub vcf_min: u32,
+    /// also try the forcing-sequence search at attacker nodes (depth, 0: off)
+    pub vcf_or: u32,
+    /// at defender nodes, replay the forcing sequence that refuted the
+    /// previous move against the next one before searching it
+    pub vcf_sib: bool,
     /// Do not probe/store the TT with this many stones or more.
     pub tt_max_moves: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false }
     }
 }
 
@@ -159,6 +168,8 @@ pub struct Stats {
     pub fail_work: [u64; 32],
     /// per number of stones: rule checks, pairing refutations, odd-threat wins
     pub rule_by_moves: [[u64; 3]; 65],
+    /// null-move forcing sequences: searches, sequences found, defender moves refuted
+    pub vcf: [u64; 3],
 }
 
 pub struct Solver<'a, T: Table + ?Sized> {
@@ -186,6 +197,8 @@ pub struct Solver<'a, T: Table + ?Sized> {
     /// key of the next position to search, computed by its parent (see
     /// `Config::prefetch`)
     pending_key: Option<u128>,
+    /// the last forcing sequence found at an attacker node
+    last_seq: Seq,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -232,6 +245,97 @@ impl Default for Stats {
         // SAFETY: all fields are plain integers / arrays of integers.
         unsafe { std::mem::zeroed() }
     }
+}
+
+/// Replays the attacker moves `seq` from `pos` (attacker to move): every move
+/// must create exactly one playable opening that the defender is forced to
+/// block, or a double threat. True when the sequence wins by force. All
+/// checks are made on the actual positions, so this is sound for any `pos`.
+pub fn replay_forcing(pos: &Pos, a: usize, seq: &[u8]) -> bool {
+    let mut p = *pos;
+    for &m in seq {
+        let pl = p.playable();
+        if p.threats[a] & pl != 0 {
+            return true;
+        }
+        if p.threats[a ^ 1] & pl != 0 || pl & bit(m as usize) == 0 {
+            return false;
+        }
+        p = p.play(m as usize);
+        let pl = p.playable();
+        if p.threats[a ^ 1] & pl != 0 {
+            return false;
+        }
+        let open = p.threats[a] & pl;
+        if open == 0 {
+            return false;
+        }
+        if open & (open - 1) != 0 || (open << 16) & p.threats[a] != 0 {
+            return true;
+        }
+        p = p.play(open.trailing_zeros() as usize);
+    }
+    p.threats[a] & p.playable() != 0
+}
+
+/// A short move sequence.
+#[derive(Clone, Copy, Default)]
+pub struct Seq {
+    pub m: [u8; 16],
+    pub n: usize,
+}
+
+impl Seq {
+    pub fn moves(&self) -> &[u8] {
+        &self.m[..self.n]
+    }
+}
+
+/// Searches a winning sequence of forcing attacker moves (see
+/// `replay_forcing`) of at most `depth` (≤ 16) moves; the moves are left in `seq`.
+pub fn find_forcing(p: &Pos, a: usize, depth: u32, seq: &mut Seq) -> bool {
+    let pl = p.playable();
+    if p.threats[a] & pl != 0 {
+        return true;
+    }
+    if p.threats[a ^ 1] & pl != 0 || depth == 0 || seq.n == 16 {
+        return false;
+    }
+    // A forcing move lies on a line with two attacker stones whose two
+    // empty cells are playable or directly above a playable cell ...
+    let e = !p.occ();
+    let mut ls = lines_within(p.stones[a] | (e & (pl | (pl << 16))));
+    let lines = &geo().lines;
+    let mut c = 0;
+    while ls != 0 {
+        let l = lines[ls.trailing_zeros() as usize];
+        ls &= ls - 1;
+        if (l & p.stones[a]).count_ones() == 2 {
+            c |= l & pl;
+        }
+    }
+    // ... or below an attacker threat, which the move makes playable
+    c |= pl & (p.threats[a] >> 16);
+    c &= !(p.threats[a ^ 1] >> 16);
+    while c != 0 {
+        let m = c.trailing_zeros() as usize;
+        c &= c - 1;
+        let q = p.play(m);
+        let open = q.threats[a] & q.playable();
+        if open == 0 {
+            continue;
+        }
+        seq.m[seq.n] = m as u8;
+        seq.n += 1;
+        if open & (open - 1) != 0 || (open << 16) & q.threats[a] != 0 {
+            return true;
+        }
+        if find_forcing(&q.play(open.trailing_zeros() as usize), a, depth - 1, seq) {
+            return true;
+        }
+        seq.n -= 1;
+    }
+    false
 }
 
 /// Move-order score of `cell` for the side to move (Romen's heuristic).
@@ -677,6 +781,38 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
 
 #[cfg(test)]
 #[test]
+fn vcf_is_sound() {
+    use crate::ntt::{KeyMode, NormTT};
+    let mut rng = crate::rng::Rng::new(11);
+    let mut refuted = 0;
+    for i in 0..600 {
+        let p = crate::positions::random_position(&mut rng, 30 + (i % 20) as u32);
+        for attacker in 0..2 {
+            let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+            let run = |vcf: u32, rules: bool| {
+                let vcf_or = if vcf == 3 { 2 } else { 0 };
+                let vcf_sib = vcf == 3;
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                let c = if rules { cfg } else { Config { attacker, ..Default::default() } };
+                let mut s = Solver::new(&tt, Config { vcf, vcf_or, vcf_sib, ..c });
+                (s.solve(&p), s.stats.vcf[2])
+            };
+            let r = run(0, true).0;
+            for vcf in [1, 3] {
+                let (v, n) = run(vcf, true);
+                assert_eq!(v, r, "vcf {vcf} attacker {attacker}\n{}", p.to_string_board());
+                refuted += n;
+            }
+            if p.moves >= 44 {
+                assert_eq!(run(2, false).0, r, "plain vcf attacker {attacker}\n{}", p.to_string_board());
+            }
+        }
+    }
+    assert!(refuted > 1000, "{refuted}");
+}
+
+#[cfg(test)]
+#[test]
 fn prefetch_changes_nothing() {
     use crate::ntt::{KeyMode, NormTT};
     let mut rng = crate::rng::Rng::new(8);
@@ -1045,7 +1181,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default() }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1233,6 +1369,45 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if self.cfg.defender_limit > 0 && me != a {
             n = n.min(self.cfg.defender_limit as usize);
         }
+        // Null move: if the attacker, moving twice, wins by a forcing
+        // sequence, every defender move that does not disturb the sequence
+        // loses to it (checked by replaying it).
+        if self.cfg.vcf_or > 0 && me == a && pos.moves >= self.cfg.vcf_min {
+            let mut seq = Seq::default();
+            if find_forcing(pos, a, self.cfg.vcf_or, &mut seq) {
+                self.stats.vcf[1] += 1;
+                self.last_seq = seq;
+                if use_tt {
+                    self.tt.put(key, true, 1);
+                }
+                return true;
+            }
+        }
+        if self.cfg.vcf > 0 && me != a && pos.moves >= self.cfg.vcf_min {
+            self.stats.vcf[0] += 1;
+            let mut pass = *pos;
+            pass.moves += 1;
+            let mut seq = Seq::default();
+            if find_forcing(&pass, a, self.cfg.vcf, &mut seq) {
+                self.stats.vcf[1] += 1;
+                let mut k = 0;
+                for i in 0..n {
+                    if replay_forcing(&pos.play(moves[i].1 as usize), a, seq.moves()) {
+                        self.stats.vcf[2] += 1;
+                    } else {
+                        moves[k] = moves[i];
+                        k += 1;
+                    }
+                }
+                n = k;
+                if n == 0 {
+                    if use_tt {
+                        self.tt.put(key, true, 1);
+                    }
+                    return true;
+                }
+            }
+        }
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
         // cut decides this node without searching.
@@ -1264,6 +1439,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 return false;
             }
         } else if self.cfg.prefetch && use_tt && pos.moves + 1 < self.cfg.tt_max_moves {
+            let sib_on = self.cfg.vcf_sib && !want;
+            let mut sib = Seq::default();
             // pipelined: the next child's bucket is fetched while this one is searched
             let mut next = pos.play(moves[0].1 as usize);
             let mut next_key = self.tt.key(&next);
@@ -1276,8 +1453,18 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     next_key = self.tt.key(&next);
                     self.tt.prefetch(next_key);
                 }
-                self.pending_key = Some(child_key);
-                let r = self.search(&child);
+                let r = if sib.n > 0 && replay_forcing(&child, a, sib.moves()) {
+                    self.stats.vcf[2] += 1;
+                    true
+                } else {
+                    self.pending_key = Some(child_key);
+                    self.last_seq.n = 0;
+                    let r = self.search(&child);
+                    if r && sib_on && self.last_seq.n > 0 {
+                        sib = self.last_seq;
+                    }
+                    r
+                };
                 if self.aborted {
                     return false;
                 }
@@ -1294,8 +1481,21 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 }
             }
         } else {
+            let sib_on = self.cfg.vcf_sib && !want;
+            let mut sib = Seq::default();
             for (i, &(_, cell)) in moves[..n].iter().enumerate() {
-                let r = self.search(&pos.play(cell as usize));
+                let child = pos.play(cell as usize);
+                let r = if sib.n > 0 && replay_forcing(&child, a, sib.moves()) {
+                    self.stats.vcf[2] += 1;
+                    true
+                } else {
+                    self.last_seq.n = 0;
+                    let r = self.search(&child);
+                    if r && sib_on && self.last_seq.n > 0 {
+                        sib = self.last_seq;
+                    }
+                    r
+                };
                 if self.aborted {
                     return false;
                 }
