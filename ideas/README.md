@@ -26,6 +26,7 @@ measured results.
 | 18 | [How fast is random play punished?](18-random-play/) | One random move costs ~30 percentage points at every level from 18 to 52 stones: positions after O's random move are X wins ~2/3 of the time, after X's random move ~1/3. |
 | 19 | [Forcing sequences in the search](19-forcing-sequences/) | Threat-space search at X nodes (depth 4), replay of a refuting sequence against O's other moves, null-move must-play regions. Sound (replay-checked). 1.55x faster on small problems, 1.16x on medium ones; the gain shrinks with size. |
 | 20 | [Mining the proofs for X's strategy](20-strategy/) | No compact strategy: ~85 % of X's safe moves win in the middle game; follow-up wins only 16–67 % at 29–41 stones. Rules fail through O's lines in odd columns. Exact odd-column game +1 %, sink game (all X threats as traps) +2–11 % of open positions. Committing to one X move (`--eps-or`) is worse: winning moves differ in proof cost by orders of magnitude. |
+| 21 | [Predicting the cheapest proof](21-cheap-proofs/) | Per-move proof costs for 155 positions. Easy positions: a 1,000-node probe finds a cheap win (1.0–1.5x of the oracle). Hard positions: only 28 % of X moves win; move score is 3x from the oracle, random 9x; 12 static features and a fitted model do not beat move score. Negative. |
 
 ## The picture so far
 

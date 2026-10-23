@@ -102,3 +102,7 @@ path = "ideas/20-strategy/oddlines.rs"
 [[example]]
 name = "oddgame"
 path = "ideas/20-strategy/oddgame.rs"
+
+[[example]]
+name = "movecost"
+path = "ideas/21-cheap-proofs/movecost.rs"
