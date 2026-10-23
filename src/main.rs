@@ -386,6 +386,7 @@ fn dfpn(a: &Args) {
         }
         d.dfs_from = a.get("dfs-from", 65);
         d.eps = a.get("eps", 0.25);
+        d.eps_or = a.get("eps-or", -1.0);
         d.node_limit = a.get("limit", 0);
         d.probe = a.get("dfs-probe", 0);
         d.mobility = a.flag("mobility");

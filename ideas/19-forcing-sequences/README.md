@@ -60,6 +60,9 @@ line positions, 10⁶–4·10⁸ nodes each):
 Per position the gain ranges from 0.6x to 15x (the 12-stone line
 position `0fc3484b79a2`: 1.0·10⁷ → 3.5·10⁵ nodes).
 
+With `--eps 2.0` (the setting of the proof jobs; the table above uses the
+default 0.25): `--vcf-or 4 --vcf-sib` gives 1.89x nodes, 1.42x time.
+
 Medium set (`set_medium.txt`: 10 random-play positions at 18–23 stones and
 `0fc3484b79a065`, 5·10⁷–4·10⁸ nodes): `--vcf-or 4 --vcf-sib` gives
 **1.37x nodes, 1.16x time**. Per position 0.81–2.25x in time.

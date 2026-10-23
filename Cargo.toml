@@ -82,3 +82,23 @@ path = "ideas/16-node-speed/bench.rs"
 [[example]]
 name = "funnel"
 path = "ideas/17-funnel/funnel.rs"
+
+[[example]]
+name = "strategy"
+path = "ideas/20-strategy/strategy.rs"
+
+[[example]]
+name = "xmoves"
+path = "ideas/20-strategy/xmoves.rs"
+
+[[example]]
+name = "whynot"
+path = "ideas/20-strategy/whynot.rs"
+
+[[example]]
+name = "oddlines"
+path = "ideas/20-strategy/oddlines.rs"
+
+[[example]]
+name = "oddgame"
+path = "ideas/20-strategy/oddgame.rs"
