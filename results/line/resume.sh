@@ -10,6 +10,8 @@ while read -r name pos opts; do
   [ -n "$name" ] || continue
   f=/home/user/ckpt/logs/$name.txt
   if grep -q "Some\|None" "$f" 2>/dev/null; then echo "$name $pos $opts" >> /home/user/ckpt/jobs.done; continue; fi
+  # solved meanwhile (e.g. by a sibling with another --seed): not restarted
+  case "$name" in v_*) ;; *) grep -q "^$pos 0 \(true\|false\)" results/line/log.txt && continue ;; esac
   running=0
   for p in $(pgrep -x c43d); do
     tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--checkpoint /home/user/ckpt/$name " && running=1
