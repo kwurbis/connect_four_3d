@@ -1,0 +1,1 @@
+### this directory contains a lean formalization of connect four 3d
