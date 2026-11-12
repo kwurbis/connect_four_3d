@@ -24,10 +24,47 @@ cargo build --release     # builds for this CPU (.cargo/config.toml): build on t
 cargo test --release      # soundness tests, a few minutes
 ```
 
+### Windows (WSL2) details
+
+* Clone into the Linux home (`~`), not under `/mnt/c`: the 2 GB checkpoints
+  are written every 10 minutes, and the Windows drive is slow from WSL.
+* WSL2 gets only half of the RAM by default. Give it more in
+  `C:\Users\<you>\.wslconfig`, then run `wsl --shutdown` in PowerShell:
+
+  ```ini
+  [wsl2]
+  memory=12GB        # RAM minus about 4 GB
+  processors=7       # logical processors minus 1
+  ```
+
+* Keep the Ubuntu window open (minimized is fine): WSL may stop the Linux
+  side, and the proofs with it, when no window uses it. In Windows power
+  settings, set sleep to "never" while plugged in. After a Windows restart
+  (updates), open Ubuntu and run `results/line/resume.sh`.
+* Pushing results needs GitHub credentials inside WSL (for example
+  `gh auth login`); otherwise set `C43D_NO_PUSH=1` and push by hand.
+
+### Speed check
+
+```sh
+./target/release/c43d dfpn 0fc3484b79ac44652e7 --pairing --oddthreat --oddthreat2 --xae \
+  --aftereven --twothreats --dfs-probe 1024 --mobility --eps 2.0 --pn-mb 256 --tt-mb 256
+```
+
+Reference: 36,316,734 nodes in 6.5 s on a 2.3 GHz Xeon cloud core
+(5.6·10⁶ nodes/s). The node count must match exactly; the time shows your
+speed per core. **AMD Ryzen with Zen 1 or Zen 2 cores** (Ryzen 1000–3000,
+most 4000 and some 5000 mobile chips) have a very slow `pext` instruction:
+compare with a build without it, and keep the faster one:
+
+```sh
+RUSTFLAGS="-C target-cpu=native -C target-feature=-bmi2" cargo build --release
+```
+
 ## 2. Choose the number of parallel proofs
 
 One proof needs about 2.6 GB of RAM with the table sizes below. Use
-`min(physical cores − 1, (RAM − 4 GB) / 2.6 GB)`: a 16 GB laptop runs 4,
+`min(physical cores − 1, (RAM available to Linux − 1 GB) / 2.6 GB)`: a 16 GB laptop runs 4,
 a 32 GB laptop with 8 cores runs 7–8.
 
 ## 3. Start
