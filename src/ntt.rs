@@ -363,10 +363,13 @@ impl NormTT {
             let p = &self.data[self.off + 2 * i + j] as *const u128 as *mut __m128i;
             _mm_store_si128(p, std::mem::transmute::<u128, __m128i>(v));
         }
+        // Elsewhere (e.g. ARM) a 16-byte store is not guaranteed to be atomic:
+        // use the table from one thread only (as the df-pn jobs do).
         #[cfg(not(target_arch = "x86_64"))]
         unsafe {
-            let p = &self.data[self.off + 2 * i + j] as *const u128 as *mut u128;
-            std::ptr::write_volatile(p, v);
+            let k = self.off + 2 * i + j;
+            assert!(k < self.data.len());
+            std::ptr::write_volatile(self.data.as_ptr().add(k) as *mut u128, v);
         }
     }
 }
@@ -376,12 +379,12 @@ const TAGMASK: u128 = !0xFFu128 | 0x80;
 impl Table for NormTT {
     #[inline(always)]
     fn prefetch(&self, key: u128) {
-        let (i, _) = self.slot(key);
+        let (_i, _) = self.slot(key);
         #[cfg(target_arch = "x86_64")]
         // SAFETY: prefetching never faults; the index is within the table
         unsafe {
             use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
-            _mm_prefetch(self.data.as_ptr().add(self.off + 2 * i) as *const i8, _MM_HINT_T0);
+            _mm_prefetch(self.data.as_ptr().add(self.off + 2 * _i) as *const i8, _MM_HINT_T0);
         }
     }
 

@@ -8,7 +8,8 @@ set -euo pipefail
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi
-jobs=/home/user/ckpt/jobs.txt
+source "$CLAUDE_PROJECT_DIR/results/line/env.sh"
+jobs=$CKPT/jobs.txt
 if [ ! -s "$jobs" ]; then
   exit 0
 fi
@@ -18,12 +19,8 @@ cd "$CLAUDE_PROJECT_DIR"
 missing=0
 while read -r name _; do
   [ -n "$name" ] || continue
-  grep -q "Some\|None" "/home/user/ckpt/logs/$name.txt" 2>/dev/null && continue
-  found=0
-  for p in $(pgrep -x c43d || true); do
-    tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--checkpoint /home/user/ckpt/$name " && found=1
-  done
-  [ $found = 1 ] || missing=$((missing + 1))
+  grep -q "Some\|None" "$CKPT/logs/$name.txt" 2>/dev/null && continue
+  job_running "$name" || missing=$((missing + 1))
 done < "$jobs"
 if [ $missing = 0 ]; then
   echo "proof jobs already running"

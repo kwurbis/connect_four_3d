@@ -27,6 +27,7 @@ impl std::str::FromStr for Replace {
 /// Ask the kernel to back a large table with transparent huge pages (the
 /// tables are probed at random, so 4 KiB pages mean a TLB miss per probe).
 /// Disabled by setting `C43D_NO_THP`.
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn advise_huge_pages<T>(v: &[T]) {
     #[cfg(target_os = "linux")]
     {

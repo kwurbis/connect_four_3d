@@ -1,26 +1,23 @@
 #!/bin/bash
-# After a container restart: relaunch every job in /home/user/ckpt/jobs.txt
-# whose output has no result yet (each resumes from its checkpoint), the
-# watcher and the scheduler. Idempotent: jobs whose process is still running
-# are kept as they are, and nothing is started twice.
-cd /home/user/connect_four_3d
-cp /home/user/ckpt/jobs.txt /home/user/ckpt/jobs.prev
-: > /home/user/ckpt/jobs.txt
+# After a restart or reboot: relaunch every job in $CKPT/jobs.txt whose output
+# has no result yet (each resumes from its checkpoint), the watcher and the
+# scheduler. Idempotent: jobs whose process is still running are kept as they
+# are, and nothing is started twice.
+source "$(dirname "$0")/env.sh"
+cd "$REPO"
+touch "$CKPT/jobs.txt"
+cp "$CKPT/jobs.txt" "$CKPT/jobs.prev"
+: > "$CKPT/jobs.txt"
 while read -r name pos opts; do
   [ -n "$name" ] || continue
-  f=/home/user/ckpt/logs/$name.txt
-  if grep -q "Some\|None" "$f" 2>/dev/null; then echo "$name $pos $opts" >> /home/user/ckpt/jobs.done; continue; fi
+  if grep -q "Some\|None" "$CKPT/logs/$name.txt" 2>/dev/null; then echo "$name $pos $opts" >> "$CKPT/jobs.done"; continue; fi
   # solved meanwhile (e.g. by a sibling with another --seed): not restarted
-  case "$name" in v_*) ;; *) grep -q "^$pos 0 \(true\|false\)" results/line/log.txt && continue ;; esac
-  running=0
-  for p in $(pgrep -x c43d); do
-    tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--checkpoint /home/user/ckpt/$name " && running=1
-  done
-  if [ $running = 1 ]; then
-    echo "$name $pos $opts" >> /home/user/ckpt/jobs.txt
+  case "$name" in v_*) ;; *) solved "$pos" && continue ;; esac
+  if job_running "$name"; then
+    echo "$name $pos $opts" >> "$CKPT/jobs.txt"
   else
     results/line/job.sh $name $pos $opts
   fi
-done < /home/user/ckpt/jobs.prev
-ps -eo args | grep -q "[w]atch.sh" || nohup results/line/watch.sh >/dev/null 2>&1 &
-ps -eo args | grep -q "[s]cheduler.sh" || nohup results/line/scheduler.sh >/dev/null 2>&1 &
+done < "$CKPT/jobs.prev"
+ps -ww -eo args | grep -q "[w]atch.sh" || nohup results/line/watch.sh >/dev/null 2>&1 &
+ps -ww -eo args | grep -q "[s]cheduler.sh" || nohup results/line/scheduler.sh >/dev/null 2>&1 &
