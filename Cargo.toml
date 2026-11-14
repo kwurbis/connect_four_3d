@@ -106,3 +106,7 @@ path = "ideas/20-strategy/oddgame.rs"
 [[example]]
 name = "movecost"
 path = "ideas/21-cheap-proofs/movecost.rs"
+
+[[example]]
+name = "pattern_tt"
+path = "ideas/22-pattern-table/pattern_tt.rs"
