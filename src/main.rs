@@ -106,7 +106,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), defender_limit: a.get("defender-limit", 0), prefetch: !a.flag("no-prefetch"), killer: a.flag("killer"), vcf: a.get("vcf", 0), vcf_min: a.get("vcf-min", 0), vcf_or: a.get("vcf-or", 0), vcf_sib: a.flag("vcf-sib"), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), defender_limit: a.get("defender-limit", 0), prefetch: !a.flag("no-prefetch"), killer: a.flag("killer"), vcf: a.get("vcf", 0), vcf_min: a.get("vcf-min", 0), vcf_or: a.get("vcf-or", 0), vcf_sib: a.flag("vcf-sib"), pat_leaves: a.flag("pattern-leaves"), pat_rules_all: a.flag("pattern-rules-all"), pat_max: a.get("pattern-max", 64), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -334,8 +334,16 @@ fn dfpn(a: &Args) {
         shared_tt.sym_max = 0;
     }
     let mut kept: Option<c43d::dfpn::PnTable> = None;
+    // --patterns MB: pattern table (idea 22), --pattern-ways N entries of
+    // each kind per bucket, --pattern-leaves: also store rule results
+    let pat_mb: usize = a.get("patterns", 0);
     for m in &a.pos {
         let pos = Pos::from_moves(m).unwrap();
+        let ptt = (pat_mb > 0).then(|| {
+            let mut t = c43d::ptt::PatternTT::new(pat_mb << 20, a.get("pattern-ways", 2));
+            t.dummy = a.flag("pattern-dummy");
+            t
+        });
         let mut own_tt;
         let dtt = if keep {
             &shared_tt
@@ -350,6 +358,7 @@ fn dfpn(a: &Args) {
         if let Some(t) = kept.take() {
             d.tt = t;
         }
+        d.ptt = ptt.as_ref();
         // --share-in FILES (comma separated): settled entries of other runs
         if let Some(files) = a.opts.get("share-in") {
             let mut n = 0;
@@ -460,6 +469,9 @@ fn dfpn(a: &Args) {
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+        if pat_mb > 0 {
+            println!("  patterns: {} hits in probes, {} at df-pn nodes, {} stored; rule results keep {:.0}% of the stones", d.pat[0], d.pat_hits, d.pat[1], 100.0 * d.pat[2] as f64 / d.pat[3].max(1) as f64);
+        }
         if d.vcf[0] > 0 {
             println!("  vcf searches {}  found {}  defender moves refuted {}", d.vcf[0], d.vcf[1], d.vcf[2]);
         }

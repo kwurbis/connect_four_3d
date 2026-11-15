@@ -255,6 +255,11 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub dfs_nodes: u64,
     /// null-move forcing-sequence stats summed over probes
     pub vcf: [u64; 3],
+    /// pattern table (idea 22) for the probes and the static evaluation
+    pub ptt: Option<&'a crate::ptt::PatternTT>,
+    /// pattern table stats summed over probes (see `Stats::pat`), and hits at df-pn nodes
+    pub pat: [u64; 4],
+    pub pat_hits: u64,
     pub node_limit: u64,
     /// node budget of the depth-first probe on every new position (0 = off)
     pub probe: u64,
@@ -355,7 +360,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -400,6 +405,10 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
         if !has_line(pos.stones[a] | !pos.occ()) {
             return Static::Value(false);
+        }
+        if let Some((r, _)) = self.ptt.and_then(|pt| pt.get(pos.occ(), pos.stones[a], pos.stones[a ^ 1])) {
+            self.pat_hits += 1;
+            return Static::Value(r);
         }
         if !rules {
             return Static::Moves(self.order(pos, cand, playable));
@@ -731,6 +740,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 cfg.node_limit = (cfg.node_limit * self.probe_def8 / 8).max(16);
             }
             let mut s = Solver::new(self.dfs_tt, cfg);
+            s.ptt = self.ptt;
             s.deadline = self.deadline;
             s.hints = self.dfs_hints.clone();
             if self.dfs_record.is_some() {
@@ -746,6 +756,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             self.probes += 1;
             for j in 0..3 {
                 self.vcf[j] += s.stats.vcf[j];
+            }
+            for j in 0..4 {
+                self.pat[j] += s.stats.pat[j];
             }
             for (m, r) in s.stats.rule_by_moves.iter().enumerate() {
                 for j in 0..3 {
@@ -768,6 +781,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
         if pos.moves >= self.dfs_from {
             let mut s = Solver::new(self.dfs_tt, self.cfg);
+            s.ptt = self.ptt;
             s.deadline = self.deadline;
             let Some(r) = s.solve(pos) else {
                 self.stopped = true;

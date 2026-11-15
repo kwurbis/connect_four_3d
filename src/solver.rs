@@ -3,6 +3,7 @@
 //! wins" from "attacker does not win" (draw and loss are merged).
 
 use crate::board::{bit, geo, has_line, lines_within, rep, threat_cells, Pos};
+use crate::ptt::{cover, line_stones, rule_stones, witnesses};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
@@ -135,13 +136,21 @@ pub struct Config {
     /// at defender nodes, replay the forcing sequence that refuted the
     /// previous move against the next one before searching it
     pub vcf_sib: bool,
+    /// pattern table: also store the results of the static rules
+    pub pat_leaves: bool,
+    /// pattern table: positions with this many stones or more are neither
+    /// looked up nor stored (their stone sets are still computed)
+    pub pat_max: u32,
+    /// pattern table: a rule result keeps all stones of the winner instead
+    /// of a reduced set confirmed by a second rule call
+    pub pat_rules_all: bool,
     /// Do not probe/store the TT with this many stones or more.
     pub tt_max_moves: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64 }
     }
 }
 
@@ -170,6 +179,8 @@ pub struct Stats {
     pub rule_by_moves: [[u64; 3]; 65],
     /// null-move forcing sequences: searches, sequences found, defender moves refuted
     pub vcf: [u64; 3],
+    /// pattern table: hits, stores, stones kept and stones of the colour at rule results
+    pub pat: [u64; 4],
 }
 
 pub struct Solver<'a, T: Table + ?Sized> {
@@ -199,6 +210,13 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pending_key: Option<u128>,
     /// the last forcing sequence found at an attacker node
     last_seq: Seq,
+    /// Pattern table (idea 22). When set, every result of `search` comes
+    /// with the stones its proof used (`expl`), and results are also stored
+    /// and looked up as patterns. Single-threaded searches only.
+    pub ptt: Option<&'a crate::ptt::PatternTT>,
+    /// stones used by the proof of the last `search` result: attacker stones
+    /// for a win, defender stones otherwise (only with `ptt`)
+    pub expl: u64,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -276,6 +294,51 @@ pub fn replay_forcing(pos: &Pos, a: usize, seq: &[u8]) -> bool {
         p = p.play(open.trailing_zeros() as usize);
     }
     p.threats[a] & p.playable() != 0
+}
+
+/// The attacker stones of `pos` that the forcing sequence `seq` uses (for
+/// the pattern table); `replay_forcing(pos, a, seq)` must hold.
+pub fn forcing_stones(pos: &Pos, a: usize, seq: &[u8]) -> u64 {
+    let own = pos.stones[a];
+    let mut p = *pos;
+    let mut e = 0u64;
+    for &m in seq {
+        let open = p.threats[a] & p.playable();
+        if open != 0 {
+            break;
+        }
+        p = p.play(m as usize);
+        // the defender cannot win at once, and must answer the opening
+        e = witnesses(&p, a, e);
+        let open = p.threats[a] & p.playable();
+        let t = open.trailing_zeros() as usize;
+        e |= line_stones(&p, a, t);
+        let two = open & (open - 1);
+        if two != 0 {
+            return (e | line_stones(&p, a, two.trailing_zeros() as usize)) & own;
+        }
+        if (open << 16) & p.threats[a] != 0 {
+            return (e | line_stones(&p, a, t + 16)) & own;
+        }
+        p = p.play(t);
+    }
+    let open = p.threats[a] & p.playable();
+    (e | line_stones(&p, a, open.trailing_zeros() as usize)) & own
+}
+
+/// Stones of `winner` showing that every move of the other player fails:
+/// `acc` (the stones the refutations of its moves used), the lines of the
+/// threats that exclude the moves below them, and blockers of its immediate
+/// wins (for the pattern table).
+fn fail_stones(pos: &Pos, winner: usize, acc: u64) -> u64 {
+    let mut e = acc & pos.stones[winner];
+    let mut ex = pos.playable() & (pos.threats[winner] >> 16);
+    while ex != 0 {
+        let c = ex.trailing_zeros() as usize;
+        ex &= ex - 1;
+        e |= line_stones(pos, winner, c + 16);
+    }
+    witnesses(pos, winner, e)
 }
 
 /// A short move sequence.
@@ -781,6 +844,59 @@ pub fn pairing_ae_refutes(pos: &Pos, attacker: usize) -> bool {
 
 #[cfg(test)]
 #[test]
+fn patterns_are_sound() {
+    use crate::ntt::{KeyMode, NormTT};
+    use crate::ptt::PatternTT;
+    let mut rng = crate::rng::Rng::new(21);
+    let (mut hits, mut checked, mut kept, mut of) = (0, 0, 0, 0);
+    for i in 0..400 {
+        let p = crate::positions::random_position(&mut rng, 30 + (i % 20) as u32);
+        for attacker in 0..2 {
+            let full = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+            let expected = {
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                Solver::new(&tt, full).solve(&p)
+            };
+            // 0: with the key table; 1: patterns only, rule results stored;
+            // 2: forcing sequences; 3: no rules; 4: plain pairing and odd-threat rules
+            for variant in 0..5 {
+                let cfg = match variant {
+                    0 => full,
+                    1 => Config { tt_max_moves: 0, pat_leaves: true, ..full },
+                    2 => Config { vcf_or: 3, vcf_sib: true, vcf: 2, ..full },
+                    3 => Config { attacker, ..Default::default() },
+                    _ => Config { attacker, pairing: true, oddthreat: true, pat_leaves: true, ..Default::default() },
+                };
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                let pt = PatternTT::new(1 << 18, 1 + variant % 3);
+                let mut s = Solver::new(&tt, cfg);
+                s.ptt = Some(&pt);
+                assert_eq!(s.solve(&p), expected, "variant {variant} attacker {attacker}\n{}", p.to_string_board());
+                hits += s.stats.pat[0];
+                kept += s.stats.pat[2];
+                of += s.stats.pat[3];
+                // every stored pattern must hold on its weakened position:
+                // the kept stones for the winner, all others for the opponent
+                // (plain search without rules, exact keys)
+                for (occ, win, mask) in pt.entries().into_iter().filter(|e| e.0.count_ones() >= 48).take(40) {
+                    let winner = if win { attacker } else { attacker ^ 1 };
+                    let rest = occ & !mask;
+                    let q = if winner == 0 { Pos::from_stones(mask, rest) } else { Pos::from_stones(rest, mask) };
+                    let mut t2 = NormTT::new(1 << 20, KeyMode::Plain);
+                    t2.sym_max = 0;
+                    let mut c = Solver::new(&t2, Config { attacker, ..Default::default() });
+                    assert_eq!(c.search(&q), win, "unsound pattern, variant {variant} attacker {attacker}\n{}", q.to_string_board());
+                    checked += 1;
+                }
+            }
+        }
+    }
+    eprintln!("pattern hits {hits}, patterns checked {checked}, rule results keep {:.0}% of the stones", 100.0 * kept as f64 / of as f64);
+    assert!(hits > 10_000 && checked > 10_000);
+}
+
+#[cfg(test)]
+#[test]
 fn vcf_is_sound() {
     use crate::ntt::{KeyMode, NormTT};
     let mut rng = crate::rng::Rng::new(11);
@@ -1181,7 +1297,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default() }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0 }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1233,27 +1349,58 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if self.cfg.maker_breaker {
             thr[a ^ 1] = 0;
         }
+        // Pattern table: every return below sets `self.expl` to the stones of
+        // the winner's colour (attacker for true) that the result rests on.
+        // Not with searches that leave moves out or run in several threads.
+        let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || self.shared.is_some() { None } else { self.ptt };
+        let px = pt.is_some();
+        // the table itself is used only above the deep, cheap positions
+        let ptab = pt.filter(|_| pos.moves < self.cfg.pat_max);
         // 1. the player to move has an opening
         if thr[me] & playable != 0 {
+            if px {
+                self.expl = line_stones(pos, me, (thr[me] & playable).trailing_zeros() as usize);
+            }
             return me == a;
         }
         if pos.moves >= 63 {
+            if px {
+                // the attacker cannot complete a line with the last stone
+                self.expl = if me == a { witnesses(pos, a ^ 1, 0) } else { 0 };
+            }
             return false; // last stone cannot win (checked above) => draw
         }
         // 2./3. the opponent has openings
         let opp_open = thr[opp] & playable;
         if opp_open != 0 {
-            if opp_open & (opp_open - 1) != 0 {
+            let t = opp_open.trailing_zeros() as usize;
+            let two = opp_open & (opp_open - 1);
+            // two openings, or blocking creates an opening above
+            if two != 0 || (opp_open << 16) & thr[opp] != 0 {
+                if px {
+                    let t2 = if two != 0 { two.trailing_zeros() as usize } else { t + 16 };
+                    self.expl = witnesses(pos, opp, line_stones(pos, opp, t) | line_stones(pos, opp, t2));
+                }
                 return opp == a;
             }
-            if (opp_open << 16) & thr[opp] != 0 {
-                return opp == a; // blocking creates an opening above
+            let r = self.search(&pos.play(t));
+            if px && !self.aborted {
+                let winner = if r { a } else { a ^ 1 };
+                self.expl = if winner == me {
+                    self.expl & pos.stones[me]
+                } else {
+                    // the block was forced and does not help
+                    witnesses(pos, opp, (self.expl & pos.stones[opp]) | line_stones(pos, opp, t))
+                };
             }
-            return self.search(&pos.play(opp_open.trailing_zeros() as usize));
+            return r;
         }
         // moves not directly below an opponent threat
         let mut cand = playable & !(thr[opp] >> 16);
         if cand == 0 {
+            if px {
+                self.expl = fail_stones(pos, opp, 0);
+            }
             return opp == a;
         }
         // Pass-move pruning: playable cells in the dead top run of a column are
@@ -1273,10 +1420,22 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
         // 5. attacker has no line left
         if !has_line(pos.stones[a] | !pos.occ()) {
+            if px {
+                // every line holds a defender stone
+                self.expl = cover(pos.stones[a ^ 1], (1u128 << geo().lines.len()) - 1);
+            }
             return false;
         }
         if self.cfg.claimeven && claimeven_refutes(pos, a) {
+            self.expl = pos.stones[a ^ 1];
             return false;
+        }
+        if let Some(pt) = ptab {
+            if let Some((r, m)) = pt.get(pos.occ(), pos.stones[a], pos.stones[a ^ 1]) {
+                self.stats.pat[0] += 1;
+                self.expl = m;
+                return r;
+            }
         }
         let use_tt = pos.moves < self.cfg.tt_max_moves;
         let key = if use_tt { pending.unwrap_or_else(|| self.tt.key(pos)) } else { 0 };
@@ -1284,6 +1443,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.stats.tt_queries += 1;
             if let Some(r) = self.tt.get(key) {
                 self.stats.tt_hits += 1;
+                // an exact hit: all stones of the winner
+                self.expl = pos.stones[if r { a } else { a ^ 1 }];
                 return r;
             }
         }
@@ -1303,14 +1464,33 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         {
             self.stats.pairing_hits += 1;
             self.stats.rule_by_moves[pos.moves as usize][1] += 1;
+            if px {
+                let cfg = self.cfg;
+                self.expl = if cfg.pat_rules_all { pos.stones[a ^ 1] } else { rule_stones(pos, a ^ 1, |q| {
+                    if cfg.aftereven {
+                        pairing_ae_refutes(q, a)
+                    } else if cfg.pairing2 > 0 {
+                        pairing2_refutes(q, a, cfg.pairing2)
+                    } else {
+                        pairing_refutes(q, a)
+                    }
+                }) };
+                self.stats.pat[2] += self.expl.count_ones() as u64;
+                self.stats.pat[3] += pos.stones[a ^ 1].count_ones() as u64;
+                if let Some(pt) = ptab.filter(|_| cfg.pat_leaves) {
+                    pt.put(pos.occ(), false, self.expl);
+                }
+            }
             return false;
         }
         if self.cfg.allis_max_moves > pos.moves && a == 0 && me == 0 && crate::allis::defender_holds(pos) {
             self.stats.allis_hits += 1;
+            self.expl = pos.stones[a ^ 1];
             return false;
         }
         if self.cfg.es && es_flat_refutes(pos, a) {
             self.stats.es_hits += 1;
+            self.expl = pos.stones[a ^ 1];
             return false;
         }
         if rules
@@ -1321,10 +1501,25 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         {
             self.stats.oddthreat_hits += 1;
             self.stats.rule_by_moves[pos.moves as usize][2] += 1;
+            if px {
+                // X wins: X stones, whichever side is the attacker
+                let cfg = self.cfg;
+                self.expl = if cfg.pat_rules_all {
+                    pos.stones[0]
+                } else {
+                    rule_stones(pos, 0, |q| (if cfg.oddthreat2 { odd_threat2_wins(q, cfg.xae) } else { odd_threat_wins(q) }) || (cfg.twothreats && two_odd_threats_wins(q)))
+                };
+                self.stats.pat[2] += self.expl.count_ones() as u64;
+                self.stats.pat[3] += pos.stones[0].count_ones() as u64;
+                if let Some(pt) = ptab.filter(|_| cfg.pat_leaves) {
+                    pt.put(pos.occ(), a == 0, self.expl);
+                }
+            }
             return a == 0;
         }
         if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
             self.stats.allis_hits += 1;
+            self.expl = pos.stones[0];
             return a == 0;
         }
         let start = self.stats.nodes;
@@ -1380,9 +1575,18 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if use_tt {
                     self.tt.put(key, true, 1);
                 }
+                if px {
+                    self.expl = forcing_stones(pos, a, seq.moves());
+                }
+                if let Some(pt) = ptab {
+                    pt.put(pos.occ(), true, self.expl);
+                    self.stats.pat[1] += 1;
+                }
                 return true;
             }
         }
+        // stones used by the refutations of the mover's failed moves
+        let mut acc = 0u64;
         if self.cfg.vcf > 0 && me != a && pos.moves >= self.cfg.vcf_min {
             self.stats.vcf[0] += 1;
             let mut pass = *pos;
@@ -1392,8 +1596,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 self.stats.vcf[1] += 1;
                 let mut k = 0;
                 for i in 0..n {
-                    if replay_forcing(&pos.play(moves[i].1 as usize), a, seq.moves()) {
+                    let child = pos.play(moves[i].1 as usize);
+                    if replay_forcing(&child, a, seq.moves()) {
                         self.stats.vcf[2] += 1;
+                        if px {
+                            acc |= forcing_stones(&child, a, seq.moves());
+                        }
                     } else {
                         moves[k] = moves[i];
                         k += 1;
@@ -1403,6 +1611,13 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if n == 0 {
                     if use_tt {
                         self.tt.put(key, true, 1);
+                    }
+                    if px {
+                        self.expl = fail_stones(pos, a, acc);
+                    }
+                    if let Some(pt) = ptab {
+                        pt.put(pos.occ(), true, self.expl);
+                        self.stats.pat[1] += 1;
                     }
                     return true;
                 }
@@ -1419,6 +1634,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if use_tt {
                         self.tt.put(key, want, 1);
                     }
+                    self.expl = pos.stones[me];
                     return want;
                 }
             }
@@ -1428,7 +1644,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         self.stats.expanded[kind] += 1;
         self.stats.exp_by_moves[kind][pos.moves as usize] += 1;
         let parallel = self.shared.is_some() && pos.moves < self.busy_moves;
-        if want && n > 1 && pos.moves < self.cfg.probe_moves {
+        // stones of the move that gave the cut
+        let mut cut = 0u64;
+        if want && n > 1 && pos.moves < self.cfg.probe_moves && !px {
             result = self.expand_probing(pos, &moves[..n]);
             if self.aborted {
                 return false;
@@ -1445,6 +1663,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             let mut next = pos.play(moves[0].1 as usize);
             let mut next_key = self.tt.key(&next);
             self.tt.prefetch(next_key);
+            if let Some(pt) = ptab.filter(|_| pos.moves + 1 < self.cfg.pat_max) {
+                pt.prefetch(next.occ());
+            }
             for i in 0..n {
                 let child = next;
                 let child_key = next_key;
@@ -1452,9 +1673,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     next = pos.play(moves[i + 1].1 as usize);
                     next_key = self.tt.key(&next);
                     self.tt.prefetch(next_key);
+                    if let Some(pt) = ptab.filter(|_| pos.moves + 1 < self.cfg.pat_max) {
+                        pt.prefetch(next.occ());
+                    }
                 }
                 let r = if sib.n > 0 && replay_forcing(&child, a, sib.moves()) {
                     self.stats.vcf[2] += 1;
+                    if px {
+                        self.expl = forcing_stones(&child, a, sib.moves());
+                    }
                     true
                 } else {
                     self.pending_key = Some(child_key);
@@ -1467,6 +1694,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 };
                 if self.aborted {
                     return false;
+                }
+                if r == want {
+                    cut = self.expl;
+                } else {
+                    acc |= self.expl;
                 }
                 if r == want {
                     result = want;
@@ -1487,6 +1719,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 let child = pos.play(cell as usize);
                 let r = if sib.n > 0 && replay_forcing(&child, a, sib.moves()) {
                     self.stats.vcf[2] += 1;
+                    if px {
+                        self.expl = forcing_stones(&child, a, sib.moves());
+                    }
                     true
                 } else {
                     self.last_seq.n = 0;
@@ -1498,6 +1733,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 };
                 if self.aborted {
                     return false;
+                }
+                if r == want {
+                    cut = self.expl;
+                } else {
+                    acc |= self.expl;
                 }
                 if r == want {
                     result = want;
@@ -1522,6 +1762,14 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if use_tt {
             let work = 64 - (self.stats.nodes - start).leading_zeros();
             self.tt.put(key, result, work);
+        }
+        if px {
+            // the mover's good move, or the stones that refute all its moves
+            self.expl = if result == want { cut & pos.stones[me] } else { fail_stones(pos, opp, acc) };
+        }
+        if let Some(pt) = ptab {
+            pt.put(pos.occ(), result, self.expl);
+            self.stats.pat[1] += 1;
         }
         if pos.moves == self.sample_moves && self.samples.len() < 200_000 {
             self.samples.push((*pos, result, self.stats.nodes - start));

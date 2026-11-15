@@ -110,3 +110,7 @@ path = "ideas/21-cheap-proofs/movecost.rs"
 [[example]]
 name = "pattern_tt"
 path = "ideas/22-pattern-table/pattern_tt.rs"
+
+[[example]]
+name = "pattern_bench"
+path = "ideas/22-pattern-table/pattern_bench.rs"
