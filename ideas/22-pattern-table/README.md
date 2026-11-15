@@ -1,7 +1,16 @@
 # Idea 22 — Generalized table entries (partition search with monotone patterns)
 
 Code: `pattern_tt.rs` (example `pattern_tt`), a standalone solver for
-measuring the idea. Not yet in the main solver.
+measuring the idea; in the main solver `src/ptt.rs` and `Solver::ptt`
+(`c43d dfpn --patterns MB`), off by default; `pattern_bench.rs` (example
+`pattern_bench`) compares table variants in the main solver.
+
+**Verdict: sound, but not a gain in the main solver.** The prototype's
+1.7–2x was measured against an exact table. The main solver's table already
+merges positions by dead stones and tempo moves, which covers most of the
+same ground; on top of it patterns save 1.2–1.3x nodes on small problems and
+nothing on larger ones, at 30–60 % more time per node. See "In the main
+solver" below.
 
 ## The idea
 
@@ -99,12 +108,80 @@ result.
 * A few patterns per occupancy are enough for small trees; large trees want
   8 or more. One pattern per occupancy is worse than an exact table.
 
+## In the main solver
+
+`Solver::search` returns the stones of every result in `Solver::expl`
+through all its paths: immediate wins, forced blocks, exhausted moves,
+static rules (`ptt::rule_stones`: a cover set confirmed by a second rule
+call on the weakened position), forcing sequences (`forcing_stones`), and
+hits in the key table (which carry no set and count as all stones). The
+pattern table (`ptt::PatternTT`, keyed by occupancy, `ways` win and `ways`
+no-win entries per bucket, most recent first) is looked up before the key
+table and at df-pn nodes. Options: `--patterns MB`, `--pattern-ways N`,
+`--pattern-max STONES` (table used only below that stone count),
+`--pattern-leaves`, `--pattern-rules-all`.
+
+**Soundness.** Test `solver::patterns_are_sound`: 400 random positions
+(30–49 stones), both attackers, five configurations (with and without the
+key table, forcing sequences, no rules, plain rules): 4,000 runs agree with
+the search without patterns, and 60,087 stored patterns hold on their
+weakened positions (plain search, exact keys). With patterns off the search
+is unchanged (same node counts and speed).
+
+**Depth-first search, full rules and forcing sequences** (`pattern_bench`,
+16 random positions at 26 stones, 4.5·10⁶ nodes each):
+
+| table | nodes | time |
+|---|---|---|
+| key table with plain keys (what the prototype compared against) | 99.9 M | |
+| key table with tempo keys (**the main solver**) | 71.2 M | 20.8 s |
+| + patterns, 2 ways | 61.0 M (1.17x fewer) | 0.75x |
+| + patterns, 8 ways | 56.0 M (1.27x fewer) | 0.86x |
+| + patterns, 8 ways, table below 48 stones only | 69.9 M (1.02x fewer) | 0.78x |
+| patterns only, 8 ways | 65.4 M (1.09x fewer) | 0.94x |
+| patterns only, 32 ways | 58.8 M (1.21x fewer) | 0.85x |
+
+Against plain keys, patterns save 1.5–1.7x, as in the prototype. The tempo
+keys already save 1.40x of that.
+
+**df-pn with probes against the current best settings**
+(`--eps 2.0 --vcf-or 4 --vcf-sib`, sets of idea 19, three runs in parallel;
+geometric means, more than 1 is better):
+
+| set | setting | nodes | time | total time |
+|---|---|---|---|---|
+| small (23) | `--patterns 256` | 1.25x fewer | 0.95x | 1.01x |
+| small | `--pattern-max 52` | 1.14x | 0.82x | 0.73x |
+| small | `--pattern-max 48` | 1.10x | 1.02x | 1.18x |
+| small | `--pattern-max 44` | 1.06x | 1.07x | 1.17x |
+| small | `--pattern-max 48 --pattern-ways 4` | 1.11x | 1.06x | 1.18x |
+| medium (11) | `--patterns 512` | 0.90x | 0.62x | 0.54x |
+| medium | `--patterns 512 --pattern-ways 8` | 1.00x | 0.64x | 0.63x |
+
+Single positions range from 8x fewer nodes to 5x more; all results agree.
+
+**Where the time goes** (same tree, a table that never hits): stone sets
++9 %, the second rule call at rule results +20 %, reading and writing the
+table (a second cache miss per node) +34 %.
+
+## Why it falls short there
+
+* **Overlap.** Dead-stone normalization and tempo pooling merge many of the
+  positions a pattern would cover, and tempo pooling also merges positions
+  with *different* occupancy, which patterns cannot.
+* **Table hits without sets.** A hit in the key table counts as "all
+  stones", and one such result below a node that needs all its children
+  makes that node's pattern exact. Dropping the key table removes this but
+  loses its merging.
+* **Crowded buckets.** All positions with the same occupied cells share one
+  bucket, while the key table spreads them over the whole table.
+* **The gain sits deep.** Restricting the table to fewer than 48 stones
+  removes nearly all hits: patterns match mostly in the cheap endgame
+  positions, where a hit saves little.
+
 ## Not done
 
-* Integration into the main solver: stone sets through every return path
-  (forcing sequences, probing), a fixed-size table keyed by occupancy with
-  several patterns per bucket, tempo pooling, and patterns in the df-pn
-  table. The per-node overhead (blocker stones, subset tests) is not
-  measured.
-* Expected there: 1.5–2x on the depth-first probes, possibly more at the
-  df-pn level, where trees are far larger.
+* Patterns over the *normalized* position in one table (tempo-pooled
+  occupancy as key, stone sets over the live stones). That could combine
+  both effects (at best about 1.5x nodes over the current table), but the
+  per-node cost would still eat most of it.
