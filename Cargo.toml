@@ -114,3 +114,15 @@ path = "ideas/22-pattern-table/pattern_tt.rs"
 [[example]]
 name = "pattern_bench"
 path = "ideas/22-pattern-table/pattern_bench.rs"
+
+[[example]]
+name = "tempo_stats"
+path = "ideas/23-structure/tempo_stats.rs"
+
+[[example]]
+name = "late_open"
+path = "ideas/23-structure/late_open.rs"
+
+[[example]]
+name = "variety"
+path = "ideas/24-min-variety/variety.rs"

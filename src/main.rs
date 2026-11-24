@@ -359,6 +359,8 @@ fn dfpn(a: &Args) {
             d.tt = t;
         }
         d.ptt = ptt.as_ref();
+        // --probe-depth K: probes go at most K stones below their root
+        d.probe_depth = a.get("probe-depth", 0);
         // --share-in FILES (comma separated): settled entries of other runs
         if let Some(files) = a.opts.get("share-in") {
             let mut n = 0;

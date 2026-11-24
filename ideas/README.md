@@ -28,6 +28,7 @@ measured results.
 | 20 | [Mining the proofs for X's strategy](20-strategy/) | No compact strategy: ~85 % of X's safe moves win in the middle game; follow-up wins only 16–67 % at 29–41 stones. Rules fail through O's lines in odd columns. Exact odd-column game +1 %, sink game (all X threats as traps) +2–11 % of open positions. Committing to one X move (`--eps-or`) is worse: winning moves differ in proof cost by orders of magnitude. |
 | 21 | [Predicting the cheapest proof](21-cheap-proofs/) | Per-move proof costs for 155 positions. Easy positions: a 1,000-node probe finds a cheap win (1.0–1.5x of the oracle). Hard positions: only 28 % of X moves win; move score is 3x from the oracle, random 9x; 12 static features and a fitted model do not beat move score. Negative. |
 | 22 | [Generalized table entries](22-pattern-table/) | A proof uses only some stones; by monotonicity it covers every position with the same occupancy that has at least those stones. Prototype against an exact table: 1.7–2x fewer nodes with rules, 2–3x without. In the main solver (`--patterns`, sound, off by default): only 1.2–1.3x fewer nodes on small problems and none on larger ones, 30–60 % more time per node, because the tempo/dead-stone keys already cover most of it. Not a gain. |
+| 23 | [Gravity and tempo structure](23-structure/) | Pure tempo moves are rare until very late (≤ 5 % of positions up to 48 stones). Depth-limited probes are 2–7x worse. Iterative widening inside probes: up to 1.2x faster typically but slower in total. No gain. |
 
 ## The picture so far
 

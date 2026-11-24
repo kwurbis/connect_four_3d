@@ -138,6 +138,11 @@ pub struct Config {
     pub vcf_sib: bool,
     /// pattern table: also store the results of the static rules
     pub pat_leaves: bool,
+    /// Depth limit: a position with at least this many stones that the static
+    /// checks do not settle is left open (0: no limit). Results that depend
+    /// on an open position are "unknown": `search` returns false with
+    /// `Solver::unknown` set, and nothing is stored for them.
+    pub depth_limit: u32,
     /// pattern table: positions with this many stones or more are neither
     /// looked up nor stored (their stone sets are still computed)
     pub pat_max: u32,
@@ -150,7 +155,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0 }
     }
 }
 
@@ -217,6 +222,9 @@ pub struct Solver<'a, T: Table + ?Sized> {
     /// stones used by the proof of the last `search` result: attacker stones
     /// for a win, defender stones otherwise (only with `ptt`)
     pub expl: u64,
+    /// the last `search` result (false) is not a proof: it depends on a
+    /// position left open by `Config::depth_limit`
+    pub unknown: bool,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -1297,7 +1305,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0 }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1307,8 +1315,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if crate::board::has_line(pos.stones[last]) {
             return Some(last == self.cfg.attacker);
         }
+        self.unknown = false;
         let r = self.search(pos);
-        if self.aborted { None } else { Some(r) }
+        if self.aborted || std::mem::take(&mut self.unknown) { None } else { Some(r) }
     }
 
     pub fn search(&mut self, pos: &Pos) -> bool {
@@ -1623,6 +1632,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 }
             }
         }
+        if self.cfg.depth_limit != 0 && pos.moves >= self.cfg.depth_limit {
+            self.unknown = true;
+            return false;
+        }
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
         // cut decides this node without searching.
@@ -1646,6 +1659,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let parallel = self.shared.is_some() && pos.moves < self.busy_moves;
         // stones of the move that gave the cut
         let mut cut = 0u64;
+        // some child was left open by the depth limit
+        let mut open = false;
         if want && n > 1 && pos.moves < self.cfg.probe_moves && !px {
             result = self.expand_probing(pos, &moves[..n]);
             if self.aborted {
@@ -1695,6 +1710,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if self.aborted {
                     return false;
                 }
+                if std::mem::take(&mut self.unknown) {
+                    // an open child: the attacker may still find another win;
+                    // the defender node cannot be proven either way here
+                    open = true;
+                    if want {
+                        continue;
+                    }
+                    break;
+                }
                 if r == want {
                     cut = self.expl;
                 } else {
@@ -1734,6 +1758,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if self.aborted {
                     return false;
                 }
+                if std::mem::take(&mut self.unknown) {
+                    // an open child: the attacker may still find another win;
+                    // the defender node cannot be proven either way here
+                    open = true;
+                    if want {
+                        continue;
+                    }
+                    break;
+                }
                 if r == want {
                     cut = self.expl;
                 } else {
@@ -1751,6 +1784,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     break;
                 }
             }
+        }
+        if open && !(want && result) {
+            // no proof either way
+            self.unknown = true;
+            return false;
         }
         if result != want {
             self.stats.no_cut[kind] += 1;
