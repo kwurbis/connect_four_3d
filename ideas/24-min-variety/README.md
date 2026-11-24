@@ -120,3 +120,44 @@ measured, the winning strategy from the empty board would need about
 range of 10¹³–10¹⁶, not below it. And the X moves near the top can only be
 chosen with proofs of 10–14-stone positions, which is the hard part
 anyway.
+
+## Heuristic funnel, solve, repair (`funnel_repair.rs`)
+
+Instead of repairing a blind funnel, the funnel is guided from the start:
+every candidate X move gets a short probe of the solver (`HEUR` nodes at
+30+ stones, doubling per stone below, at most 10⁷). A refuted move is
+dropped; a proven move leaves no positions behind; among the rest the moves
+of a level are chosen together to keep the next level small. Then every
+position of the last level is solved exactly, and failures are repaired
+bottom-up (other moves of the position solved directly; if none wins, the
+failure moves up). All solves share one 2 GB table, 4 threads. Total cost
+against a direct df-pn proof (`--eps 2.0 --vcf-or 4 --vcf-sib`):
+
+| root (df-pn nodes) | funnel to | `HEUR` | positions at the last level (X wins) | nodes: probes + leaves + repairs | vs df-pn |
+|---|---|---|---|---|---|
+| `75c21aeefdf19b0510` (4.5·10⁷) | 30 | 0 | 166 (148) | 0 + 1.1·10⁷ + 1.2·10⁸ = 1.3·10⁸ | 2.8x more; the repair went up to the root |
+| | 30 | 2,000 | 2,768 (2,052) | 0.8 + 8.4 + 3.3 = 12.5·10⁸ | 28x more |
+| | 30 | 20,000 | 57 (49) | 1.8 + 0.4 + 0.2 = 2.4·10⁸ | 5.4x more |
+| | 34 | 20,000 | 408 (344) | 1.8 + 0.4 + 0.5 = 2.7·10⁸ | 6.0x more |
+| | 30 | 100,000 | 0 (the probes proved everything) | 1.7·10⁸ | 3.8x more |
+| `d39f78ed46d0abfd151f57` (5.2·10⁷) | 32 | 20,000 | 0 (proved by probes) | 3.9·10⁷ | 0.74x |
+| | 32 | 100,000 | 0 (the root's first move proved) | 5.4·10⁶ | 0.10x |
+| `0fc3484b79ac` (2.8·10⁸, 60 s) | 22 | 20,000 | 60 (57, 1 unresolved) | 9.5·10⁸ + 7.2·10⁹ + > 1.7·10⁹ (stopped after 20 min) | > 35x more |
+
+* **Weak probes make it worse**: they refute exactly the narrow forcing
+  moves, and what is left admits more O replies (2,768 instead of 166
+  positions).
+* **Strong probes make the funnel disappear**: they prove the subtrees
+  themselves, and the method becomes a budgeted depth-first search. The one
+  case that beats df-pn (`d39f…`, a single probe at the root) is the known
+  heavy-tail luck of probe order, not the funnel.
+* **On a hard root it loses clearly.** A fixed funnel expands every O reply
+  to a fixed depth and solves each leaf on its own; df-pn spends its
+  effort where the proof is hard and settles most of the tree with short
+  probes. 60 leaves at 22 stones cost 7·10⁹ nodes, 25 times the whole df-pn
+  proof.
+
+Verdict: the funnel structure is useful to split a proof into independent
+jobs, but it costs several times the nodes of df-pn. A better use would be
+the other way round: cut a finished df-pn proof into its leaves for
+parallel verification.

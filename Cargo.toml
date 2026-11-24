@@ -126,3 +126,7 @@ path = "ideas/23-structure/late_open.rs"
 [[example]]
 name = "variety"
 path = "ideas/24-min-variety/variety.rs"
+
+[[example]]
+name = "funnel_repair"
+path = "ideas/24-min-variety/funnel_repair.rs"
