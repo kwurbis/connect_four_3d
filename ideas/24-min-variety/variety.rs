@@ -16,13 +16,37 @@
 //!   union of the next level is as small as possible (local search).
 //! * `greedy-follow`, `greedy-score`: as `greedy`, starting from `follow`
 //!   or `score` instead of the move with the fewest positions.
+//! * `greedy-win`: as `greedy-score`, but X may only choose moves that win
+//!   (each candidate is solved: full rules, forcing sequences, one shared
+//!   table, `LIMIT` nodes per check at 28+ stones, doubling per stone
+//!   below, 4 threads; unresolved counts as not
+//!   winning; candidates in move order, at most `MAXWIN` winning ones kept).
+//!   Every position it reaches is then an X win.
 //!
 //! Run: cargo run --release --example variety -- <strategy> <levels> [start moves] [cap]
 
 use c43d::board::{bit, Pos};
-use c43d::ntt::{key_sym, KeyMode};
-use c43d::solver::move_score;
+use c43d::ntt::{key_sym, KeyMode, NormTT};
+use c43d::solver::{move_score, Config, Solver};
 use std::collections::HashMap;
+use std::sync::Mutex;
+
+/// Does X win after its move `m` in `p`? Cached by orbit of the position after the move.
+fn x_wins(p: &Pos, m: usize, tt: &NormTT, cache: &Mutex<HashMap<u128, bool>>, limit: u64, nodes: &Mutex<u64>) -> bool {
+    let q = p.play(m);
+    let k = canon(&q);
+    if let Some(&r) = cache.lock().unwrap().get(&k) {
+        return r;
+    }
+    // budget doubles per stone below 28 stones, up to 4·10⁹
+    let limit = (limit << 28u32.saturating_sub(q.moves).min(20)).min(4_000_000_000);
+    let cfg = Config { attacker: 0, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, vcf_or: 4, vcf_sib: true, node_limit: limit, ..Default::default() };
+    let mut s = Solver::new(tt, cfg);
+    let r = s.solve(&q) == Some(true);
+    *nodes.lock().unwrap() += s.stats.nodes;
+    cache.lock().unwrap().insert(k, r);
+    r
+}
 
 fn canon(p: &Pos) -> u128 {
     key_sym(p, KeyMode::Plain, true)
@@ -86,12 +110,18 @@ fn main() {
     let start = args.get(3).map(|s| s.as_str()).unwrap_or("");
     let cap: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(5_000_000);
     let root = Pos::from_moves(start).unwrap();
+    let limit: u64 = std::env::var("LIMIT").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000_000);
+    let win_tt = if strat == "greedy-win" { Some(NormTT::new(2048 << 20, KeyMode::Tempo)) } else { None };
+    let cache: Mutex<HashMap<u128, bool>> = Mutex::new(HashMap::new());
+    let solve_nodes = Mutex::new(0u64);
+    // MAXWIN: winning candidates kept per position (checked in move order)
+    let maxwin: usize = std::env::var("MAXWIN").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
     assert!(root.side() == 0, "the start position must have X to move");
     // level: canonical key -> (position, O's last move or 255)
     let mut level: HashMap<u128, (Pos, u8)> = HashMap::new();
     level.insert(canon(&root), (root, 255));
     println!("strategy {strat}, start '{start}'");
-    println!("{:>6} {:>12} {:>12} {:>10}", "stones", "positions", "X loses", "time s");
+    println!("{:>6} {:>12} {:>12} {:>10} {:>14}", "stones", "positions", "X loses", "time s", "check nodes");
     let t0 = std::time::Instant::now();
     println!("{:6} {:12} {:>12} {:10.1}", root.moves, 1, 0, 0.0);
     for _ in 0..levels {
@@ -107,11 +137,44 @@ fn main() {
             };
             let follow = (*last as usize) < 48 && c.contains(&(*last as usize + 16));
             let pick = match strat {
-                "all" | "greedy" | "greedy-follow" | "greedy-score" => c,
+                "all" | "greedy" | "greedy-follow" | "greedy-score" | "greedy-win" => c,
                 "follow" => vec![if c.len() == 1 { c[0] } else if follow { *last as usize + 16 } else { c[0] }],
                 _ => vec![c[0]],
             };
             opts.push(pick);
+        }
+        if let Some(tt) = win_tt.as_ref() {
+            // keep only winning moves; checked by 4 threads, positions in turn
+            let next_i = std::sync::atomic::AtomicUsize::new(0);
+            let res: Vec<Mutex<Vec<usize>>> = (0..entries.len()).map(|_| Mutex::new(Vec::new())).collect();
+            std::thread::scope(|sc| {
+                for _ in 0..4 {
+                    sc.spawn(|| loop {
+                        let i = next_i.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if i >= entries.len() {
+                            break;
+                        }
+                        // candidates in move order, at most `maxwin` winning ones
+                        let mut w: Vec<usize> = Vec::new();
+                        for &m in &opts[i] {
+                            if w.len() >= maxwin {
+                                break;
+                            }
+                            if x_wins(&entries[i].0, m, tt, &cache, limit, &solve_nodes) {
+                                w.push(m);
+                            }
+                        }
+                        *res[i].lock().unwrap() = w;
+                    });
+                }
+            });
+            for (i, r) in res.into_iter().enumerate() {
+                let w = r.into_inner().unwrap();
+                if w.is_empty() && !opts[i].is_empty() {
+                    lost += 1; // no winning move found (not an X win, or over the limit)
+                }
+                opts[i] = w;
+            }
         }
         let mut next: HashMap<u128, (Pos, u8)> = HashMap::new();
         if strat.starts_with("greedy") {
@@ -157,7 +220,7 @@ fn main() {
                             }
                         }
                     }
-                    if strat == "greedy-score" {
+                    if strat == "greedy-score" || strat == "greedy-win" {
                         return 0; // candidates are sorted by move ordering
                     }
                     (0..per.len()).min_by_key(|&j| per[j].len()).unwrap()
@@ -220,7 +283,7 @@ fn main() {
         }
         level = next;
         let stones = level.values().next().map(|x| x.0.moves).unwrap_or(0);
-        println!("{:6} {:12} {:12} {:10.1}", stones, level.len(), lost, t0.elapsed().as_secs_f64());
+        println!("{:6} {:12} {:12} {:10.1} {:14}", stones, level.len(), lost, t0.elapsed().as_secs_f64(), *solve_nodes.lock().unwrap());
         if level.is_empty() || level.len() > cap {
             break;
         }

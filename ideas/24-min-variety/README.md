@@ -69,3 +69,54 @@ each (the solved samples), about 10¹³ nodes, the low end of the earlier
 estimates (10¹³–10¹⁶), and a task that splits into a million independent
 jobs. The open question is the cost of the repairs: each non-win sends the
 choice back to an ancestor, where another X move adds positions.
+
+## Repair: the fewest positions among winning strategies
+
+`variety greedy-win`: as before, but X may only choose moves that are
+proven to win (each candidate after X's move is solved; full rules and
+forcing sequences, one shared 2 GB table, 4 threads; budget `LIMIT` at 28+
+stones, doubling per stone below; candidates in move order, at most
+`MAXWIN` winning ones kept per position). Every position the strategy
+reaches is then an X win, and the checks together are a proof of the root.
+The cost of the repair is the difference to the unconstrained strategy
+(`greedy-score`) from the same root.
+
+Root `75c21aeefdf19b0510` (18 stones, X wins; df-pn needs 4.5·10⁷ nodes):
+
+| stones | 20 | 22 | 24 | 26 | 28 | 30 |
+|---|---|---|---|---|---|---|
+| unconstrained | 1 | 1 | 1 | 14 | 52 | 166 |
+| … of which X wins (all solved) | | | | 9 | 38 | 148 |
+| winning only, `MAXWIN=3` | 1 | 1 | 15 | 79 | 275 | 1,039 |
+| winning only, `MAXWIN=8` | 1 | 1 | 15 | 79 | 245 | 963 |
+
+Root `d39f78ed46d0abfd151f57` (22 stones, X wins):
+
+| stones | 24 | 26 | 28 | 30 | 32 |
+|---|---|---|---|---|---|
+| unconstrained | 1 | 1 | 1 | 12 | 22 (19 X wins) |
+| winning only, `MAXWIN=3` | 1 | 1 | 1 | 12 | 52 |
+
+Findings:
+
+* **The unconstrained strategy is not winning**, not even from won
+  positions: 5 of 14 positions at 26 stones, 14 of 52 at 28 and 18 of 166
+  at 30 are not X wins. The narrowest forcing line runs into positions X
+  does not win.
+* **Repair costs a factor of 2.4–6 in positions over 10–12 stones of
+  depth**, mostly at one point: where the forcing line fails, the winning
+  move leaves O more replies (here 1 → 15 at 24 stones). After that both
+  grow at about the same rate, 3.5–4x per move pair. More winning
+  candidates per position (`MAXWIN=8`) help little (−7 %).
+* **As a proof method it is expensive**: building the winning strategy for
+  `75c21aeefdf19b0510` to 30 stones took 6.5·10⁸ nodes of checks, against
+  4.5·10⁷ for a complete df-pn proof. Checking every candidate separately
+  is wasteful; df-pn shares that work.
+
+Extrapolation (rough): if the repair factor compounds per ~10 stones as
+measured, the winning strategy from the empty board would need about
+6–40x the 1.2·10⁶ positions at 22 stones, so 10⁷–5·10⁷ positions, or
+10¹⁴–5·10¹⁴ nodes at about 10⁷ nodes each. That is inside the earlier
+range of 10¹³–10¹⁶, not below it. And the X moves near the top can only be
+chosen with proofs of 10–14-stone positions, which is the hard part
+anyway.
