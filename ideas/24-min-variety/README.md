@@ -161,3 +161,27 @@ Verdict: the funnel structure is useful to split a proof into independent
 jobs, but it costs several times the nodes of df-pn. A better use would be
 the other way round: cut a finished df-pn proof into its leaves for
 parallel verification.
+
+## Positions per level and the cost of solving them
+
+`STATS=10:8:1e9,12:8:1e9,14:8:1e9,16:12:5e8,18:16:3e8,20:24:2e8,22:40:1e8 variety greedy-score 11`
+(output in `stats_greedy_score.txt`): the strategy from the empty board,
+and at each level a sample (spread evenly) solved by df-pn (full rules,
+probes 1024, ε = 2, mobility, forcing sequences, 512 MB tables), four at a
+time on four cores. Statistics over the solved positions only, so they are
+lower bounds when positions stay unresolved.
+
+| stones | positions | sample | X wins | not | unresolved (limit) | nodes median / mean / max | seconds median / mean / max |
+|---|---|---|---|---|---|---|---|
+| 10 | 1,551 | 8 | 0 | 0 | 8 (10⁹) | – | – |
+| 12 | 4,493 | 8 | 1 | 0 | 7 (10⁹) | 3.1·10⁸ | 95 |
+| 14 | 10,013 | 8 | 3 | 1 | 4 (10⁹) | 3.8·10⁶ / 6.3·10⁶ / 2.1·10⁷ | 4.4 / 3.4 / 9.3 |
+| 16 | 28,467 | 12 | 5 | 1 | 6 (5·10⁸) | 5.2·10⁷ / 5.6·10⁷ / 1.5·10⁸ | 17 / 18 / 47 |
+| 18 | 104,145 | 16 | 6 | 1 | 9 (3·10⁸) | 2.5·10⁶ / 4.3·10⁷ / 1.2·10⁸ | 1.0 / 13 / 39 |
+| 20 | 384,284 | 24 | 13 | 4 | 7 (2·10⁸) | 1.8·10⁶ / 2.4·10⁷ / 1.3·10⁸ | 1.3 / 8.6 / 42 |
+| 22 | 1,308,507 | 40 | 25 | 6 | 9 (10⁸) | 3.1·10⁶ / 1.9·10⁷ / 1.0·10⁸ | 1.2 / 7.0 / 36 |
+
+Lower bounds for solving a whole level (solved mean for the solved share,
+the limit for the unresolved share): 18 stones ≥ 2·10¹³ nodes, 20 stones
+≥ 3·10¹³, 22 stones ≥ 5·10¹³. Not a proof of the game: 10–25 % of the
+solved positions are not X wins and would need repairs.

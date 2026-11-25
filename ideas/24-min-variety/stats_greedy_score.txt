@@ -1,0 +1,21 @@
+strategy greedy-score, start ''
+stones    positions      X loses     time s    check nodes
+     0            1            0        0.0
+     2           10            0        0.0              0
+     4           70            0        0.0              0
+     6          197            0        0.0              0
+     8          755            0        0.0              0
+    10         1551            0        0.0              0
+STATS stones 10 sample 8 | X wins 0 not 0 unresolved 8 (limit 1.0e9) | solved: nodes median NaN mean NaN max NaN | seconds median NaN mean NaN max NaN (4 runs in parallel)
+    12         4493            6      561.4              0
+STATS stones 12 sample 8 | X wins 1 not 0 unresolved 7 (limit 1.0e9) | solved: nodes median 3.14e8 mean 3.14e8 max 3.14e8 | seconds median 94.88 mean 94.88 max 94.88 (4 runs in parallel)
+    14        10013           22     1162.8              0
+STATS stones 14 sample 8 | X wins 3 not 1 unresolved 4 (limit 1.0e9) | solved: nodes median 3.83e6 mean 6.26e6 max 2.12e7 | seconds median 4.44 mean 3.44 max 9.32 (4 runs in parallel)
+    16        28467           28     1464.6              0
+STATS stones 16 sample 12 | X wins 5 not 1 unresolved 6 (limit 5.0e8) | solved: nodes median 5.19e7 mean 5.56e7 max 1.49e8 | seconds median 17.18 mean 18.36 max 46.84 (4 runs in parallel)
+    18       104145           29     1787.9              0
+STATS stones 18 sample 16 | X wins 6 not 1 unresolved 9 (limit 3.0e8) | solved: nodes median 2.48e6 mean 4.33e7 max 1.21e8 | seconds median 0.97 mean 13.19 max 38.89 (4 runs in parallel)
+    20       384284          168     2083.2              0
+STATS stones 20 sample 24 | X wins 13 not 4 unresolved 7 (limit 2.0e8) | solved: nodes median 1.80e6 mean 2.39e7 max 1.33e8 | seconds median 1.29 mean 8.61 max 42.23 (4 runs in parallel)
+    22      1308507          809     2332.1              0
+STATS stones 22 sample 40 | X wins 25 not 6 unresolved 9 (limit 1.0e8) | solved: nodes median 3.05e6 mean 1.94e7 max 9.97e7 | seconds median 1.15 mean 6.99 max 36.03 (4 runs in parallel)
