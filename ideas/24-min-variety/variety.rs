@@ -23,6 +23,11 @@
 //!   winning; candidates in move order, at most `MAXWIN` winning ones kept).
 //!   Every position it reaches is then an X win.
 //!
+//! `STATS=stones:n:limit,...`: at those levels, solve n positions (spread
+//! evenly) with df-pn (full rules, probes 1024, ε = 2, mobility, forcing
+//! sequences; 512 MB tables each; 4 at a time) with a node limit, and print
+//! result and run-time statistics.
+//!
 //! Run: cargo run --release --example variety -- <strategy> <levels> [start moves] [cap]
 
 use c43d::board::{bit, Pos};
@@ -103,6 +108,62 @@ fn children(p: &Pos, m: usize) -> Vec<(u128, Pos)> {
     out
 }
 
+/// Solves a sample of a level with df-pn; prints result and run-time statistics.
+fn level_stats(level: &HashMap<u128, (Pos, u8)>, n: usize, limit: u64) {
+    use c43d::dfpn::Dfpn;
+    let mut v: Vec<Pos> = level.values().map(|x| x.0).collect();
+    v.sort_by_key(|p| (p.stones[0], p.stones[1]));
+    let step = (v.len() / n).max(1);
+    let sample: Vec<Pos> = v.iter().step_by(step).take(n).copied().collect();
+    let cfg = Config { attacker: 0, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, vcf_or: 4, vcf_sib: true, ..Default::default() };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out: Mutex<Vec<(Option<bool>, u64, f64)>> = Mutex::new(Vec::new());
+    std::thread::scope(|sc| {
+        for _ in 0..4 {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= sample.len() {
+                    break;
+                }
+                let tt = NormTT::new(512 << 20, KeyMode::Tempo);
+                let mut d = Dfpn::new(cfg, 512 << 20, &tt);
+                d.probe = 1024;
+                d.mobility = true;
+                d.eps = 2.0;
+                d.node_limit = limit;
+                let t = std::time::Instant::now();
+                let r = d.solve(&sample[i]);
+                out.lock().unwrap().push((r, d.nodes + d.dfs_nodes, t.elapsed().as_secs_f64()));
+            });
+        }
+    });
+    let o = out.into_inner().unwrap();
+    let solved: Vec<&(Option<bool>, u64, f64)> = o.iter().filter(|x| x.0.is_some()).collect();
+    let wins = o.iter().filter(|x| x.0 == Some(true)).count();
+    let mut nodes: Vec<u64> = solved.iter().map(|x| x.1).collect();
+    let mut secs: Vec<f64> = solved.iter().map(|x| x.2).collect();
+    nodes.sort();
+    secs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let med = |v: &Vec<f64>| if v.is_empty() { f64::NAN } else { v[v.len() / 2] };
+    let mean = |v: &Vec<f64>| if v.is_empty() { f64::NAN } else { v.iter().sum::<f64>() / v.len() as f64 };
+    let nf: Vec<f64> = nodes.iter().map(|&x| x as f64).collect();
+    println!(
+        "STATS stones {} sample {} | X wins {} not {} unresolved {} (limit {:.1e}) | solved: nodes median {:.2e} mean {:.2e} max {:.2e} | seconds median {:.2} mean {:.2} max {:.2} (4 runs in parallel)",
+        sample[0].moves,
+        o.len(),
+        wins,
+        solved.len() - wins,
+        o.len() - solved.len(),
+        limit as f64,
+        med(&nf),
+        mean(&nf),
+        nf.last().copied().unwrap_or(f64::NAN),
+        med(&secs),
+        mean(&secs),
+        secs.last().copied().unwrap_or(f64::NAN)
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let strat = args[1].as_str();
@@ -110,6 +171,16 @@ fn main() {
     let start = args.get(3).map(|s| s.as_str()).unwrap_or("");
     let cap: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(5_000_000);
     let root = Pos::from_moves(start).unwrap();
+    // STATS=stones:n:limit,...
+    let stats: Vec<(u32, usize, u64)> = std::env::var("STATS")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|x| !x.is_empty())
+        .map(|x| {
+            let f: Vec<&str> = x.split(':').collect();
+            (f[0].parse().unwrap(), f[1].parse().unwrap(), f[2].parse::<f64>().unwrap() as u64)
+        })
+        .collect();
     let limit: u64 = std::env::var("LIMIT").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000_000);
     let win_tt = if strat == "greedy-win" { Some(NormTT::new(2048 << 20, KeyMode::Tempo)) } else { None };
     let cache: Mutex<HashMap<u128, bool>> = Mutex::new(HashMap::new());
@@ -284,6 +355,11 @@ fn main() {
         level = next;
         let stones = level.values().next().map(|x| x.0.moves).unwrap_or(0);
         println!("{:6} {:12} {:12} {:10.1} {:14}", stones, level.len(), lost, t0.elapsed().as_secs_f64(), *solve_nodes.lock().unwrap());
+        for &(st, n, lim) in &stats {
+            if st == stones && !level.is_empty() {
+                level_stats(&level, n, lim);
+            }
+        }
         if level.is_empty() || level.len() > cap {
             break;
         }
