@@ -205,3 +205,19 @@ bound), at the measured 2.8·10⁶ nodes per second per core:
 The bounds are weakest at the shallow levels, where most positions stayed
 unresolved; there the true cost is likely orders of magnitude higher (the
 10-stone estimate uses the measured costs of the 10-stone line positions).
+
+### Share of X wins per level
+
+From the samples (exact where solved). Share among the solved positions
+with a 95 % Wilson interval; "range" counts the unresolved ones as all
+losses or all wins. "Both runs" pools the two runs at 20 and 22 stones
+(slightly different tie-breaking; depth-first and df-pn solver).
+
+| stones | solved | X wins among solved (95 % interval) | range over the whole sample |
+|---|---|---|---|
+| 12 | 1 of 8 | (1 of 1) | 12–100 % |
+| 14 | 4 of 8 | 75 % (30–95 %) | 38–88 % |
+| 16 | 6 of 12 | 83 % (44–97 %) | 42–92 % |
+| 18 | 7 of 16 | 86 % (49–97 %) | 38–94 % |
+| 20, both runs | 37 of 64 | 70 % (54–83 %) | 41–83 % |
+| 22, both runs | 67 of 80 | 85 % (75–92 %) | 71–88 % |
