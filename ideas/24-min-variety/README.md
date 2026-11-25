@@ -185,3 +185,23 @@ Lower bounds for solving a whole level (solved mean for the solved share,
 the limit for the unresolved share): 18 stones ≥ 2·10¹³ nodes, 20 stones
 ≥ 3·10¹³, 22 stones ≥ 5·10¹³. Not a proof of the game: 10–25 % of the
 solved positions are not X wins and would need repairs.
+
+### Run time to solve a whole level by enumeration
+
+Per level: positions × mean cost per position, with the solved share at its
+measured mean and the unresolved share at its node limit (so a lower
+bound), at the measured 2.8·10⁶ nodes per second per core:
+
+| stones | positions | nodes per position ≥ | total nodes ≥ | core-days ≥ | 4 cores, days ≥ | 32 cores, days ≥ |
+|---|---|---|---|---|---|---|
+| 10 | 1,551 | 10⁹ (measured); 1.8–5.9·10¹¹ (10-stone line positions) | 1.6·10¹²; est. 2.8–9.2·10¹⁴ | 6; est. 1,150–3,800 | 2; est. 290–950 | 0.2; est. 36–120 |
+| 12 | 4,493 | 9.1·10⁸ | 4.1·10¹² | 17 | 4 | 0.5 |
+| 14 | 10,013 | 5.0·10⁸ | 5.0·10¹² | 21 | 5 | 0.7 |
+| 16 | 28,467 | 2.8·10⁸ | 7.9·10¹² | 33 | 8 | 1.0 |
+| 18 | 104,145 | 1.9·10⁸ | 2.0·10¹³ | 81 | 20 | 2.5 |
+| 20 | 384,284 | 7.5·10⁷ | 2.9·10¹³ | 120 | 30 | 3.7 |
+| 22 | 1,308,507 | 3.8·10⁷ | 4.9·10¹³ | 203 | 51 | 6.3 |
+
+The bounds are weakest at the shallow levels, where most positions stayed
+unresolved; there the true cost is likely orders of magnitude higher (the
+10-stone estimate uses the measured costs of the 10-stone line positions).
