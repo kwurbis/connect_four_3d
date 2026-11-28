@@ -272,3 +272,28 @@ Together with Theorem 1 (columns with at most one gate, no win gate):
 Randomized check of Theorem 2 with independent implementations of both
 games: 30,000 of 30,000 random quiet configurations (1–5 columns, threats
 of either or both colours, stacked and nested) agree.
+
+## Use in the solver (`src/zlaw.rs`, `c43d dfpn --zlaw F`)
+
+* **As a sound rule: not usable.** The law is exact only when no new
+  threat can arise (every line with two or more empty cells holds stones
+  of both colours). In no position up to 52 stones does that hold (9–35
+  such lines remain).
+* **As an initial estimate in df-pn:** when the law predicts the opposite
+  result for a new position, its proof (or disproof) number is multiplied
+  by F. The Rust law equals the Python law on all 5,000 positions.
+
+Against `--eps 2.0 --vcf-or 4 --vcf-sib` (sets of idea 19; time ratios,
+more than 1 is better):
+
+| set | `--zlaw 4` geomean / total | `--zlaw 16` geomean / total |
+|---|---|---|
+| small (23) | 1.32x / 1.49x | 1.10x / 1.08x |
+| medium (11) | 0.99x / 0.77x | 1.02x / 0.72x |
+
+Single positions range from 30x faster (`cba45e1a4cf04a8587`) to 3.5x
+slower (`4ebba0cb524acbd689a`). Results always agree. Like the other
+initial estimates (idea 15), it changes df-pn's path more than its cost:
+not a robust gain. The law is evaluated at the df-pn nodes (12–30 stones),
+where it explains few wins; its strength lies at 40+ stones, inside the
+depth-first probes.
