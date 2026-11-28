@@ -1,0 +1,233 @@
+//! The game family: 4x4x4 Connect Four with gravity, played on a subset of
+//! the 16 columns. Only lines that lie entirely in the allowed columns
+//! count. Exact solver: "can X (first player) win?" and "can O win?".
+//!
+//! Columns are hex digits c = x + 4y (as in the main solver).
+//! Run: cargo run --release --example family -- <columns, e.g. 0123> [first-moves] [table MB]
+
+use c43d::board::geo;
+use c43d::ntt::{KeyMode, NormTT};
+use c43d::solver::Table;
+use c43d::board::Pos;
+
+struct Game {
+    mask: u64,
+    lines: Vec<u64>,
+    cell_lines: Vec<Vec<u64>>,
+}
+
+impl Game {
+    fn new(cols: &[usize]) -> Self {
+        let mut mask = 0u64;
+        for &c in cols {
+            for z in 0..4 {
+                mask |= 1 << (c + 16 * z);
+            }
+        }
+        let lines: Vec<u64> = geo().lines.iter().copied().filter(|&l| l & !mask == 0).collect();
+        let cell_lines = (0..64).map(|i| lines.iter().copied().filter(|&l| l >> i & 1 == 1).collect()).collect();
+        Game { mask, lines, cell_lines }
+    }
+
+    fn playable(&self, occ: u64) -> u64 {
+        !occ & ((occ << 16) | 0xFFFF) & self.mask
+    }
+
+    /// empty cells completing a line of `own`
+    fn threats(&self, own: u64, opp: u64) -> u64 {
+        let mut t = 0;
+        for &l in &self.lines {
+            if l & opp == 0 && (l & own).count_ones() == 3 {
+                t |= l & !own;
+            }
+        }
+        t
+    }
+
+    fn move_score(&self, own: u64, opp: u64, cell: usize) -> u32 {
+        let mut s = 0;
+        for &l in &self.cell_lines[cell] {
+            if l & opp == 0 {
+                s += [1, 10, 100, 1000][(l & own).count_ones().min(3) as usize];
+            }
+            if l & own == 0 {
+                s += [0, 5, 50, 500][(l & opp).count_ones().min(3) as usize];
+            }
+        }
+        s
+    }
+}
+
+struct Solver<'a> {
+    g: &'a Game,
+    tt: NormTT,
+    attacker: usize,
+    nodes: u64,
+}
+
+impl<'a> Solver<'a> {
+    /// can the attacker win from (x, o) with `p` to move?
+    fn search(&mut self, s: [u64; 2], p: usize) -> bool {
+        self.nodes += 1;
+        let occ = s[0] | s[1];
+        let pl = self.g.playable(occ);
+        if pl == 0 {
+            return false; // full: draw
+        }
+        let q = p ^ 1;
+        let tp = self.g.threats(s[p], s[q]) & !occ;
+        if tp & pl != 0 {
+            return p == self.attacker;
+        }
+        let tq = self.g.threats(s[q], s[p]) & !occ;
+        let open = tq & pl;
+        if open != 0 {
+            if open & (open - 1) != 0 || (open << 16) & tq != 0 {
+                return q == self.attacker;
+            }
+            let mut s2 = s;
+            s2[p] |= open;
+            return self.search(s2, q);
+        }
+        let cand = pl & !(tq >> 16);
+        if cand == 0 {
+            return q == self.attacker;
+        }
+        let pos = Pos { stones: [s[0], s[1]], threats: [0, 0], moves: occ.count_ones() };
+        let key = self.tt.key(&pos);
+        if let Some(r) = self.tt.get(key) {
+            return r;
+        }
+        let mut mv: Vec<(u32, usize)> = Vec::new();
+        let mut c = cand;
+        while c != 0 {
+            let i = c.trailing_zeros() as usize;
+            c &= c - 1;
+            mv.push((self.g.move_score(s[p], s[q], i), i));
+        }
+        mv.sort_by(|a, b| b.0.cmp(&a.0));
+        let want = p == self.attacker;
+        let mut r = !want;
+        let start = self.nodes;
+        for &(_, i) in &mv {
+            let mut s2 = s;
+            s2[p] |= 1 << i;
+            if self.search(s2, q) == want {
+                r = want;
+                break;
+            }
+        }
+        let w = 64 - (self.nodes - start).leading_zeros();
+        self.tt.put(key, r, w);
+        r
+    }
+}
+
+fn result(g: &Game, s: [u64; 2], p: usize, mb: usize) -> (&'static str, u64) {
+    let mut nodes = 0;
+    for attacker in [0, 1] {
+        let mut tt = NormTT::new(mb << 20, KeyMode::Plain);
+        tt.sym_max = 0;
+        let mut sv = Solver { g, tt, attacker, nodes: 0 };
+        let r = sv.search(s, p);
+        nodes += sv.nodes;
+        if r {
+            return (if attacker == 0 { "X wins" } else { "O wins" }, nodes);
+        }
+    }
+    ("draw", nodes)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let cols: Vec<usize> = args[1].chars().map(|c| c.to_digit(16).unwrap() as usize).collect();
+    let mode = args.get(2).cloned().unwrap_or_default();
+    let mb: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1024);
+    let g = Game::new(&cols);
+    println!("columns {} ({} cells, {} lines)", args[1], g.mask.count_ones(), g.lines.len());
+    // mode "first-moves": value of every first move;
+    // mode "after=<hex columns>": play these moves, then value of every reply
+    let seq: Vec<usize> = match mode.strip_prefix("after=").or(mode.strip_prefix("pv=")) {
+        Some(h) => h.chars().map(|c| c.to_digit(16).unwrap() as usize).collect(),
+        None => vec![],
+    };
+    let mut s = [0u64; 2];
+    let mut p = 0;
+    for &c in &seq {
+        let occ = s[0] | s[1];
+        let cell = (0..4).map(|z| c + 16 * z).find(|&i| occ >> i & 1 == 0).expect("column full");
+        s[p] |= 1 << cell;
+        p ^= 1;
+    }
+    if mode.starts_with("pv") {
+        return pv(&g, s, p, mb);
+    }
+    let t = std::time::Instant::now();
+    let (r, n) = result(&g, s, p, mb);
+    println!("  value: {r}  ({n} nodes, {:.1} s)", t.elapsed().as_secs_f64());
+    if mode == "first-moves" || !seq.is_empty() {
+        let mut c = g.playable(s[0] | s[1]);
+        while c != 0 {
+            let i = c.trailing_zeros() as usize;
+            c &= c - 1;
+            let mut s2 = s;
+            s2[p] |= 1 << i;
+            let (r, n) = result(&g, s2, p ^ 1, mb);
+            println!("    move in column {:x}: {r} ({n} nodes)", i % 16);
+        }
+    }
+}
+
+/// Principal variation: the winning side plays the cheapest winning move,
+/// the losing side the most expensive (most resistant) one; prints the line
+/// and the final board (z = 1 at the bottom).
+fn pv(g: &Game, mut s: [u64; 2], mut p: usize, mb: usize) {
+    let (r0, _) = result(g, s, p, mb);
+    println!("  value: {r0}");
+    let mut line = String::new();
+    loop {
+        let occ = s[0] | s[1];
+        let pl = g.playable(occ);
+        let q = p ^ 1;
+        let tp = g.threats(s[p], s[q]) & !occ;
+        if pl == 0 || tp & pl != 0 {
+            if tp & pl != 0 {
+                let i = (tp & pl).trailing_zeros() as usize;
+                s[p] |= 1 << i;
+                line += &format!(" {}{:x}{}#", "XO".as_bytes()[p] as char, i % 16, i / 16 + 1);
+            }
+            break;
+        }
+        let mut best: Option<(bool, u64, usize, &str)> = None;
+        let mut c = pl;
+        while c != 0 {
+            let i = c.trailing_zeros() as usize;
+            c &= c - 1;
+            let mut s2 = s;
+            s2[p] |= 1 << i;
+            let (r, n) = result(g, s2, q, mb);
+            let good = r == r0;
+            let better = match best {
+                None => true,
+                Some((bg, bn, _, _)) => (good && !bg) || (good == bg && (if r0 == "draw" || (r0 == "X wins") == (p == 0) { n < bn } else { n > bn })),
+            };
+            if better {
+                best = Some((good, n, i, r));
+            }
+        }
+        let (_, _, i, _) = best.unwrap();
+        s[p] |= 1 << i;
+        line += &format!(" {}{:x}{}", "XO".as_bytes()[p] as char, i % 16, i / 16 + 1);
+        p = q;
+    }
+    println!("  line (column, height):{line}");
+    let cols: Vec<usize> = (0..16).filter(|&c| g.mask >> c & 1 == 1).collect();
+    for z in (0..4).rev() {
+        let row: String = cols.iter().map(|&c| {
+            let b = 1u64 << (c + 16 * z);
+            if s[0] & b != 0 { 'X' } else if s[1] & b != 0 { 'O' } else { '.' }
+        }).collect();
+        println!("  z{} {row}", z + 1);
+    }
+    println!("     {}", cols.iter().map(|c| format!("{c:x}")).collect::<String>());
+}

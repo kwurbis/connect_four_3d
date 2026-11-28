@@ -1,0 +1,61 @@
+# Idea 27 — The game family: smaller boards with the same 3D structure
+
+Approach: solve smaller relatives of the game exactly and look for a
+mechanism they share.
+
+## Which family?
+
+Floor plans 4×b (b < 4) are no good: lines need four cells in a direction,
+so a 4×3 board has no lines in y and falls apart into independent 2D boards.
+
+The family used here: the full 4×4×4 cube with gravity, but only a subset of
+the 16 columns may be played, and only lines lying completely in those
+columns count. A line's floor projection is one column (vertical line) or a
+floor line (row, column or diagonal of the 4×4 floor plan). So a board is a
+set of **planes** (vertical 4×4 slices over a floor line), each a 2D 4×4
+Connect Four board with 10 lines, glued along shared columns.
+
+`family.rs` is an exact solver for any column set: two searches ("can X
+win?", "can O win?"), forced replies, never below an opponent threat, a
+transposition table with plain keys and no symmetry.
+
+```
+cargo run --release --example family -- <hex columns> [mode] [table MB]
+  mode: value | first-moves | after=<hex moves> | pv=<hex moves>
+```
+
+`after=` gives the value of every reply after the moves, `pv=` a principal
+variation (winning side: cheapest winning move; losing side: most resistant
+move) and the final board.
+
+## Results
+
+| Board | Columns | Cells | Lines | Value | First moves of X that hold |
+|---|---|---|---|---|---|
+| one wall (2D 4×4) | 0123 | 16 | 10 | draw | all 4 |
+| L: two walls at a corner | 012348c | 28 | 19 | draw | 0 (shared corner), 3, c (free ends); 4 moves lose |
+| wall + floor diagonal at a corner | 012305af | 28 | 19 | draw | 0, 3, f; same as L (the two boards are isomorphic) |
+| T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
+| plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
+| U: three walls | 0123478bcf | 40 | 28 | running | |
+| triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | running | |
+
+L-shape replies (`after=`): after X 1 or X 2, O's **only** winning reply is
+the shared corner column 0; every other reply draws.
+
+How O wins (`pv=`): all lines end in zugzwang, never in a tactical double
+threat. Example after X 2, O 0: the board fills up until X must play c3 under
+O's threat c4 (an even height), or must play under one of two O threats at
+height 3 with every other column full.
+
+## Observations so far
+
+1. A single plane is a dead draw (every move holds).
+2. Gluing two drawn planes at one column helps the **second** player: most
+   first moves of X now lose. The column shared by both planes is the key
+   square; if X does not take it (or a far end), O takes it and wins.
+3. The more central the shared column sits in both planes, the narrower X's
+   path (L: 3 moves hold, T: 2, plus: 1).
+4. O's wins are zugzwang wins: every column has even height, so with all
+   other cells exhausted X must move below an O threat. This is the
+   mechanism of idea 26 (the parity law), now visible on small boards.

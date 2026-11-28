@@ -146,3 +146,7 @@ path = "ideas/26-parity-law/parity_data.rs"
 [[example]]
 name = "zlaw_check"
 path = "ideas/26-parity-law/zlaw_check.rs"
+
+[[example]]
+name = "family"
+path = "ideas/27-game-family/family.rs"
