@@ -40,8 +40,9 @@ move) and the final board.
 | U: three walls | 0123478bcf | 40 | 28 | running | |
 | triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
 
-Triangle replies after X 1: O wins with 0 and with 3 (both shared corners of
-the plane X played in); O 2 and O 4 only draw (other replies: running).
+Triangle replies after X 1 (complete): O wins **exactly** with the three
+shared columns 0, 3 and c, even with c, which is not in the plane X played
+in; all six other replies (2, 4, 6, 8, 9, a middle column each) only draw.
 
 L-shape replies (`after=`): after X 1 or X 2, O's **only** winning reply is
 the shared corner column 0; every other reply draws.
@@ -61,8 +62,8 @@ are the six middle columns.
 2. Gluing two drawn planes at one column helps the **second** player: most
    first moves of X now lose. The column shared by both planes is the key
    square; if X does not take it (or a far end), O takes it and wins.
-   The triangle confirms it: exactly the shared columns hold, every other
-   first move loses, and O wins by occupying a shared column.
+   The triangle confirms it sharply: exactly the shared columns hold for X,
+   and after a middle first move exactly the shared columns win for O.
 3. The more central the shared column sits in both planes, the narrower X's
    path (L: 3 moves hold, T: 2, plus: 1).
 4. O's wins are zugzwang wins: every column has even height, so with all
