@@ -19,7 +19,7 @@ bad position is left, P = W ∩ E_r, and Red wins the root iff s_r ∈ P.
 Usage: python3 fixpoint_sat.py ROOTS_FILE [max roots] [time limit per root, s]
 ROOTS_FILE lines: <64 chars .RG> <expected: 1 Red wins / 0 not> [...]
 """
-import sys, time, itertools as it
+import sys, os, json, time, itertools as it
 from pysat.solvers import Solver
 from pysat.card import CardEnc, EncType
 
@@ -274,11 +274,11 @@ def run_root(s, time_limit=600, solver_name='cadical195', wild=(), counts=True):
     sizes = []
     while True:
         if time.time() - t0 > time_limit:
-            return dict(result=None, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc))
+            return dict(result=None, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc), cube_list=cubes)
         if not bad.solve(assumptions=[-t for t in tails.values()]):
             # closed: P = W ∩ E_r; the root (free cells all empty) is in P unless a cube contains it
             inroot = any(all(v == '.' for x, v in cu.items() if x in rt.fset) for cu in cubes)
-            return dict(result=not inroot, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc))
+            return dict(result=not inroot, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc), cube_list=cubes)
         m = set(l for l in bad.get_model() if l > 0)
         cube = {}
         for x in rt.Fc:
@@ -308,7 +308,7 @@ def run_root(s, time_limit=600, solver_name='cadical195', wild=(), counts=True):
         sizes.append(len(cube))
         # the root itself (some colouring of the wild cells): all free cells empty
         if all(v == '.' for x, v in cube.items() if x in rt.fset):
-            return dict(result=False, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc))
+            return dict(result=False, cubes=len(cubes), sizes=sizes, time=time.time() - t0, free=len(rt.Fc), cube_list=cubes)
         # add ¬[cube] to P (on s, and in every copy)
         k = len(cubes)
         newcl_bad, newcl_good = [], []
@@ -390,6 +390,8 @@ if __name__ == '__main__':
     maxn = int(sys.argv[2]) if len(sys.argv) > 2 else 10
     tl = float(sys.argv[3]) if len(sys.argv) > 3 else 600
     rows = [l.split() for l in open(path) if l.strip()][:maxn]
+    # DUMP=file: one JSON line per root with its cubes
+    dump = open(os.environ['DUMP'], 'a') if os.environ.get('DUMP') else None
     ok = 0
     for s, exp, *_ in rows:
         r = run_root(s, tl)
@@ -397,6 +399,9 @@ if __name__ == '__main__':
         sz = r['sizes']
         agree = r['result'] is not None and int(r['result']) == int(exp)
         ok += agree
+        if dump is not None:
+            dump.write(json.dumps(dict(root=s, result=r['result'], cubes=[{str(x): v for x, v in cu.items()} for cu in r['cube_list']])) + '\n')
+            dump.flush()
         print(f"{st} stones, {r['free']} free: Red wins {r['result']} (solver: {exp}) cubes {r['cubes']} "
               f"size mean {sum(sz)/max(1,len(sz)):.1f} min {min(sz) if sz else '-'} max {max(sz) if sz else '-'} "
               f"{r['time']:.1f}s", flush=True)
