@@ -142,3 +142,7 @@ path = "ideas/25-region-invariants/dump_open.rs"
 [[example]]
 name = "parity_data"
 path = "ideas/26-parity-law/parity_data.rs"
+
+[[example]]
+name = "zlaw_check"
+path = "ideas/26-parity-law/zlaw_check.rs"

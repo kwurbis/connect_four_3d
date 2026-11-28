@@ -5,6 +5,7 @@ pub mod solver;
 pub mod tt;
 pub mod ntt;
 pub mod ptt;
+pub mod zlaw;
 pub mod driver;
 pub mod bdd;
 pub mod allis;

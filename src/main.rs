@@ -361,6 +361,8 @@ fn dfpn(a: &Args) {
         d.ptt = ptt.as_ref();
         // --probe-depth K: probes go at most K stones below their root
         d.probe_depth = a.get("probe-depth", 0);
+        // --zlaw F: zugzwang law as initial estimate (idea 26)
+        d.zlaw = a.get("zlaw", 0);
         // --share-in FILES (comma separated): settled entries of other runs
         if let Some(files) = a.opts.get("share-in") {
             let mut n = 0;

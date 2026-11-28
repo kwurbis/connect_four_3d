@@ -255,6 +255,10 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub dfs_nodes: u64,
     /// null-move forcing-sequence stats summed over probes
     pub vcf: [u64; 3],
+    /// zugzwang law (idea 26) as initial estimate: the proof (or disproof)
+    /// number of a new position is multiplied by this factor when the law
+    /// predicts the opposite result (0: off)
+    pub zlaw: u32,
     /// depth limit of a probe in stones below its root (0: none); a probe
     /// that ends without a proof is unsolved, as with the node budget
     pub probe_depth: u32,
@@ -363,7 +367,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -834,16 +838,28 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             .iter()
             .zip(&children)
             .map(|(&k, c)| {
-                self.tt.get(k).unwrap_or_else(|| match &self.heur {
-                    Some((w, kk)) if self.mobility => {
-                        // both: mobility numbers scaled by the learned estimate
-                        let (hp, hd) = self.initial_heur(c, w, *kk);
-                        let (mp, md) = self.initial(c);
-                        (mp * hp, md * hd)
+                self.tt.get(k).unwrap_or_else(|| {
+                    let (p, d) = match &self.heur {
+                        Some((w, kk)) if self.mobility => {
+                            // both: mobility numbers scaled by the learned estimate
+                            let (hp, hd) = self.initial_heur(c, w, *kk);
+                            let (mp, md) = self.initial(c);
+                            (mp * hp, md * hd)
+                        }
+                        Some((w, kk)) => self.initial_heur(c, w, *kk),
+                        None if self.mobility => self.deep(c, self.initial(c)),
+                        None => self.deep(c, (1, 1)),
+                    };
+                    match (self.zlaw, crate::zlaw::predict_x_wins(c)) {
+                        (f, Some(xw)) if f > 0 => {
+                            if xw == (self.cfg.attacker == 0) {
+                                (p, d.saturating_mul(f))
+                            } else {
+                                (p.saturating_mul(f), d)
+                            }
+                        }
+                        _ => (p, d),
                     }
-                    Some((w, kk)) => self.initial_heur(c, w, *kk),
-                    None if self.mobility => self.deep(c, self.initial(c)),
-                    None => self.deep(c, (1, 1)),
                 })
             })
             .collect();
