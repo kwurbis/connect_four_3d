@@ -130,3 +130,7 @@ path = "ideas/24-min-variety/variety.rs"
 [[example]]
 name = "funnel_repair"
 path = "ideas/24-min-variety/funnel_repair.rs"
+
+[[example]]
+name = "inv_compare"
+path = "ideas/25-region-invariants/inv_compare.rs"
