@@ -182,3 +182,21 @@ positions of the real data it was right every time, so the failing
 configurations seem rare in play; an exact rule for nested gates is
 open. Win gates (stacked own threats)
 are a separate race (rule 1 of the law), exact on the data, not proven.
+
+## Threats under construction: the law plus a short lookahead (`lookahead.py`)
+
+`ev(b, p, d)`: forced moves (an immediate win, a forced block) are played
+out without counting; with d plies left the player to move tries every
+safe move; at d = 0 the zugzwang law decides. Sample of 800 positions
+(about 160 per level), true results from the solver:
+
+| plies of free choice | 32 stones | 36 | 40 | 44 | 48 |
+|---|---|---|---|---|---|
+| d = 0 (law only): X wins explained / "X wins" right | 42 % / 100 % | 39 % / 89 % | 65 % / 94 % | 73 % / 98 % | 81 % / 95 % |
+| d = 1 (X builds one threat) | 71 % / 93 % | 75 % / 92 % | 87 % / 92 % | 88 % / 97 % | 90 % / 94 % |
+| d = 2 (X move and O reply) | 83 % / 93 % | 84 % / 91 % | 94 % / 93 % | 95 % / 94 % | 93 % / 97 % |
+
+With one free move for X and one reply for O, the law accounts for 83–95 %
+of the X wins from 32 to 48 stones, and its "X wins" is right in 91–97 %.
+The errors are positions where threats built beyond the horizon turn the
+result.

@@ -65,7 +65,7 @@ def signature(b, rel=False):
 
 
 rows = []
-for f in sys.argv[1:]:
+for f in [a for a in sys.argv[1:] if not a.startswith("--") and not a.isdigit()]:
     for l in open(f):
         p = l.split()
         if len(p) >= 2:
