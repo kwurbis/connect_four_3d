@@ -1,1 +1,0 @@
-columns 0123478bcf (40 cells, 28 lines)
