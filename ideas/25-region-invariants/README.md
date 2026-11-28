@@ -60,3 +60,57 @@ pairing rule misses; the pairing rule settles 24 (depth 0) and 33 (depth
 * The concrete measure of value is the one above: a new invariant is
   worth something only if it settles positions the existing rules do not,
   in the 40–48-stone range where the search spends its work.
+
+## Exact winning regions by SAT (`fixpoint_sat.py`)
+
+Notation as in the package: Red = X moves first; S_R = positions with Red
+to move; `Pre(X) = {s : M(s) = ∅ ∨ ∃m [win_R(s,m) ∨ ∀m′ smm′ ∈ X]}`;
+Q⁺ = no line of either colour and board not full; W = νX.(Q⁺ ∩ Pre(X)),
+the positions from which Red wins.
+
+For a root s_r, E_r = {s ∈ S_R : s agrees with s_r on its occupied cells}
+is closed under moves (stones never disappear). The program computes
+W ∩ E_r symbolically as P = E_r ∩ Q⁺ ∩ ¬[c₁] ∩ … ∩ ¬[c_k], [c] = positions
+containing the cube c (a partial assignment of the free cells):
+
+1. SAT: find s* ∈ P without a good move (no immediate win, and for every
+   Red move some Yellow reply leaves P). Formula: one copy of the position
+   after each move pair (≤ 16 × 16).
+2. Generalize s* to a cube c ⊆ s* such that every s ∈ P ∩ [c] is bad
+   (second SAT call with the cube as assumptions; shrunk by the UNSAT core,
+   then literal by literal), and set P := P ∩ ¬[c].
+3. Stop when no bad position is left: then P is closed, P = W ∩ E_r, and
+   Red wins s_r iff s_r ∈ P. Stop early when a cube contains s_r.
+
+Soundness: W ∩ E_r ⊆ P is invariant, because a position of W always has a
+good move into W ⊆ P and is never excluded.
+
+Roots: searched positions with X to move from the proof of `0fc3484b79a2`
+(`dump_open.rs`); this solver's result for comparison.
+
+| stones (free cells) | roots | agree with the solver | cubes for a proven win: median (range) | cube size (free cells fixed) | time |
+|---|---|---|---|---|---|
+| 52 (12) | 8 | 8 | 6 (1 win) | 3–6 | < 0.1 s |
+| 48 (16) | 30 | 30 (27 wins, 3 not) | 184 (3–1,799) | mean 6–8 | 0.1–84 s |
+| 44 (20) | 12 | 11 (1 over 900 s) | 811 (32–3,420) | mean 7–9 | 0.1–418 s |
+
+**Which stones carry the win?** A set G of root stones is irrelevant if Red
+wins for every colouring of G (the count condition is dropped for this;
+Pre and W do not depend on it, and unbalanced positions are never successors
+of the real root). On a 52-stone root with a win: 48 of the 52 stones are
+irrelevant one at a time, but adding them up greedily (20 s per check)
+reached only 20 before the checks ran out of time: the colourings multiply
+the state space, and the win rests on combinations of stones, not on a few.
+
+## Findings
+
+* The method is exact and agrees with the solver on every finished root.
+* **The winning structure is not compact**: the winning region of a single
+  48-stone root needs a median of 184 excluded cubes, a 44-stone root 811,
+  each fixing 6–9 cells; the number grows quickly with the free cells. No
+  small invariant describes these endgames.
+* As a search aid it is far too slow: the solver settles these positions in
+  20–1,000 nodes (micro- to milliseconds), the fixpoint in 0.1–400 s.
+* Its value is as a checkable certificate and analysis tool: the cube list
+  is an explicit, independently verifiable description of the winning
+  region of an endgame.
