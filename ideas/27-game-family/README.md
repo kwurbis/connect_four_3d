@@ -38,7 +38,7 @@ move) and the final board.
 | T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
 | U: three walls | 0123478bcf | 40 | 28 | running | |
-| triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | running | |
+| triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | running; by symmetry only two cases: a corner (0, 3, c) or a middle column |
 
 L-shape replies (`after=`): after X 1 or X 2, O's **only** winning reply is
 the shared corner column 0; every other reply draws.
@@ -47,6 +47,10 @@ How O wins (`pv=`): all lines end in zugzwang, never in a tactical double
 threat. Example after X 2, O 0: the board fills up until X must play c3 under
 O's threat c4 (an even height), or must play under one of two O threats at
 height 3 with every other column full.
+
+The triangle has the symmetry group S3: each plane is glued to the two others
+at its two end columns, so the three corners 0, 3, c are equivalent, and so
+are the six middle columns.
 
 ## Observations so far
 

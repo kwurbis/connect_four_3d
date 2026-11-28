@@ -1,1 +1,2 @@
 columns 012348c69 (36 cells, 27 lines)
+  value: draw  (28035896582 nodes, 4881.0 s)
