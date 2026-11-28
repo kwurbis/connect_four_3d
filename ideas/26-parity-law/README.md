@@ -297,3 +297,25 @@ initial estimates (idea 15), it changes df-pn's path more than its cost:
 not a robust gain. The law is evaluated at the df-pn nodes (12–30 stones),
 where it explains few wins; its strength lies at 40+ stones, inside the
 depth-first probes.
+
+* **As move ordering in the depth-first probes** (`--zlaw-order B
+  --zlaw-min M`: a move after which the law predicts the mover to win gets
+  bonus B, at positions with at least M stones). Evaluating the law for
+  every candidate costs about 1.75x per node. Time on three positions
+  (baseline 39 s, 10 s, 32 s):
+
+  | variant | `0fc3484b79a8652e8` | `7c2f49f3654531d8761caee216` | `4ebba0cb524acbd689a` |
+  |---|---|---|---|
+  | B = 500, M = 36 | 68 s | 7.3 s | 258 s |
+  | B = 5000, M = 36 | 117 s | 129 s | over 600 s |
+  | B = 500, M = 42 | 73 s | 15 s | 48 s |
+  | B = 5000, M = 42 | 98 s | 105 s | 343 s |
+
+  A large bonus pushes the law's moves ahead of the forcing moves and
+  multiplies the nodes; a small one barely changes the order but still
+  pays the evaluation. Negative.
+
+**Summary for the solver:** the law describes the endgame well (83–95 % of
+the X wins with one or two moves of lookahead) but does not make this
+search faster: the search already finds these wins cheaply (a few hundred
+nodes each), and where it is slow, the cause lies elsewhere.
