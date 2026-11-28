@@ -138,6 +138,11 @@ pub struct Config {
     pub vcf_sib: bool,
     /// pattern table: also store the results of the static rules
     pub pat_leaves: bool,
+    /// zugzwang law as move ordering (idea 26): a move after which the law
+    /// predicts the mover to win gets this bonus (0: off), at positions with
+    /// at least `zlaw_min` stones
+    pub zlaw_order: u32,
+    pub zlaw_min: u32,
     /// Depth limit: a position with at least this many stones that the static
     /// checks do not settle is left open (0: no limit). Results that depend
     /// on an open position are "unknown": `search` returns false with
@@ -155,7 +160,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0 }
     }
 }
 
@@ -1540,13 +1545,18 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let s = if self.cfg.policy && me == a {
+            let mut s = if self.cfg.policy && me == a {
                 policy_key(pos, cell, playable)
             } else if self.cfg.parity_order {
                 move_score_parity(pos, cell, playable)
             } else {
                 move_score(pos, cell, playable)
             };
+            if self.cfg.zlaw_order > 0 && pos.moves >= self.cfg.zlaw_min {
+                if crate::zlaw::predict_x_wins(&pos.play(cell)) == Some(me == 0) {
+                    s += self.cfg.zlaw_order;
+                }
+            }
             // insertion sort, best first
             let mut j = n;
             while j > 0 && moves[j - 1].0 < s {
