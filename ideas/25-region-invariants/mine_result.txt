@@ -1,0 +1,76 @@
+200 roots (105 Red wins), 95327 cubes
+
+A. share of the free cells that a cube fixes, by height z and free cells below d
+   z  d   fixed   of which R    G    empty
+   1  0    58.9%    32.5%  24.6%  42.9%
+   2  0    59.4%    30.0%  24.9%  45.0%
+   2  1    35.8%    29.7%  27.0%  43.3%
+   3  0    64.0%    20.9%  27.1%  52.0%
+   3  1    41.2%    16.8%  38.5%  44.6%
+   3  2    29.7%    19.9%  38.8%  41.3%
+   4  0    50.5%    31.2%  26.2%  42.6%
+   4  1    36.4%    22.4%  40.6%  37.0%
+   4  2    31.1%    25.5%  42.4%  32.1%
+   4  3    30.8%    20.9%  50.5%  28.6%
+
+B. lines touched by cubes and live at the root (1049543): state including the cube
+    38.4%  dead (both colours)
+    10.1%  Yellow 2, fixed empty 1, open 1
+     7.6%  Yellow 3, fixed empty 0, open 1
+     6.3%  Red 1, fixed empty 1, open 2
+     6.0%  Red 2, fixed empty 1, open 1
+     5.7%  Yellow 1, fixed empty 1, open 2
+     5.6%  Yellow 3, fixed empty 1, open 0
+     4.0%  Yellow 2, fixed empty 0, open 2
+     3.5%  Red 3, fixed empty 0, open 1
+     2.8%  Red 2, fixed empty 0, open 2
+     2.0%  empty 0, fixed empty 1, open 3
+     1.8%  Red 2, fixed empty 2, open 0
+     1.5%  Red 1, fixed empty 2, open 1
+     1.3%  Yellow 2, fixed empty 2, open 0
+
+C. sub-patterns in most roots (cubes = count; lift = count / expected for independent literals)
+   size 2, most roots:
+     roots  71  cubes   4141  lift    1.9   b1/4=leer(d0), b3/4=leer(d0)
+     roots  67  cubes   3030  lift    1.1   b2/4=leer(d0), c2/4=R(d0)
+     roots  66  cubes   3037  lift    1.3   b1/4=leer(d0), b2/4=leer(d0)
+     roots  65  cubes   2330  lift    1.4   b1/4=R(d0), b3/4=leer(d0)
+     roots  64  cubes   2612  lift    1.3   b2/4=leer(d0), c2/4=leer(d0)
+     roots  64  cubes   2413  lift    2.3   b1/4=R(d0), b3/4=R(d0)
+     roots  62  cubes   1991  lift    1.4   b1/4=leer(d0), b3/4=R(d0)
+     roots  61  cubes   2032  lift    1.1   b1/4=R(d0), b2/4=leer(d0)
+     roots  61  cubes   1244  lift    0.9   b1/4=G(d0), b2/4=leer(d0)
+     roots  60  cubes   1689  lift    1.3   b1/4=G(d0), b3/4=leer(d0)
+   size 2, highest lift, in >= 15 roots:
+     roots  19  cubes    682  lift    5.8   b1/1=G(d0), b4/4=leer(d0)
+     roots  18  cubes    324  lift    4.1   b1/1=R(d0), b4/4=R(d0)
+     roots  19  cubes   1635  lift    2.9   a1/3=leer(d0), b1/3=G(d1)
+     roots  17  cubes   3233  lift    2.3   b1/3=leer(d0), c1/3=G(d0)
+     roots  64  cubes   2413  lift    2.3   b1/4=R(d0), b3/4=R(d0)
+     roots  23  cubes    720  lift    2.2   a1/2=leer(d0), b1/2=G(d1)
+     roots  17  cubes    777  lift    2.2   b1/4=G(d1), c1/4=R(d1)
+     roots  23  cubes   1246  lift    2.2   a1/2=R(d0), b1/2=R(d0)
+     roots  15  cubes    432  lift    2.1   a1/2=leer(d0), b1/2=R(d1)
+     roots  54  cubes   2526  lift    2.1   b1/4=R(d0), b2/4=R(d0)
+   size 3, most roots:
+     roots  29  cubes    914  lift   16.4   b1/3=G(d0), b1/4=leer(d1), b2/4=leer(d0)
+     roots  29  cubes    505  lift   14.0   b1/3=G(d0), b1/4=leer(d1), b2/4=G(d0)
+     roots  28  cubes   1104  lift   20.6   b1/3=G(d0), b1/4=leer(d1), b3/4=leer(d0)
+     roots  28  cubes    414  lift   15.9   a1/2=leer(d0), b1/2=G(d0), b1/3=leer(d1)
+     roots  28  cubes    407  lift    7.9   b1/3=R(d0), b1/4=leer(d1), b3/4=leer(d0)
+     roots  27  cubes    520  lift   10.9   b1/3=R(d0), b1/4=leer(d1), b2/4=leer(d0)
+     roots  27  cubes    414  lift   13.4   b1/3=R(d0), b1/4=leer(d1), b2/4=G(d0)
+     roots  27  cubes    237  lift    7.5   b1/3=R(d0), b1/4=R(d1), b3/4=leer(d0)
+     roots  26  cubes    307  lift    1.8   b1/4=leer(d0), b2/4=leer(d0), c2/4=leer(d0)
+     roots  26  cubes    248  lift    2.2   b1/4=leer(d0), b2/4=leer(d0), c2/4=R(d0)
+   size 3, highest lift, in >= 15 roots:
+     roots  21  cubes    207  lift   50.8   a1/2=leer(d0), b1/2=G(d1), b1/3=leer(d2)
+     roots  15  cubes    393  lift   45.3   b2/3=G(d1), b1/4=leer(d0), b2/4=leer(d2)
+     roots  16  cubes    198  lift   38.4   a1/2=leer(d0), b1/2=G(d1), b1/4=G(d3)
+     roots  15  cubes    217  lift   35.5   b1/1=R(d0), a1/2=leer(d0), b1/2=R(d1)
+     roots  15  cubes    116  lift   34.2   b1/1=G(d0), a1/2=leer(d0), b1/2=G(d1)
+     roots  15  cubes    241  lift   29.7   b2/3=G(d1), b2/4=leer(d2), d2/4=leer(d0)
+     roots  18  cubes    451  lift   27.6   a1/3=R(d1), a1/4=leer(d2), c3/4=leer(d0)
+     roots  16  cubes     80  lift   26.9   b1/3=R(d1), b1/4=leer(d2), b3/4=leer(d0)
+     roots  17  cubes    971  lift   24.7   b1/3=leer(d0), c1/3=G(d0), c1/4=leer(d1)
+     roots  15  cubes    282  lift   23.8   a1/3=G(d0), b1/3=G(d0), a1/4=leer(d1)

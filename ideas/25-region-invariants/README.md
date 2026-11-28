@@ -114,3 +114,36 @@ the state space, and the win rests on combinations of stones, not on a few.
 * Its value is as a checkable certificate and analysis tool: the cube list
   is an explicit, independently verifiable description of the winning
   region of an endgame.
+
+## Recurring structures in the cubes (`mine_cubes.py`, `mine_result.txt`)
+
+Cubes of 200 roots (48–52 stones; from the proofs of `0fc3484b79a2`,
+`75c21aeefdf19b0510` and `d39f78ed46d0abfd151f57`; 188 finished, all in
+agreement with the solver, 12 over the time limit of 120 s): 95,327 cubes.
+For a literal at cell x, d = free cells below x at the root (d = 0: x is
+playable at the root).
+
+* **Which cells cubes fix:** playable cells (d = 0) most often (51–64 %),
+  higher cells less (30–41 %). The higher above the fill level, the more
+  often the fixed value is Yellow (z = 4: 26 % Yellow at d = 0, 51 % at
+  d = 3).
+* **Line states:** of the live lines a cube touches, the most frequent
+  states with the cube are Yellow 2 + one fixed empty cell (10 %), a Yellow
+  threat with the open cell left open (7.6 %) or fixed empty (5.6 %): the
+  cubes record Yellow's attacking lines.
+* **Sub-patterns** (2–3 literals linked by lines, not all in one column,
+  canonical under the 8 symmetries; lift = count / expected count for
+  independent literals). The most widespread with high lift, in 15–29 % of
+  the roots, lift 14–51:
+  * Yellow on a cell, the cell above empty, and a neighbouring cell at the
+    height of that upper cell empty and playable: after Yellow's stone both
+    upper cells are playable at once (example: `b1/3 = G`, `b1/4` empty,
+    `b2/4` empty and playable; lift 16–21 in 28–29 roots).
+  * The same across two heights on a rising diagonal (`b1/2 = G` with `b1/3`
+    empty, `a1/2` empty and playable; lift 51 in 21 roots).
+
+  Both are Allis' baseinverse (two cells of one line playable at the same
+  time: the defender gets one of them), in the form of law 2 (equal free
+  cells below). The mining rediscovers the known building blocks and finds
+  nothing beyond them; the most widespread patterns occur in under a third
+  of the roots.
