@@ -127,3 +127,58 @@ who keeps the move).
   a threat"; how often that holds, and how to extend the law to threats
   that can still be built (the remaining 23–42 % of X wins), is the next
   question.
+
+## Theorem and proof (`law_check.py`)
+
+**Token game.** A state consists of the player to move and finitely many
+columns. Column c has n_c ≥ 0 neutral cells and at most one gate
+g_c = (owner, effect, k) with effect ∈ {same, other}, k ≥ 0. Moves of the
+player to move, p:
+
+* (i) take a neutral cell of a column with n_c > 0 (n_c decreases by 1;
+  the opponent q moves next);
+* (ii) open an own gate of a column with n_c = 0: the gate disappears, the
+  column gets k neutral cells; p moves next if the effect is *same*, q if
+  it is *other*.
+
+A player without a move loses. (Win gates are excluded; columns with a
+cell threatened by both have no gate.)
+
+A gate is a **switch** if (same, k odd) or (other, k even). Let
+N = Σ n_c, ν = N mod 2, and for the player to move s_p, s_q = numbers of
+own and opponent switches. Define **D = s_p + ν − s_q**.
+
+**Theorem.** The player to move wins iff D ≥ 1.
+
+**Proof** by induction on (number of gates, N) in lexicographic order;
+every move decreases it. The value of D after each kind of move, from the
+point of view of the player then to move:
+
+| move | next to move | D afterwards |
+|---|---|---|
+| (i) neutral cell | q | s_q + (1 − ν) − s_p = 1 − D |
+| (ii) switch, same, k odd | p | (s_p − 1) + (1 − ν) − s_q = D − 2ν |
+| (ii) switch, other, k even | q | s_q + ν − (s_p − 1) = 1 − D + 2ν |
+| (ii) non-switch, same, k even | p | D |
+| (ii) non-switch, other, k odd | q | s_q + (1 − ν) − s_p = 1 − D |
+
+*D ≥ 1.* If N > 0, the move (i) leaves the opponent with 1 − D ≤ 0, a
+loss by induction. If N = 0, then ν = 0 and s_p ≥ s_q + 1 ≥ 1: p has a
+switch, and its column has n_c = 0 (all n_c are 0), so it can be opened.
+(same, k odd) leaves p to move with D − 0 = D ≥ 1: a win by induction;
+(other, k even) leaves q with 1 − D ≤ 0: a loss for q.
+
+*D ≤ 0.* Every move leaves the opponent with 1 − D ≥ 1 or 1 − D + 2ν ≥ 1
+(a win for the opponent) or p with D or D − 2ν ≤ 0 (a loss for p), by
+induction. Without a move p loses at once (and indeed then N = 0, s_p = 0,
+D = −s_q ≤ 0). ∎
+
+**Scope.** The theorem covers columns with at most one gate. Random token
+games confirm it (20,000 of 20,000). With nested gates (a second gate
+appears when the first is opened) the lowest-gate formula is **not** a
+theorem: in random token games with up to two gates per column it agrees
+with the exact value in 17,966 of 20,000 (89.8 %). On the 248 nested
+positions of the real data it was right every time, so the failing
+configurations seem rare in play; an exact rule for nested gates is
+open. Win gates (stacked own threats)
+are a separate race (rule 1 of the law), exact on the data, not proven.

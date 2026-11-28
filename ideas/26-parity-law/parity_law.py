@@ -72,37 +72,38 @@ for f in sys.argv[1:]:
             rows.append((p[0], int(p[1])))
 n = len(rows)
 wins = sum(r for _, r in rows)
-print(f"{n} positions, X wins {wins} ({100*wins/n:.1f}%)")
+if n:  # analysis only when positions were given
+    print(f"{n} positions, X wins {wins} ({100*wins/n:.1f}%)")
 
-for REL in (False, True):
-    print('\n=== parity of ' + ('d (free cells below)' if REL else 'the height'))
-    tab = collections.defaultdict(lambda: [0, 0])
-    bystones = collections.defaultdict(lambda: [0, 0, 0, 0])  # tp, fp, fn, tn for H1
-    for b, r in rows:
-        A, B, C, D = signature(b, REL)
-        key = (min(A, 2), min(B, 2), min(C, 2), min(D, 2))
-        tab[key][0] += 1
-        tab[key][1] += r
-        pred = A >= 1 and B == 0
-        st = 64 - b.count('.')
-        bystones[st][(0 if pred else 2) + (0 if r else 1)] += 1
+    for REL in (False, True):
+        print('\n=== parity of ' + ('d (free cells below)' if REL else 'the height'))
+        tab = collections.defaultdict(lambda: [0, 0])
+        bystones = collections.defaultdict(lambda: [0, 0, 0, 0])  # tp, fp, fn, tn for H1
+        for b, r in rows:
+            A, B, C, D = signature(b, REL)
+            key = (min(A, 2), min(B, 2), min(C, 2), min(D, 2))
+            tab[key][0] += 1
+            tab[key][1] += r
+            pred = A >= 1 and B == 0
+            st = 64 - b.count('.')
+            bystones[st][(0 if pred else 2) + (0 if r else 1)] += 1
 
-    print("\nX-win share by signature (A odd X, B even O, C odd O, D even X; counts capped at 2)")
-    print("   A B C D      n   X wins")
-    for key in sorted(tab, key=lambda k: -tab[k][0]):
-        t, w = tab[key]
-        if t >= 15:
-            print(f"   {key[0]} {key[1]} {key[2]} {key[3]}  {t:5}   {100*w/t:5.1f}%")
+        print("\nX-win share by signature (A odd X, B even O, C odd O, D even X; counts capped at 2)")
+        print("   A B C D      n   X wins")
+        for key in sorted(tab, key=lambda k: -tab[k][0]):
+            t, w = tab[key]
+            if t >= 15:
+                print(f"   {key[0]} {key[1]} {key[2]} {key[3]}  {t:5}   {100*w/t:5.1f}%")
 
-    print("\nH1 (X wins <=> A >= 1 and B = 0), by stones")
-    print("   stones   n    predicts win: X wins / not    predicts no win: X wins / not   accuracy")
-    tot = [0, 0, 0, 0]
-    for st in sorted(bystones):
-        tp, fp, fn, tn = bystones[st]
-        for i, v in enumerate((tp, fp, fn, tn)):
-            tot[i] += v
-        m = tp + fp + fn + tn
-        print(f"   {st:5} {m:5}   {tp:6} / {fp:<6}                {fn:6} / {tn:<6}            {100*(tp+tn)/m:5.1f}%")
-    tp, fp, fn, tn = tot
-    print(f"   all   {n:5}   {tp:6} / {fp:<6}                {fn:6} / {tn:<6}            {100*(tp+tn)/n:5.1f}%")
+        print("\nH1 (X wins <=> A >= 1 and B = 0), by stones")
+        print("   stones   n    predicts win: X wins / not    predicts no win: X wins / not   accuracy")
+        tot = [0, 0, 0, 0]
+        for st in sorted(bystones):
+            tp, fp, fn, tn = bystones[st]
+            for i, v in enumerate((tp, fp, fn, tn)):
+                tot[i] += v
+            m = tp + fp + fn + tn
+            print(f"   {st:5} {m:5}   {tp:6} / {fp:<6}                {fn:6} / {tn:<6}            {100*(tp+tn)/m:5.1f}%")
+        tp, fp, fn, tn = tot
+        print(f"   all   {n:5}   {tp:6} / {fp:<6}                {fn:6} / {tn:<6}            {100*(tp+tn)/n:5.1f}%")
 
