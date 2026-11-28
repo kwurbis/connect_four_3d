@@ -138,3 +138,7 @@ path = "ideas/25-region-invariants/inv_compare.rs"
 [[example]]
 name = "dump_open"
 path = "ideas/25-region-invariants/dump_open.rs"
+
+[[example]]
+name = "parity_data"
+path = "ideas/26-parity-law/parity_data.rs"
