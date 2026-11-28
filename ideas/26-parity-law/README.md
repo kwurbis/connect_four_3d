@@ -200,3 +200,75 @@ With one free move for X and one reply for O, the law accounts for 83–95 %
 of the X wins from 32 to 48 stones, and its "X wins" is right in 91–97 %.
 The errors are positions where threats built beyond the horizon turn the
 result.
+
+## Theorem 2: the static game equals the token game (`equiv_check.py`)
+
+**Static game.** A state: the player p to move, column heights h_c, and
+two fixed sets of threat cells T_X, T_O (empty cells above the stones; a
+cell may be in both). A move of p puts a stone on the playable cell
+x = (c, h_c) of a column with h_c < 4:
+
+* x ∈ T_p: p wins (a line is completed);
+* (c, h_c + 1) ∈ T_q: q wins on the next move (q plays it) — a *losing move*;
+* otherwise the stone just occupies x (h_c increases; if x ∈ T_q, q's
+  threat is blocked), and q moves.
+
+A player who has a playable own threat cell wins at once; a player without
+a non-losing move loses. A state is *quiet* if no threat cell is
+playable.
+
+**Abstraction τ.** For a column c with lowest threat cell t = (c, z_t):
+n_c = z_t − 1 − h_c neutral cells, then the gate cell g = (c, z_t − 1); a
+column without threats has n_c = 4 − h_c and no gate. For an owner P of t
+(t ∈ T_P), the *forced sequence* after P plays g is: the mover is q, the
+cell is t; repeatedly, if the cell is in T_mover the mover wins; if it is
+in T_other the mover blocks it and the other player continues on the cell
+above; otherwise stop. It yields *win* (P wins), *lose* (q wins: then P
+never plays g), or a stop at an empty non-threat cell z with player r to
+move: effect *same* if r = P, *other* otherwise, and
+k = (next threat cell above z) − 1 − z cells (or 4 − z if none). The next
+threat cell becomes the next gate of the chain. If no owner of t can open
+it without losing, the chain ends (nobody ever plays g). τ(S) is the token
+game with these columns (n_c, chain_c).
+
+**Theorem 2.** For every quiet state S: the player to move wins the static
+game from S iff he wins the token game τ(S).
+
+**Proof.** Induction on the number of empty cells. In a quiet state the
+playable cell of a column is a neutral cell (n_c > 0) or its gate cell
+(n_c = 0), or the column is full: cells below the lowest threat cell are
+not threat cells, and the lowest threat cell itself is not playable.
+
+1. *Neutral move* (column with n_c > 0). The new playable cell is a neutral
+   cell or the gate cell, never a threat cell: the result S' is quiet and
+   τ(S') is τ(S) with n_c − 1 and q to move — exactly the neutral move of
+   the token game.
+2. *Gate move by a non-owner* (g below a threat of the opponent only):
+   a losing move. *Gate move by an owner P with result lose* (this includes
+   a cell threatened by both): losing as well. The token game has no such
+   move; a losing move is never better than any other move, and with only
+   losing moves both games are lost.
+3. *Gate move by an owner P with result win, same or other.* In each step
+   of the forced sequence the cell is playable and is a threat cell of the
+   player not to move; all other columns are quiet and unchanged, so the
+   mover has no playable own threat elsewhere. If the mover does not play
+   that cell, the other player plays it and wins; so every other move
+   loses at once, and the cell itself is the mover's only move that does
+   not lose. Hence the value of the gate move equals the value of the state
+   at the end of the sequence: a win for P, or the quiet state S'' (the
+   stop cell is no threat cell, the other columns are unchanged) with r to
+   move. τ(S'') is τ(S) with the gate removed, n_c = k and the next gate
+   exposed, and r = P (same) or q (other) — exactly the token move.
+4. *No move*: if the static mover has no non-losing move, every column is
+   full, a losing gate, or a dead column; then the token mover has no move
+   either, and conversely. Both lose.
+
+So the non-losing moves of the two games correspond one to one, with
+corresponding results, and the claim follows by induction. ∎
+
+Together with Theorem 1 (columns with at most one gate, no win gate):
+**in the static game, X to move wins iff a + (N mod 2) > b.**
+
+Randomized check of Theorem 2 with independent implementations of both
+games: 30,000 of 30,000 random quiet configurations (1–5 columns, threats
+of either or both colours, stacked and nested) agree.
