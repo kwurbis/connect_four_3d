@@ -38,7 +38,10 @@ move) and the final board.
 | T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
 | U: three walls | 0123478bcf | 40 | 28 | running | |
-| triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | running; by symmetry only two cases: a corner (0, 3, c) or a middle column |
+| triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
+
+Triangle replies after X 1: O wins with 0 and with 3 (both shared corners of
+the plane X played in); O 2 and O 4 only draw (other replies: running).
 
 L-shape replies (`after=`): after X 1 or X 2, O's **only** winning reply is
 the shared corner column 0; every other reply draws.
@@ -58,6 +61,8 @@ are the six middle columns.
 2. Gluing two drawn planes at one column helps the **second** player: most
    first moves of X now lose. The column shared by both planes is the key
    square; if X does not take it (or a far end), O takes it and wins.
+   The triangle confirms it: exactly the shared columns hold, every other
+   first move loses, and O wins by occupying a shared column.
 3. The more central the shared column sits in both planes, the narrower X's
    path (L: 3 moves hold, T: 2, plus: 1).
 4. O's wins are zugzwang wins: every column has even height, so with all
