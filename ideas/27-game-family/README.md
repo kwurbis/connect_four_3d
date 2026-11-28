@@ -43,6 +43,8 @@ move) and the final board.
 Triangle replies after X 1 (complete): O wins **exactly** with the three
 shared columns 0, 3 and c, even with c, which is not in the plane X played
 in; all six other replies (2, 4, 6, 8, 9, a middle column each) only draw.
+After X 0 (a corner) every one of O's nine replies draws: X cannot win, but
+cannot lose either.
 
 L-shape replies (`after=`): after X 1 or X 2, O's **only** winning reply is
 the shared corner column 0; every other reply draws.
