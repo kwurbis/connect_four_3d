@@ -11,7 +11,7 @@ for A in X O; do
   log=$OUT/U0_$A.txt
   if grep -q "can win" $log 2>/dev/null; then echo "$A: done: $(grep 'can win' $log)"; continue; fi
   if ps -eo args | grep -q "[f]amily 0123478bcf prove=$A:0"; then echo "$A: running"; continue; fi
-  FAMILY_CKPT=$OUT/ckpt/U0_$A.tt FAMILY_EVERY=8589934592 \
+  FAMILY_CKPT=$OUT/ckpt/U0_$A.tt FAMILY_EVERY=2147483648 \
     nohup ./target/release/examples/family 0123478bcf prove=$A:0 4096 >> $log 2>&1 &
   echo "$A: started"
 done
