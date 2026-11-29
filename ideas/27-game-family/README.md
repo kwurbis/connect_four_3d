@@ -37,7 +37,7 @@ move) and the final board.
 | wall + floor diagonal at a corner | 012305af | 28 | 19 | draw | 0, 3, f; same as L (the two boards are isomorphic) |
 | T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
-| U: three walls | 0123478bcf | 40 | 28 | running | |
+| U: three walls | 0123478bcf | 40 | 28 | running (> 6 h) | X 8 (middle of a side wall) loses: O wins with the shared corner 0 (1.5·10¹⁰ nodes, 41 min); other first moves running |
 | triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
 
 Triangle replies after X 1 (complete): O wins **exactly** with the three
