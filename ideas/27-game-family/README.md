@@ -24,6 +24,15 @@ cargo run --release --example family -- <hex columns> [mode] [table MB]
   mode: value | first-moves | after=<hex moves> | pv=<hex moves>
 ```
 
+Symmetry: positions are canonicalised over the floor symmetries that map the
+column set onto itself (L: 2, U: 2, triangle: 2), about half the nodes (L:
+3.1·10⁷ instead of 6.1·10⁷, same values). `prove=X:<moves>` / `prove=O:<moves>`
+runs a single search and checkpoints its table to `FAMILY_CKPT` every
+`FAMILY_EVERY` nodes; a restarted run loads it and finds the solved subtrees
+again (tested on the L: interrupted and resumed run gives the same result).
+`run_u.sh` (re)starts the two open U-shape searches; it is safe to call again
+after a container restart.
+
 `after=` gives the value of every reply after the moves, `pv=` a principal
 variation (winning side: cheapest winning move; losing side: most resistant
 move) and the final board.
@@ -37,7 +46,7 @@ move) and the final board.
 | wall + floor diagonal at a corner | 012305af | 28 | 19 | draw | 0, 3, f; same as L (the two boards are isomorphic) |
 | T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
-| U: three walls | 0123478bcf | 40 | 28 | running (> 6 h) | all middle columns lose (mirror symmetry: X 1, X 4, X 8 suffice; 4.9·10¹⁰, 3.5·10¹⁰, 1.5·10¹⁰ nodes); after X 8, O wins with the shared corner 0; the free end X c loses too (2.3·10¹⁰ nodes), unlike in the L; X 0 (shared corner): running |
+| U: three walls | 0123478bcf | 40 | 28 | running (> 6 h) | all middle columns lose (mirror symmetry: X 1, X 4, X 8 suffice; 4.9·10¹⁰, 3.5·10¹⁰, 1.5·10¹⁰ nodes); after X 8, O wins with the shared corner 0; the free end X c loses too (2.3·10¹⁰ nodes), unlike in the L; X 0 (shared corner): running (`run_u.sh`; a first attempt of 11 h was lost in a container restart) |
 | triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
 
 Triangle replies after X 1 (complete): O wins **exactly** with the three

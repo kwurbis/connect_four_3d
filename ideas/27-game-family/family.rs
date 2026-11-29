@@ -5,13 +5,15 @@
 //! Columns are hex digits c = x + 4y (as in the main solver).
 //! Run: cargo run --release --example family -- <columns, e.g. 0123> [first-moves] [table MB]
 
-use c43d::board::geo;
+use c43d::board::{apply_sym, geo};
 use c43d::ntt::{KeyMode, NormTT};
 use c43d::solver::Table;
 use c43d::board::Pos;
 
 struct Game {
     mask: u64,
+    /// floor symmetries (indices for apply_sym) that map the column set onto itself
+    syms: Vec<usize>,
     lines: Vec<u64>,
     cell_lines: Vec<Vec<u64>>,
 }
@@ -26,7 +28,20 @@ impl Game {
         }
         let lines: Vec<u64> = geo().lines.iter().copied().filter(|&l| l & !mask == 0).collect();
         let cell_lines = (0..64).map(|i| lines.iter().copied().filter(|&l| l >> i & 1 == 1).collect()).collect();
-        Game { mask, lines, cell_lines }
+        let syms = (0..8).filter(|&k| apply_sym(k, mask) == mask).collect();
+        Game { mask, syms, lines, cell_lines }
+    }
+
+    /// canonical form of (x, o) under the board's symmetries
+    fn canon(&self, s: [u64; 2]) -> [u64; 2] {
+        let mut best = (s[0] | s[1], s[0]);
+        for &k in &self.syms[1..] {
+            let c = (apply_sym(k, s[0] | s[1]), apply_sym(k, s[0]));
+            if c < best {
+                best = c;
+            }
+        }
+        [best.1, best.0 & !best.1]
     }
 
     fn playable(&self, occ: u64) -> u64 {
@@ -63,6 +78,8 @@ struct Solver<'a> {
     tt: NormTT,
     attacker: usize,
     nodes: u64,
+    /// checkpoint: table file, interval in nodes, next save, nodes of earlier runs
+    ckpt: Option<(std::path::PathBuf, u64, u64, u64)>,
 }
 
 impl<'a> Solver<'a> {
@@ -93,7 +110,17 @@ impl<'a> Solver<'a> {
         if cand == 0 {
             return q == self.attacker;
         }
-        let pos = Pos { stones: [s[0], s[1]], threats: [0, 0], moves: occ.count_ones() };
+        if let Some((path, every, next, base)) = &mut self.ckpt {
+            if self.nodes >= *next {
+                *next = self.nodes + *every;
+                let t = std::time::Instant::now();
+                self.tt.save_file(path).expect("checkpoint");
+                std::fs::write(path.with_extension("nodes"), (*base + self.nodes).to_string()).ok();
+                eprintln!("checkpoint at {} nodes ({:.1} s)", self.nodes, t.elapsed().as_secs_f64());
+            }
+        }
+        let c = self.g.canon(s);
+        let pos = Pos { stones: [c[0], c[1]], threats: [0, 0], moves: occ.count_ones() };
         let key = self.tt.key(&pos);
         if let Some(r) = self.tt.get(key) {
             return r;
@@ -128,7 +155,7 @@ fn result(g: &Game, s: [u64; 2], p: usize, mb: usize) -> (&'static str, u64) {
     for attacker in [0, 1] {
         let mut tt = NormTT::new(mb << 20, KeyMode::Plain);
         tt.sym_max = 0;
-        let mut sv = Solver { g, tt, attacker, nodes: 0 };
+        let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: None };
         let r = sv.search(s, p);
         nodes += sv.nodes;
         if r {
@@ -147,7 +174,7 @@ fn main() {
     println!("columns {} ({} cells, {} lines)", args[1], g.mask.count_ones(), g.lines.len());
     // mode "first-moves": value of every first move;
     // mode "after=<hex columns>": play these moves, then value of every reply
-    let seq: Vec<usize> = match mode.strip_prefix("after=").or(mode.strip_prefix("pv=")) {
+    let seq: Vec<usize> = match mode.strip_prefix("after=").or(mode.strip_prefix("pv=")).or(mode.split_once(':').map(|x| x.1)) {
         Some(h) => h.chars().map(|c| c.to_digit(16).unwrap() as usize).collect(),
         None => vec![],
     };
@@ -158,6 +185,9 @@ fn main() {
         let cell = (0..4).map(|z| c + 16 * z).find(|&i| occ >> i & 1 == 0).expect("column full");
         s[p] |= 1 << cell;
         p ^= 1;
+    }
+    if let Some(a) = mode.strip_prefix("prove=") {
+        return prove(&g, s, p, a, mb);
     }
     if mode.starts_with("pv") {
         return pv(&g, s, p, mb);
@@ -230,4 +260,36 @@ fn pv(g: &Game, mut s: [u64; 2], mut p: usize, mb: usize) {
         println!("  z{} {row}", z + 1);
     }
     println!("     {}", cols.iter().map(|c| format!("{c:x}")).collect::<String>());
+}
+
+/// One search ("can X win?" or "can O win?") with checkpoints, resumable.
+/// Mode `prove=X:<hex moves>` or `prove=O:<hex moves>`; checkpoint file from
+/// the environment variable FAMILY_CKPT (table saved every FAMILY_EVERY nodes,
+/// default 2^32). On restart the table is loaded and the search starts again
+/// from the root; solved subtrees come back from the table.
+fn prove(g: &Game, s: [u64; 2], p: usize, a: &str, mb: usize) {
+    let attacker = if a.starts_with('X') { 0 } else { 1 };
+    let mut tt = NormTT::new(mb << 20, KeyMode::Plain);
+    tt.sym_max = 0;
+    let ckpt = std::env::var("FAMILY_CKPT").ok().map(std::path::PathBuf::from);
+    let mut before = 0u64;
+    if let Some(path) = &ckpt {
+        if tt.load_file(path).expect("load checkpoint") {
+            before = std::fs::read_to_string(path.with_extension("nodes")).ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+            eprintln!("resumed from {} ({before} nodes before)", path.display());
+        }
+    }
+    let every = std::env::var("FAMILY_EVERY").ok().and_then(|x| x.parse().ok()).unwrap_or(1u64 << 32);
+    let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: ckpt.map(|c| (c, every, every, before)) };
+    let t = std::time::Instant::now();
+    let r = sv.search(s, p);
+    println!(
+        "  {} can win: {}  ({} nodes this run, {} before, {:.1} s, symmetries {})",
+        if attacker == 0 { "X" } else { "O" },
+        if r { "yes" } else { "no" },
+        sv.nodes,
+        before,
+        t.elapsed().as_secs_f64(),
+        g.syms.len()
+    );
 }

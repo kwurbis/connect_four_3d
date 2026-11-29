@@ -335,6 +335,31 @@ impl NormTT {
         NormTT { data: v, off, bits, mode, sym_max: 24, plain_from: 65 }
     }
 
+    /// Writes the table contents to `path` (atomically: temp file + rename).
+    pub fn save_file(&self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let len = 2usize << self.bits;
+        let t = &self.data[self.off..self.off + len];
+        let bytes = unsafe { std::slice::from_raw_parts(t.as_ptr() as *const u8, len * 16) };
+        let tmp = path.with_extension("tmp");
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    }
+
+    /// Reads a table written by `save_file` (same size); false if there is no file.
+    pub fn load_file(&mut self, path: &std::path::Path) -> std::io::Result<bool> {
+        use std::io::Read;
+        let Ok(mut f) = std::fs::File::open(path) else { return Ok(false) };
+        let len = 2usize << self.bits;
+        let off = self.off;
+        let t = &mut self.data[off..off + len];
+        let bytes = unsafe { std::slice::from_raw_parts_mut(t.as_mut_ptr() as *mut u8, len * 16) };
+        f.read_exact(bytes)?;
+        Ok(true)
+    }
+
     #[inline(always)]
     fn slot(&self, key: u128) -> (usize, u128) {
         let m = mix(key);
