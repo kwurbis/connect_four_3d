@@ -97,7 +97,7 @@ table key. `run_pass.sh` runs the small boards.
 | T 0123159d | draw | X wins with every first move | O wins against every first move | draw (all) | as normal: 1, 3 draw, 5 lose |
 | plus 4567159d | draw | X wins with every first move | O wins against every first move | draw (all) | O wins against every first move |
 | triangle 012348c69 | draw | X wins (1.1·10⁸ nodes) | O wins (1.2·10⁹ nodes) | after X 1 (normally O wins): O cannot win | |
-| U 0123478bcf | X does not win (rest running) | X wins (4.3·10⁹ nodes) | running | after X 8 (normally O wins): O cannot win (2.4·10⁹ nodes) | |
+| U 0123478bcf | X does not win (rest running) | X wins (4.3·10⁹ nodes) | O wins (4.5·10¹⁰ nodes) | after X 8 (normally O wins): O cannot win (2.4·10⁹ nodes) | |
 
 Unlimited passes are meaningless: whoever may pass wins even the single wall
 (the other side has to fill the board).
@@ -105,8 +105,9 @@ Unlimited passes are meaningless: whoever may pass wins even the single wall
 What it shows:
 
 1. **Every coupled board is balanced on one tempo.** All the draws (L, T,
-   plus, triangle) turn into a win for whichever side gets a single free
-   pass, for every first move. The single wall is the exception: there O
+   plus, triangle) and the U turn into a win for whichever side gets a
+   single free pass (L, T, plus: for every first move; triangle, U: value
+   of the start position). The single wall is the exception: there O
    gains nothing from a pass, and X wins only from the end columns.
 2. **Every O win is a strict zugzwang win.** If X may pass once, but only
    when every move is directly below an O threat, all of O's wins vanish:
