@@ -110,8 +110,8 @@ What it shows:
    gains nothing from a pass, and X wins only from the end columns.
 2. **Every O win is a strict zugzwang win.** If X may pass once, but only
    when every move is directly below an O threat, all of O's wins vanish:
-   every first move draws (L, T, plus), and the triangle after X 1 is a
-   draw. So O wins in these games only by forcing X to move under an O
+   every first move draws (L, T, plus); the triangle after X 1 and the U
+   after X 8 are draws. So O wins in these games only by forcing X to move under an O
    threat at the very end, never by a tactical double threat. This is now a
    proof over the whole game tree, not a reading of single variations.
 3. The emergency pass does not make X win: X's wins with a free pass use the
