@@ -97,6 +97,7 @@ table key. `run_pass.sh` runs the small boards.
 | T 0123159d | draw | X wins with every first move | O wins against every first move | draw (all) | as normal: 1, 3 draw, 5 lose |
 | plus 4567159d | draw | X wins with every first move | O wins against every first move | draw (all) | O wins against every first move |
 | triangle 012348c69 | draw | X wins (1.1·10⁸ nodes) | O wins (1.2·10⁹ nodes) | after X 1 (normally O wins): O cannot win | |
+| U 0123478bcf | X does not win (rest running) | X wins (4.3·10⁹ nodes) | running | after X 8 (normally O wins): O cannot win (2.4·10⁹ nodes) | |
 
 Unlimited passes are meaningless: whoever may pass wins even the single wall
 (the other side has to fill the board).
