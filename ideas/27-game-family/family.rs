@@ -80,6 +80,12 @@ struct Solver<'a> {
     nodes: u64,
     /// checkpoint: table file, interval in nodes, next save, nodes of earlier runs
     ckpt: Option<(std::path::PathBuf, u64, u64, u64)>,
+    /// passes each side may still make instead of moving (experiment on zugzwang;
+    /// FAMILY_PASS, e.g. X1 = X may pass once)
+    pass: [u32; 2],
+    /// FAMILY_PASS_ZZ=1: a pass is allowed only in zugzwang (every playable
+    /// cell lies directly below an opponent threat)
+    zz_only: bool,
 }
 
 impl<'a> Solver<'a> {
@@ -107,7 +113,7 @@ impl<'a> Solver<'a> {
             return self.search(s2, q);
         }
         let cand = pl & !(tq >> 16);
-        if cand == 0 {
+        if cand == 0 && self.pass[p] == 0 {
             return q == self.attacker;
         }
         if let Some((path, every, next, base)) = &mut self.ckpt {
@@ -120,7 +126,17 @@ impl<'a> Solver<'a> {
             }
         }
         let c = self.g.canon(s);
-        let pos = Pos { stones: [c[0], c[1]], threats: [0, 0], moves: occ.count_ones() };
+        // passes left go into the key as stacks in two columns outside the
+        // board (with the stone count they also fix the side to move)
+        let mut flag = 0u64;
+        let free = !self.g.mask & 0xFFFF;
+        for (k, &n) in self.pass.iter().enumerate() {
+            let col = (0..16).filter(|&c| free >> c & 1 == 1).nth(k).unwrap();
+            for z in 0..n.min(4) {
+                flag |= 1u64 << (col + 16 * z);
+            }
+        }
+        let pos = Pos { stones: [c[0], c[1] | flag], threats: [0, 0], moves: occ.count_ones() };
         let key = self.tt.key(&pos);
         if let Some(r) = self.tt.get(key) {
             return r;
@@ -144,10 +160,25 @@ impl<'a> Solver<'a> {
                 break;
             }
         }
+        if r != want && self.pass[p] > 0 && (!self.zz_only || cand == 0) {
+            self.pass[p] -= 1;
+            if self.search(s, q) == want {
+                r = want;
+            }
+            self.pass[p] += 1;
+        }
         let w = 64 - (self.nodes - start).leading_zeros();
         self.tt.put(key, r, w);
         r
     }
+}
+
+/// FAMILY_PASS, e.g. "X1" or "X1O2": how often each side may pass instead
+/// of moving (at most 4 each). Default: no passes, the normal game.
+fn pass_rule() -> [u32; 2] {
+    let v = std::env::var("FAMILY_PASS").unwrap_or_default();
+    let n = |c: char| v.find(c).map(|i| v[i + 1..].chars().next().and_then(|d| d.to_digit(10)).unwrap_or(1).min(4)).unwrap_or(0);
+    [n('X'), n('O')]
 }
 
 fn result(g: &Game, s: [u64; 2], p: usize, mb: usize) -> (&'static str, u64) {
@@ -155,7 +186,7 @@ fn result(g: &Game, s: [u64; 2], p: usize, mb: usize) -> (&'static str, u64) {
     for attacker in [0, 1] {
         let mut tt = NormTT::new(mb << 20, KeyMode::Plain);
         tt.sym_max = 0;
-        let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: None };
+        let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: None, pass: pass_rule(), zz_only: std::env::var("FAMILY_PASS_ZZ").is_ok_and(|v| v == "1") };
         let r = sv.search(s, p);
         nodes += sv.nodes;
         if r {
@@ -280,7 +311,7 @@ fn prove(g: &Game, s: [u64; 2], p: usize, a: &str, mb: usize) {
         }
     }
     let every = std::env::var("FAMILY_EVERY").ok().and_then(|x| x.parse().ok()).unwrap_or(1u64 << 32);
-    let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: ckpt.map(|c| (c, every, every, before)) };
+    let mut sv = Solver { g, tt, attacker, nodes: 0, ckpt: ckpt.map(|c| (c, every, every, before)), pass: pass_rule(), zz_only: std::env::var("FAMILY_PASS_ZZ").is_ok_and(|v| v == "1") };
     let t = std::time::Instant::now();
     let r = sv.search(s, p);
     println!(
