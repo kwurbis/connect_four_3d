@@ -26,7 +26,7 @@ use c43d::ntt::{KeyMode, NormTT};
 use c43d::rng::Rng;
 use c43d::solver::{claimeven_refutes, es_flat_refutes, odd_threat2_wins, odd_threat_wins, pairing2_refutes, pairing_ae_refutes, pairing_refutes, two_odd_threats_wins};
 use family::{Game, Solver};
-use c43d::board::{has_line, rep};
+use c43d::board::rep;
 
 const ODD_LAYERS: u64 = 0xFFFF_0000_FFFF_0000;
 
@@ -41,16 +41,16 @@ fn pairing_guard(pos: &Pos) -> u64 {
 
 /// Filler colouring of the cells outside `mask`: every line that is not
 /// entirely inside `mask` gets cells of both colours. WalkSAT with restarts.
-fn filler(mask: u64, rng: &mut Rng) -> (u64, u64) {
+fn filler(mask: u64, rng: &mut Rng) -> Option<(u64, u64)> {
     let outside = !mask;
     let edges: Vec<u64> = geo().lines.iter().map(|&l| l & outside).filter(|&f| f != 0).collect();
     assert!(edges.iter().all(|f| f.count_ones() >= 2), "a line has a single cell outside the board");
-    loop {
+    for _ in 0..20 {
         let mut x = rng.next() & outside;
         for _ in 0..100_000 {
             let bad: Vec<u64> = edges.iter().copied().filter(|&f| f & x == 0 || f & !x == 0).collect();
             if bad.is_empty() {
-                return (x, outside & !x);
+                return Some((x, outside & !x));
             }
             let f = bad[rng.below(bad.len() as u64) as usize];
             let cells: Vec<usize> = (0..64).filter(|&i| f >> i & 1 == 1).collect();
@@ -58,6 +58,7 @@ fn filler(mask: u64, rng: &mut Rng) -> (u64, u64) {
             x ^= 1 << i;
         }
     }
+    None
 }
 
 /// Tactical random play on the family board up to `k` stones. None if the
@@ -127,7 +128,12 @@ fn main() {
     let seed: u64 = a.get(5).and_then(|x| x.parse().ok()).unwrap_or(1);
     let g = Game::new(&cols);
     let mut rng = Rng::new(seed);
-    let (fx, fo) = filler(g.mask, &mut rng);
+    // two-coloured filler (all outside lines dead for both sides) if one
+    // exists; for T, triangle and U none does (exact search), and the rules
+    // that look at the lines of both sides are skipped there
+    let two = filler(g.mask, &mut rng);
+    let out = !g.mask;
+    let fam_line = |b: u64| g.lines.iter().any(|&l| l & b == l);
     let mut solvers: Vec<Solver> = (0..2)
         .map(|attacker| {
             let mut tt = NormTT::new(mb << 20, KeyMode::Plain);
@@ -135,7 +141,7 @@ fn main() {
             Solver { g: &g, tt, attacker, nodes: 0, ckpt: None, pass: [0, 0], zz_only: false }
         })
         .collect();
-    println!("# columns {} ({} cells, {} lines), filler x={fx:016x} o={fo:016x}", a[1], g.mask.count_ones(), g.lines.len());
+    println!("# columns {} ({} cells, {} lines), two-coloured filler: {:?}", a[1], g.mask.count_ones(), g.lines.len(), two.map(|(x, o)| format!("x={x:016x} o={o:016x}")));
     println!("# pos <k> <x> <o> <value> <rules fired> <zlaw>");
     for &k in &ks {
         let p = (k & 1) as usize;
@@ -149,7 +155,9 @@ fn main() {
         let t = std::time::Instant::now();
         let mut n = 0;
         let mut seen = std::collections::HashSet::new();
-        while n < per_k {
+        let mut tries = 0u64;
+        while n < per_k && tries < 2000 * per_k as u64 {
+            tries += 1;
             let Some(s) = playout(&g, k, &mut rng) else { continue };
             if !seen.insert(g.canon(s)) {
                 continue;
@@ -159,32 +167,41 @@ fn main() {
             let ow = !xw && solvers[1].search(s, p);
             let v = if xw { 0 } else if ow { 2 } else { 1 };
             val[v] += 1;
-            let pos = Pos::from_stones(s[0] | fx, s[1] | fo);
-            assert_eq!(pos.side(), p);
             let occ = s[0] | s[1];
-            assert_eq!(pos.threats[0] & g.mask, g.threats(s[0], s[1]) & !occ, "filler changes threats");
-            assert_eq!(pos.threats[1] & g.mask, g.threats(s[1], s[0]) & !occ, "filler changes threats");
+            let th = [g.threats(s[0], s[1]) & !occ, g.threats(s[1], s[0]) & !occ];
+            let mv = occ.count_ones() + out.count_ones();
+            // outside filled with O: X's lines are exactly the family's
+            let pox = Pos { stones: [s[0], s[1] | out], threats: th, moves: mv };
+            // outside filled with X: O's lines are exactly the family's
+            let pxo = Pos { stones: [s[0] | out, s[1]], threats: th, moves: mv };
+            let p2 = two.map(|(fx, fo)| {
+                let q = Pos::from_stones(s[0] | fx, s[1] | fo);
+                assert_eq!(q.threats, th, "filler changes threats");
+                q
+            });
+            assert_eq!(pox.side(), p);
+            let both = |f: &dyn Fn(&Pos) -> bool| p2.as_ref().is_some_and(f);
             let r: [bool; RULES.len()] = if p == 0 {
                 [
-                    claimeven_refutes(&pos, 0),
-                    pairing_refutes(&pos, 0),
-                    pairing_ae_refutes(&pos, 0),
-                    pairing2_refutes(&pos, 0, 2),
-                    allis::defender_holds(&pos),
-                    es_flat_refutes(&pos, 0),
+                    claimeven_refutes(&pox, 0),
+                    pairing_refutes(&pox, 0),
+                    both(&|q| pairing_ae_refutes(q, 0)),
+                    pairing2_refutes(&pox, 0, 2),
+                    both(&|q| allis::defender_holds(q)),
+                    es_flat_refutes(&pox, 0),
                     false, false, false, false, false,
-                    claimeven_refutes(&pos, 0) && has_line(pos.stones[1] | (!pos.occ() & ODD_LAYERS)),
-                    pairing_refutes(&pos, 0) && has_line(pos.stones[1] | pairing_guard(&pos)),
+                    claimeven_refutes(&pox, 0) && fam_line(s[1] | (!occ & g.mask & ODD_LAYERS)),
+                    pairing_refutes(&pox, 0) && fam_line(s[1] | (pairing_guard(&pox) & g.mask)),
                 ]
             } else {
                 [
                     false, false, false, false, false,
-                    es_flat_refutes(&pos, 0),
-                    odd_threat_wins(&pos),
-                    odd_threat2_wins(&pos, false),
-                    odd_threat2_wins(&pos, true),
-                    two_odd_threats_wins(&pos),
-                    allis::odd_threat_holds(&pos),
+                    es_flat_refutes(&pox, 0),
+                    odd_threat_wins(&pxo),
+                    odd_threat2_wins(&pxo, false),
+                    both(&|q| odd_threat2_wins(q, true)),
+                    both(&|q| two_odd_threats_wins(q)),
+                    both(&|q| allis::odd_threat_holds(q)),
                     false, false,
                 ]
             };
@@ -208,7 +225,7 @@ fn main() {
             if r[6..11].iter().any(|&f| f) && xw {
                 any[1] += 1;
             }
-            let z = if p == 0 { c43d::zlaw::predict_x_wins(&pos) } else { None };
+            let z = if p == 0 { c43d::zlaw::predict_x_wins(&pox) } else { None };
             if let Some(zx) = z {
                 zl[zx as usize][xw as usize] += 1;
             }
