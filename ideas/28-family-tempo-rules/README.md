@@ -192,5 +192,6 @@ columns, so at most 105 pairings.
 * pairs-O is new. The main solver has no O-win rule at all, and it needs
   "can O win?" searches too, because strategy stealing fails (idea 5).
 
-Still open: early O wins, below about 12 stones. There X is not yet refuted
-by any pairing strategy, although O wins in the end.
+Still open: early O wins, below about 12 stones. There X is often already
+refuted (up to 78 % on L), but no fixed pairing strategy guarantees O a
+complete line, although O wins in the end.
