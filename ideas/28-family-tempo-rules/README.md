@@ -4,6 +4,9 @@ Status: **in progress.** Steps 1 and 2 are done. Step 3 has a first new
 rule (column pairs for O), sound on all data. Step 4: in the family solver
 it cuts the nodes 2.5–2.7x and decided the U-shape (draw); in the main
 solver it cuts the nodes of "can O win?" searches 1.3–1.6x.
+Open: early O wins. "O cannot win" has no pairing rule (parity, see A);
+early O wins lie 6–8 O moves before any rule (B), so a new rule (C, D) is
+needed.
 
 ## Why
 
@@ -286,3 +289,75 @@ table per position; `out/bench_main.txt`):
 * The gain is smaller than in the family solver (2.5x), because the main
   solver has more rules and its "can O win?" searches have other
   bottlenecks (X's threats on the full board).
+
+## Open points: early O wins
+
+Below about 12 stones the rules see almost no O win. The reason: under
+the fixed column-pair strategy X gets every empty cell on layers 1 and 3.
+Early on whole rows are still empty there, so X would have a line and the
+rule fails. In the real game O first breaks these rows with its own stones
+and only then switches to the follow-up. No rule sees these first O moves.
+
+### A. "O cannot win" as a rule: not possible in this form
+
+The idea was to give the family solver the pairing rule from O's side as
+well. That does not work, and the main solver does not have it either:
+`pairing_refutes`, `pairing2_refutes` and `pairing_ae_refutes` fire only for
+attacker X. The reason is parity. Both boards have an even number of
+cells. With O to move an odd number of stones lies, so the number of empty
+cells is odd. A follow-up strategy for X answers every O move inside a
+fixed pair; with an odd count one cell stays unpaired. When O plays it, X
+has to open a pair itself, and in a vertical pair O then gets the upper
+cell. So the zugzwang control belongs to O. X can take it back only with an
+odd threat, and then the existing odd-threat rule already proves an X win,
+not a draw. A draw in which O cannot win therefore has no static proof so
+far. This explains why the "can O win?" proof of the U after X 0 was the
+hardest case: almost every branch has to be searched to the end.
+
+### B. How far is an early O win from a rule? (`depth.rs`)
+
+For every O win with X to move: the smallest d such that O forces, within
+d O moves and against every X reply, a win or a position where a static
+O-win rule holds (column pairs, claimeven-O, pairing-O). L, T, plus (28
+cells), positions of step 1 with up to 15 stones:
+
+| board | stones | O wins | d ≤ 2 | d = 3–5 | d = 6–8 | d > 8 | rule takes over at (median stones) |
+|---|---|---|---|---|---|---|---|
+| L | 4–7 | 84 | 1 % | 11 % | 48 % | 40 % | 22 |
+| L | 8–11 | 214 | 23 % | 24 % | 37 % | 16 % | 20 |
+| L | 12–15 | 190 | 52 % | 29 % | 19 % | 0 % | 18 |
+| T | 4–7 | 90 | 14 % | 4 % | 43 % | 38 % | 21 |
+| T | 8–11 | 208 | 33 % | 20 % | 33 % | 14 % | 18 |
+| T | 12–15 | 226 | 64 % | 18 % | 18 % | 0 % | 14 |
+| plus | 4–7 | 112 | 21 % | 3 % | 32 % | 45 % | 18 |
+| plus | 8–11 | 206 | 40 % | 19 % | 26 % | 15 % | 16 |
+| plus | 12–15 | 212 | 73 % | 15 % | 12 % | 0 % | 14 |
+
+(The median counts only positions with d ≤ 8; "d > 8" takes over at 22
+stones or later.)
+
+* Early O wins are far from the rules: from 4–7 stones, 77–88 % need 6 or
+  more O moves, and the rule takes over at about 18–22 of 28 stones, i.e.
+  at two thirds to four fifths of the board.
+* So better move ordering for O does not close the gap. O's win is a long
+  manoeuvre, not a short step into a known pattern. A new rule (C or D) is
+  needed.
+* The distribution is split: a share of the positions is settled at once
+  (d ≤ 2), the rest only near the end. The more central the coupling
+  (plus > T > L), the earlier the rules take over.
+
+### C. More flexible pairs (after Allis)
+
+Allow O more kinds of pairs than "directly above" and "partner column",
+e.g. two cells that are both playable now (Allis' baseinverse): if X plays
+one, O takes the other. Conditions as before: every X line contains both
+cells of some pair, and O surely completes a line. Then O can break X's
+rows on layers 1 and 3 and the rule stays static. Test on the 32,100
+positions of step 1: never wrong, and earlier than column pairs.
+
+### D. A rule for the top layer
+
+Roughly: O can break X's rows on layers 1 and 3 in a few moves without
+losing the tempo; after that the fixed strategy applies. No simple sound
+form is known yet. B suggests that the number of breaking moves is large
+(6–8 O moves), so D would have to describe a long phase.
