@@ -2,8 +2,8 @@
 
 Status: **in progress.** Steps 1 and 2 are done. Step 3 has a first new
 rule (column pairs for O), sound on all data. Step 4: in the family solver
-it cuts the nodes 2.5–2.7x with unchanged values; the main solver is
-still open.
+it cuts the nodes 2.5–2.7x and decided the U-shape (draw); in the main
+solver it cuts the nodes of "can O win?" searches 1.3–1.6x.
 
 ## Why
 
@@ -250,3 +250,39 @@ U-shape is a draw.** The run with rules finished after 2.3·10¹⁰ nodes
 3 days) and was stopped. The two numbers are not a clean factor: the rule
 run profited from the rule-free table. But the rules decided the one case
 that search alone did not finish.
+
+## Step 4b: the column-pair rule in the main solver (`--pairs-o`)
+
+`Config::pairs_o` (CLI `--pairs-o`, off by default) applies
+`solver::pairs_o_wins` at X-to-move nodes inside the rule window: "O wins".
+It is used for both attackers; for attacker X it means "X does not win".
+
+Soundness (`cargo test --release --lib pairs_o_is_sound`):
+
+* on 346 random positions where the rule fires, a plain search confirms
+  O's win;
+* on 400 positions, the values for both attackers are the same with and
+  without the rule, while the rule fires 2.1 million times inside the
+  searches.
+
+Benchmark (`bench_main`; random positions, all other rules on, fresh 64 MB
+table per position; `out/bench_main.txt`):
+
+| stones | attacker | positions | nodes without | nodes with | factor | time without → with |
+|---|---|---|---|---|---|---|
+| 40 | O | 100 | 1.13·10⁵ | 8.08·10⁴ | 1.40x | 0.2 → 0.2 s |
+| 36 | O | 100 | 1.77·10⁶ | 1.14·10⁶ | 1.55x | 0.5 → 0.5 s |
+| 32 | O | 100 | 1.63·10⁷ | 1.17·10⁷ | 1.40x | 2.6 → 2.7 s |
+| 28 | O | 100 | 4.97·10⁸ | 3.83·10⁸ | 1.30x | 90.5 → 76.9 s |
+| 24 | O | 40 | 7.53·10⁸ | 4.78·10⁸ | 1.57x | 143 → 100 s |
+| 24–40 | X | 40–100 | unchanged | unchanged | 1.00x | unchanged (± 3 %) |
+
+* Attacker O: 1.3–1.6x fewer nodes. Time falls by up to 1.4x with fewer
+  stones, where the nodes are expensive; with many stones the cost of the
+  rule eats the gain.
+* Attacker X: the rule never fires before the pairing rule, which already
+  refutes X in these positions (pairs-O implies pairs-noX, and zipping
+  covers that).
+* The gain is smaller than in the family solver (2.5x), because the main
+  solver has more rules and its "can O win?" searches have other
+  bottlenecks (X's threats on the full board).
