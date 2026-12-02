@@ -162,3 +162,7 @@ path = "ideas/28-family-tempo-rules/gap.rs"
 [[example]]
 name = "explore"
 path = "ideas/28-family-tempo-rules/explore.rs"
+
+[[example]]
+name = "pairs"
+path = "ideas/28-family-tempo-rules/pairs.rs"

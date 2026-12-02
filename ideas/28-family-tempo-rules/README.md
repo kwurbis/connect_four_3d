@@ -1,6 +1,8 @@
 # Idea 28 — Tempo rules tested on the game family
 
-Status: **planned, not started.**
+Status: **in progress.** Steps 1 and 2 are done for L, T and plus; triangle
+and U are running for few stones. Step 3 has a first new rule (column pairs
+for O), which is sound on all data.
 
 ## Why
 
@@ -71,3 +73,124 @@ where exactly the tempo is won or lost, on boards whose values are known.
 
 Success means a sound rule that cuts the nodes on family boards by a large
 factor and carries over to the main solver.
+
+## Step 1: coverage of the existing rules (`coverage.rs`, `summarize.py`)
+
+Data: tactical random play (win, block, never below an opponent threat,
+otherwise random weighted by move score) up to k stones, quiet positions
+only (no playable threat), 300 distinct positions per k. The exact value
+comes from the family solver.
+
+Embedding: the main solver's rules know only the full board. The family
+position is put into it and the other columns are filled completely, so
+parity and playability do not change.
+
+* A rule that looks only at X's lines (claimeven, pairing, pairing2,
+  es-flat) gets the outside filled with O stones. Then X's lines are
+  exactly the family's.
+* A rule that looks only at O's lines (oddthreat, oddthreat2 without ae)
+  gets X stones there.
+* Rules that look at both sides (pairing+ae, Allis, oddthreat2+xae,
+  two-odd) need a filling in which every outside line holds both colours.
+  Such a filling exists for the wall, L and plus. For T, triangle and U an
+  exact search shows that none exists, so these rules are skipped there.
+* O-win rules: "claimeven-O" and "pairing-O". X is refuted by
+  claimeven/pairing and O has a complete family line in its stones plus the
+  cells it surely gets (the upper cell of each follow-up pair).
+
+**Soundness:** no rule claimed a wrong value on any of about 30,000
+positions (L, T, plus: 5,700 each; triangle, U: more than 5,000 each).
+
+Share of positions settled (X to move: "X cannot win" among the non-X-wins
+and "O wins" among the O wins; O to move: "X wins" among the X wins):
+
+| board | stones | X cannot win | O wins | X wins |
+|---|---|---|---|---|
+| L | 6–9 | 77 % | 2 % | 0 % |
+| L | 14–17 | 87 % | 33 % | 23 % |
+| L | 22–24 | 100 % | 81 % | 60 % |
+| plus | 6–9 | 73 % | 7 % | 0 % |
+| plus | 14–17 | 92 % | 48 % | 34 % |
+| T | 6–9 | 15 % | 7 % | 0 % |
+| T | 14–17 | 70 % | 36 % | 33 % |
+| T | 22–24 | 95 % | 77 % | 63 % |
+| triangle | 14–17 | 32 % | 13 % | 8 % |
+| triangle | 22–25 | 67 % | 42 % | 34 % |
+| triangle | 30–32 | 92 % | 77 % | 78 % |
+| U | 20–23 | 47 % | 24 % | 13 % |
+| U | 28–31 | 81 % | 65 % | 36 % |
+
+The rules handle defence well: "X cannot win" is often seen early. Wins are
+seen only late, and O wins early almost never. The more strongly a board is
+coupled (T, triangle, U), the later even the defence is seen.
+
+## Step 2: where the tempo comes from (`gap.rs`, `explore.rs`)
+
+For every win the loser gets one pass: either at any time ("free pass"),
+or only in zugzwang. Counts on L, T and plus together:
+
+| winner | stones | wins | survive a free pass | winner has no threat yet |
+|---|---|---|---|---|
+| O | ≤ 11 | 914 | 0 | 777 (85 %) |
+| O | 12–19 | 1,259 | 49 (4 %) | 454 (36 %) |
+| O | ≥ 20 | 838 | 69 (8 %) | 77 (9 %) |
+| X | ≤ 11 | 88 | 24 (27 %) | 34 (39 %) |
+| X | 12–19 | 596 | 227 (38 %) | 58 (10 %) |
+| X | ≥ 20 | 344 | 89 (26 %) | 0 |
+
+1. **O wins are one-tempo wins.** Up to 11 stones not a single O win
+   survives one free pass for X. Later, 92–96 % do not.
+2. **Early O wins have no threat yet.** Up to 11 stones, O has no threat in
+   85 % of its wins. The zugzwang law of idea 26 counts existing threats
+   only, so it cannot see these wins.
+3. **X wins are more robust.** A quarter to two fifths of them survive a
+   free pass for O.
+4. **Mechanism** (principal variations, `explore.rs`): in early O wins, O
+   gets the whole top layer. X has to move first in every column pair, so O
+   takes the last cell of every column. O wins with a horizontal line on
+   layer 4. The old O-win rule sees this only when every column already
+   has even height.
+
+## Step 3: the column-pair rule for O (`pairs.rs`)
+
+X to move. The number of columns of odd height is even, 2k. O pairs them
+up and plays this strategy:
+
+* X plays in a column of even height (on layer 1 or 3): O plays directly
+  above (follow-up).
+* X plays in an odd column A (on layer 2 or 4): O plays the next cell of
+  A's partner B (also on layer 2 or 4). From then on A and B have even
+  height, and the follow-up covers them.
+
+So X gets the free cells on layers 1 and 3 plus exactly one of the two
+next cells of each pair. O gets all other free cells on layers 2 and 4.
+
+* **pairs-noX:** if no X line fits in X's cells for any choice of X, X
+  cannot win.
+* **pairs-O:** if moreover O has a complete line in its cells for every
+  choice, O wins. The board fills up, O's line with it, and X never
+  completes a line.
+
+The best pairing is tried for each claim; the board has at most 8 odd
+columns, so at most 105 pairings.
+
+| board | stones | O wins seen, old rules | with pairs-O |
+|---|---|---|---|
+| L | 12–15 | 22 % | 36 % |
+| L | 16–19 | 47 % | 62 % |
+| T | 12–15 | 28 % | 47 % |
+| T | 16–19 | 51 % | 69 % |
+| plus | 12–15 | 33 % | 55 % |
+| triangle | 16–19 | 22 % | 32 % |
+| triangle | 20–23 | 37 % | 50 % |
+| U | 16–19 | 8 % | 15 % |
+| U | 20–23 | 24 % | 35 % |
+
+* No wrong claim on any board.
+* pairs-noX adds nothing: the zipping inside the existing pairing rule
+  already covers it.
+* pairs-O is new. The main solver has no O-win rule at all, and it needs
+  "can O win?" searches too, because strategy stealing fails (idea 5).
+
+Still open: early O wins, below about 12 stones. There X is not yet refuted
+by any pairing strategy, although O wins in the end.
