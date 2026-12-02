@@ -166,3 +166,7 @@ path = "ideas/28-family-tempo-rules/explore.rs"
 [[example]]
 name = "pairs"
 path = "ideas/28-family-tempo-rules/pairs.rs"
+
+[[example]]
+name = "bench_main"
+path = "ideas/28-family-tempo-rules/bench_main.rs"

@@ -156,11 +156,13 @@ pub struct Config {
     pub pat_rules_all: bool,
     /// Do not probe/store the TT with this many stones or more.
     pub tt_max_moves: u32,
+    /// Use the column-pair rule for O wins (idea 28, see `pairs_o_wins`).
+    pub pairs_o: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false }
     }
 }
 
@@ -176,6 +178,8 @@ pub struct Stats {
     /// attacker-to-move nodes refuted statically by the pairing rule
     pub pairing_hits: u64,
     pub oddthreat_hits: u64,
+    /// nodes settled by the column-pair rule for O (idea 28)
+    pub pairs_o_hits: u64,
     pub allis_hits: u64,
     pub etc_hits: u64,
     /// nodes per number of stones on the board
@@ -505,6 +509,86 @@ pub fn claimeven_refutes(pos: &Pos, attacker: usize) -> bool {
     }
     const EVEN_LAYERS: u64 = 0x0000_FFFF_0000_FFFF;
     !has_line(pos.stones[attacker] | (!occ & EVEN_LAYERS))
+}
+
+/// Column-pair rule for O wins (idea 28). X to move; the 2k columns of odd
+/// height are paired up by O. O answers X in an even column directly above
+/// (follow-up), and X in an odd column A in the next cell of A's partner B;
+/// afterwards both have even height. So X gets the empty cells on z = 0, 2
+/// plus one of the two next cells of each pair, O all other empty cells
+/// (z = 1, 3). If for some pairing no X line fits in X's cells, whatever X
+/// chooses, and O has a complete line in its cells, whatever X chooses, then
+/// O wins: X never completes a line and O's line fills up with the board.
+/// At most 8 odd columns (105 pairings).
+pub fn pairs_o_wins(pos: &Pos) -> bool {
+    const LOW: u64 = 0x0000_FFFF_0000_FFFF;
+    const HIGH: u64 = !LOW;
+    if pos.side() != 0 {
+        return false;
+    }
+    let occ = pos.occ();
+    let empty = !occ;
+    let bo = pos.stones[1] | (empty & HIGH);
+    let bx = pos.stones[0] | (empty & LOW);
+    if !has_line(bo) || has_line(bx) {
+        return false;
+    }
+    let odd = (occ ^ (occ >> 16) ^ (occ >> 32) ^ (occ >> 48)) & 0xFFFF;
+    let k2 = odd.count_ones();
+    if k2 > 8 {
+        return false;
+    }
+    // next free cells of the odd columns (on z = 1 or 3, inside bo)
+    let next = pos.playable() & rep(odd);
+    // X lines that some choice could complete: the part outside bx lies in
+    // `next`; O lines inside bo: only their part in `next` can be taken away
+    let mut xneed = [0u64; 76];
+    let mut nx = 0;
+    let mut oneed = [0u64; 76];
+    let mut no = 0;
+    // O has a line that X can never touch: only X must be shut out
+    let mut o_always = false;
+    for &l in &geo().lines {
+        if l & !(bx | next) == 0 {
+            xneed[nx] = l & next;
+            nx += 1;
+        }
+        if l & !bo == 0 {
+            o_always |= l & next == 0;
+            oneed[no] = l & next;
+            no += 1;
+        }
+    }
+    let mut pairs = [(0u64, 0u64); 4];
+    pairs_rec(next, &mut pairs, 0, &xneed[..nx], if o_always { &[] } else { &oneed[..no] })
+}
+
+fn pairs_rec(rem: u64, pairs: &mut [(u64, u64); 4], k: usize, xneed: &[u64], oneed: &[u64]) -> bool {
+    if rem == 0 {
+        let m = &pairs[..k];
+        // every X line needs both cells of some pair
+        if !xneed.iter().all(|&n| m.iter().any(|&(a, b)| n & a != 0 && n & b != 0)) {
+            return false;
+        }
+        if oneed.is_empty() {
+            return true;
+        }
+        return (0..1u32 << k).all(|c| {
+            let xc = m.iter().enumerate().fold(0, |acc, (i, &(a, b))| acc | if c >> i & 1 == 0 { a } else { b });
+            oneed.iter().any(|&n| n & xc == 0)
+        });
+    }
+    let a = rem & rem.wrapping_neg();
+    let mut r = rem & !a;
+    while r != 0 {
+        let b = r & r.wrapping_neg();
+        r &= r - 1;
+        pairs[k] = (a, b);
+        if pairs_rec(rem & !a & !b, pairs, k + 1, xneed, oneed) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Sound Erdős–Selfridge test under gravity ("flat" case). Let R be the
@@ -1531,6 +1615,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
             return a == 0;
         }
+        if rules && self.cfg.pairs_o && me == 0 && pairs_o_wins(pos) {
+            self.stats.pairs_o_hits += 1;
+            // O wins; the rule reads the occupancy and the O stones
+            self.expl = pos.stones[1];
+            if let Some(pt) = ptab.filter(|_| self.cfg.pat_leaves) {
+                pt.put(pos.occ(), a == 1, self.expl);
+            }
+            return a == 1;
+        }
         if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
             self.stats.allis_hits += 1;
             self.expl = pos.stones[0];
@@ -2153,4 +2246,38 @@ mod twothreats_tests {
         eprintln!("two-odd-threats claims {claims}, not seen by rule 5 + aftereven: {new_claims}");
         assert!(claims > 0);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn pairs_o_is_sound() {
+    use crate::ntt::{KeyMode, NormTT};
+    let mut rng = crate::rng::Rng::new(28);
+    let (mut fired, mut hits) = (0, 0);
+    // direct check: wherever the rule fires, a plain search confirms O's win
+    for i in 0..20_000 {
+        let p = crate::positions::random_position(&mut rng, 24 + 2 * (i % 14) as u32);
+        if p.side() == 0 && pairs_o_wins(&p) {
+            fired += 1;
+            let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+            assert!(Solver::new(&tt, Config { attacker: 1, ..Default::default() }).solve(&p).unwrap(), "pairs-O wrong\n{}", p.to_string_board());
+        }
+    }
+    // inside the search: values unchanged for both attackers
+    for i in 0..400 {
+        let p = crate::positions::random_position(&mut rng, 28 + 2 * (i % 11) as u32);
+        for attacker in 0..2 {
+            let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+            let run = |pairs_o: bool| {
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                let mut s = Solver::new(&tt, Config { pairs_o, ..cfg });
+                (s.solve(&p), s.stats.pairs_o_hits)
+            };
+            let (v, h) = run(true);
+            assert_eq!(v, run(false).0, "attacker {attacker}\n{}", p.to_string_board());
+            hits += h;
+        }
+    }
+    eprintln!("pairs-O fired at {fired} roots, {hits} hits inside searches");
+    assert!(fired > 50 && hits > 1000, "{fired} {hits}");
 }

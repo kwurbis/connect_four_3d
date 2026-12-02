@@ -106,7 +106,7 @@ fn make_table(a: &Args, mb: usize) -> Box<dyn c43d::solver::Table> {
 }
 
 fn config(a: &Args, attacker: usize) -> Config {
-    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), defender_limit: a.get("defender-limit", 0), prefetch: !a.flag("no-prefetch"), killer: a.flag("killer"), vcf: a.get("vcf", 0), vcf_min: a.get("vcf-min", 0), vcf_or: a.get("vcf-or", 0), vcf_sib: a.flag("vcf-sib"), pat_leaves: a.flag("pattern-leaves"), pat_rules_all: a.flag("pattern-rules-all"), pat_max: a.get("pattern-max", 64), zlaw_order: a.get("zlaw-order", 0), zlaw_min: a.get("zlaw-min", 36), ..Default::default() }
+    Config { attacker, claimeven: a.flag("claimeven"), pairing: a.flag("pairing"), oddthreat: a.flag("oddthreat"), parity_order: a.flag("parity"), pairing2: a.get("pairing2", 0), tt_max_moves: a.get("tt-max", 64), aftereven: a.flag("aftereven"), es: a.flag("es"), maker_breaker: a.flag("maker-breaker"), oddthreat2: a.flag("oddthreat2"), xae: a.flag("xae"), pass_prune: a.flag("passes"), twothreats: a.flag("twothreats"), probe_moves: a.get("probe", 0), probe_budget: a.get("probe-budget", 4096), allis_max_moves: a.get("allis", 0), etc_max_moves: a.get("etc", 0), rules_max_moves: a.get("rules-max", 64), rules_min_moves: a.get("rules-min", 0), policy: a.flag("policy"), defender_limit: a.get("defender-limit", 0), prefetch: !a.flag("no-prefetch"), killer: a.flag("killer"), vcf: a.get("vcf", 0), vcf_min: a.get("vcf-min", 0), vcf_or: a.get("vcf-or", 0), vcf_sib: a.flag("vcf-sib"), pat_leaves: a.flag("pattern-leaves"), pat_rules_all: a.flag("pattern-rules-all"), pat_max: a.get("pattern-max", 64), zlaw_order: a.get("zlaw-order", 0), zlaw_min: a.get("zlaw-min", 36), pairs_o: a.flag("pairs-o"), ..Default::default() }
 }
 
 fn bench(a: &Args) {
@@ -149,7 +149,7 @@ fn bench(a: &Args) {
             st.tt_hits as f64 / st.tt_queries.max(1) as f64
         );
         if a.flag("verbose") {
-            eprintln!("  oddthreat hits {}  es hits {}  allis hits {}  etc hits {}", st.oddthreat_hits, st.es_hits, st.allis_hits, st.etc_hits);
+            eprintln!("  oddthreat hits {}  pairs-o hits {}  es hits {}  allis hits {}  etc hits {}", st.oddthreat_hits, st.pairs_o_hits, st.es_hits, st.allis_hits, st.etc_hits);
             eprintln!("  pairing hits {}  attacker fail-node work histogram (log2): {:?}", st.pairing_hits, &st.fail_work[..32]);
             eprintln!("  vcf searches {}  found {}  defender moves refuted {}", st.vcf[0], st.vcf[1], st.vcf[2]);
             for k in 0..2 {
