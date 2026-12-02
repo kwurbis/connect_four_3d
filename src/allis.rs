@@ -132,6 +132,12 @@ pub fn solutions(pos: &Pos, d: usize) -> (Vec<Solution>, u128) {
 /// Rule instances for the controller `d`, using no squares of `excluded`
 /// (they are treated as unavailable). Problems: groups of the opponent.
 pub fn solutions_excluding(pos: &Pos, d: usize, excluded: u64) -> (Vec<Solution>, u128) {
+    solutions_impl(pos, d, excluded, false)
+}
+
+/// `keep_ae`: keep every Aftereven, even one that refutes no attacker group
+/// (for `controller_wins`).
+fn solutions_impl(pos: &Pos, d: usize, excluded: u64, keep_ae: bool) -> (Vec<Solution>, u128) {
     let g = geo();
     let a = d ^ 1;
     let occ = pos.occ() | excluded;
@@ -146,7 +152,7 @@ pub fn solutions_excluding(pos: &Pos, d: usize, excluded: u64) -> (Vec<Solution>
     }
     let mut sols: Vec<Solution> = Vec::new();
     let push = |s: Solution, sols: &mut Vec<Solution>| {
-        if s.solves & problems != 0 {
+        if s.solves & problems != 0 || (keep_ae && s.kind == Kind::Aftereven) {
             let mut s = s;
             s.solves &= problems;
             sols.push(s);
@@ -345,6 +351,29 @@ pub fn defender_holds(pos: &Pos) -> bool {
     solve_cover(sols, problems, pos, 0)
 }
 
+/// Does the controller (the player not to move, even number of empty cells)
+/// win? Idea 28: a compatible set of rule instances refutes every attacker
+/// group and contains an Aftereven. Under the controller's strategy the
+/// attacker completes no group, the board fills up, and the controller gets
+/// the Claimeven upper squares of the Aftereven, i.e. its whole group.
+pub fn controller_wins(pos: &Pos) -> bool {
+    if pos.moves % 2 != 0 {
+        return false;
+    }
+    let d = pos.side() ^ 1;
+    let (mut sols, problems) = solutions_impl(pos, d, 0, true);
+    // pseudo problem 76: "some Aftereven is chosen"
+    const AE: u128 = 1 << 76;
+    let mut any = false;
+    for x in sols.iter_mut() {
+        if x.kind == Kind::Aftereven {
+            x.solves |= AE;
+            any = true;
+        }
+    }
+    any && solve_cover(sols, problems | AE, pos, 0)
+}
+
 /// Allis §8.2 adapted: O to move, X has an odd threat at (c, 2) in a column
 /// holding exactly one stone. X controls the Zugzwang on the rest of the
 /// board (the column keeps three squares in reserve). O never gets (c, 2) or
@@ -390,7 +419,8 @@ fn solve_cover(sols: Vec<Solution>, problems: u128, pos: &Pos, excluded: u64) ->
     let n = sols.len();
     let words = n.div_ceil(64);
     // per problem: bitset of the solutions refuting it
-    let mut prob_sols = vec![0u64; 76 * words];
+    // 76 lines plus the pseudo problem of `controller_wins`
+    let mut prob_sols = vec![0u64; 77 * words];
     for (k, sol) in sols.iter().enumerate() {
         let mut m = sol.solves;
         while m != 0 {

@@ -353,14 +353,47 @@ sample.)
   (d ≤ 2), the rest only near the end. The more central the coupling
   (plus > T > L), the earlier the rules take over.
 
-### C. More flexible pairs (after Allis)
+### C. More flexible pairs: done, two variants (`zip.rs`)
 
-Allow O more kinds of pairs than "directly above" and "partner column",
-e.g. two cells that are both playable now (Allis' baseinverse): if X plays
-one, O takes the other. Conditions as before: every X line contains both
-cells of some pair, and O surely completes a line. Then O can break X's
-rows on layers 1 and 3 and the rule stays static. Test on the 32,100
-positions of step 1: never wrong, and earlier than column pairs.
+**C1, zipped columns (`zip.rs`).** O pairs the empty cells of two columns
+from the bottom ("zipping", the i-th empty cell of A with the i-th of B),
+now also for columns of even height, above that vertical pairs. Valid
+under gravity: when X plays A_i, the cells below it are filled, and with
+them their partners below B_i, so B_i is playable. This barely helps: on
+L, T, plus at most +3 percentage points over column pairs (12–15 stones),
+nothing early. Early on, the pairing rules do not even refute X; what
+refutes X there is Allis' rule set (allis-def: 256 of 298 early O wins on
+the L).
+
+**C2, Allis cover with an Aftereven of O (`allis::controller_wins`).**
+X to move, even number of empty cells. O wins if a compatible set of
+Allis' rule instances refutes every X group and contains an Aftereven:
+an O group whose empty cells are all Claimeven upper cells. Under Allis'
+strategy X completes no group, the board fills up, and O gets the upper
+cells of every Claimeven of the set, so its whole group. In the code the
+cover search gets a pseudo problem that only an Aftereven solves.
+
+| board | stones | O wins seen: old rules + column pairs | + zip | + Allis-O |
+|---|---|---|---|---|
+| L | 4–7 | 0 % | 0 % | **32 %** |
+| L | 8–11 | 11 % | 11 % | **53 %** |
+| L | 12–15 | 36 % | 39 % | **74 %** |
+| L | 16–19 | 62 % | 63 % | **92 %** |
+| plus | 4–7 | 8 % | 8 % | **30 %** |
+| plus | 8–11 | 22 % | 22 % | **52 %** |
+| plus | 12–15 | 55 % | 56 % | **77 %** |
+| plus | 16–19 | 72 % | 73 % | **95 %** |
+
+* Allis' rules look at the lines of both sides, so they need the
+  two-coloured filler of step 1, which exists only for L and plus (not for
+  T, triangle, U).
+* No wrong claim: Allis-O fired on 677 (L) and 775 (plus) of 3,000
+  positions each, always on O wins.
+* Main solver: `cargo test --release --lib allis_o_is_sound` confirms all
+  82 root firings on random positions with a plain search; the values are
+  unchanged for both attackers, with 495,000 firings inside the searches.
+  `Config::allis_o_max` (CLI `--allis-o <stones>`, 0 = off) applies it at
+  X-to-move nodes with fewer stones.
 
 ### D. A rule for the top layer
 

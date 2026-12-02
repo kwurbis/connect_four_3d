@@ -158,11 +158,14 @@ pub struct Config {
     pub tt_max_moves: u32,
     /// Use the column-pair rule for O wins (idea 28, see `pairs_o_wins`).
     pub pairs_o: bool,
+    /// Allis cover with an Aftereven of O (`allis::controller_wins`) at
+    /// X-to-move nodes with fewer stones than this (0: off; idea 28).
+    pub allis_o_max: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0 }
     }
 }
 
@@ -180,6 +183,8 @@ pub struct Stats {
     pub oddthreat_hits: u64,
     /// nodes settled by the column-pair rule for O (idea 28)
     pub pairs_o_hits: u64,
+    /// nodes settled by `allis::controller_wins` (idea 28)
+    pub allis_o_hits: u64,
     pub allis_hits: u64,
     pub etc_hits: u64,
     /// nodes per number of stones on the board
@@ -1624,6 +1629,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
             return a == 1;
         }
+        if self.cfg.allis_o_max > pos.moves && me == 0 && crate::allis::controller_wins(pos) {
+            self.stats.allis_o_hits += 1;
+            self.expl = pos.stones[1];
+            return a == 1;
+        }
         if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
             self.stats.allis_hits += 1;
             self.expl = pos.stones[0];
@@ -2279,5 +2289,39 @@ fn pairs_o_is_sound() {
         }
     }
     eprintln!("pairs-O fired at {fired} roots, {hits} hits inside searches");
+    assert!(fired > 50 && hits > 1000, "{fired} {hits}");
+}
+
+#[cfg(test)]
+#[test]
+fn allis_o_is_sound() {
+    use crate::ntt::{KeyMode, NormTT};
+    let mut rng = crate::rng::Rng::new(29);
+    let (mut fired, mut hits) = (0, 0);
+    // direct check: wherever the rule fires, a plain search confirms O's win
+    for i in 0..6000 {
+        let p = crate::positions::random_position(&mut rng, 24 + 2 * (i % 12) as u32);
+        if p.side() == 0 && crate::allis::controller_wins(&p) {
+            fired += 1;
+            let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+            assert!(Solver::new(&tt, Config { attacker: 1, ..Default::default() }).solve(&p).unwrap(), "allis-O wrong\n{}", p.to_string_board());
+        }
+    }
+    // inside the search: values unchanged for both attackers
+    for i in 0..300 {
+        let p = crate::positions::random_position(&mut rng, 30 + 2 * (i % 9) as u32);
+        for attacker in 0..2 {
+            let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, ..Default::default() };
+            let run = |allis_o_max: u32| {
+                let tt = NormTT::new(1 << 22, KeyMode::Tempo);
+                let mut s = Solver::new(&tt, Config { allis_o_max, ..cfg });
+                (s.solve(&p), s.stats.allis_o_hits)
+            };
+            let (v, h) = run(64);
+            assert_eq!(v, run(0).0, "attacker {attacker}\n{}", p.to_string_board());
+            hits += h;
+        }
+    }
+    eprintln!("allis-O fired at {fired} roots, {hits} hits inside searches");
     assert!(fired > 50 && hits > 1000, "{fired} {hits}");
 }
