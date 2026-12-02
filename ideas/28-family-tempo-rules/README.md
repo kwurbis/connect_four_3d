@@ -333,8 +333,13 @@ cells), positions of step 1 with up to 15 stones:
 | plus | 8–11 | 206 | 40 % | 19 % | 26 % | 15 % | 16 |
 | plus | 12–15 | 212 | 73 % | 15 % | 12 % | 0 % | 14 |
 
+| triangle (36 cells) | 8–11 | 60 | 8 % | 2 % | 18 % | 72 % | 22 |
+| triangle | 12–15 | 268 | 20 % | 16 % | 24 % | 40 % | 22 |
+
 (The median counts only positions with d ≤ 8; "d > 8" takes over at 22
-stones or later.)
+stones or later on L, T, plus. Triangle: the run was stopped after 25 min;
+the rows hold the 328 positions finished by then, so they are a partial
+sample.)
 
 * Early O wins are far from the rules: from 4–7 stones, 77–88 % need 6 or
   more O moves, and the rule takes over at about 18–22 of 28 stones, i.e.
@@ -342,6 +347,8 @@ stones or later.)
 * So better move ordering for O does not close the gap. O's win is a long
   manoeuvre, not a short step into a known pattern. A new rule (C or D) is
   needed.
+* On the triangle (36 cells) the gap is larger still: from 8–11 stones,
+  72 % of the O wins are more than 8 O moves away from any rule.
 * The distribution is split: a share of the positions is settled at once
   (d ≤ 2), the rest only near the end. The more central the coupling
   (plus > T > L), the earlier the rules take over.
