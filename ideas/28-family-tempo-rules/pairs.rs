@@ -26,72 +26,6 @@ mod family;
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
-const LOW: u64 = 0x0000_FFFF_0000_FFFF; // layers 1 and 3 (z = 0, 2)
-const HIGH: u64 = 0xFFFF_0000_FFFF_0000; // layers 2 and 4 (z = 1, 3)
-
-fn matchings(v: &[usize]) -> Vec<Vec<(usize, usize)>> {
-    if v.is_empty() {
-        return vec![vec![]];
-    }
-    let mut out = Vec::new();
-    for j in 1..v.len() {
-        let rest: Vec<usize> = v[1..].iter().copied().filter(|&c| c != v[j]).collect();
-        for mut m in matchings(&rest) {
-            m.push((v[0], v[j]));
-            out.push(m);
-        }
-    }
-    out
-}
-
-/// (X cannot win, O wins) under the column-pair strategy, best pairing for each claim
-fn pairs_rule(g: &family::Game, s: [u64; 2]) -> (bool, bool) {
-    let has = |b: u64| g.lines.iter().any(|&l| l & b == l);
-    let occ = s[0] | s[1];
-    let empty = !occ & g.mask;
-    let mut next = [0usize; 16];
-    let mut odd = Vec::new();
-    for c in 0..16 {
-        if g.mask >> c & 1 == 1 {
-            let h = (0..4).filter(|&z| occ >> (c + 16 * z) & 1 == 1).count();
-            next[c] = c + 16 * h;
-            if h % 2 == 1 {
-                odd.push(c);
-            }
-        }
-    }
-    if odd.len() > 8 {
-        return (false, false);
-    }
-    let bx = s[0] | (empty & LOW);
-    let bo = s[1] | (empty & HIGH);
-    let (mut nox, mut ow) = (false, false);
-    for m in matchings(&odd) {
-        let k = m.len();
-        let (mut all_nox, mut all_ow) = (true, true);
-        for choice in 0..1u32 << k {
-            let mut xc = 0u64;
-            for (i, &(a, b)) in m.iter().enumerate() {
-                xc |= 1 << next[if choice >> i & 1 == 0 { a } else { b }];
-            }
-            if has(bx | xc) {
-                all_nox = false;
-                all_ow = false;
-                break;
-            }
-            if !has(bo & !xc) {
-                all_ow = false;
-            }
-        }
-        nox |= all_nox;
-        ow |= all_ow;
-        if ow {
-            break;
-        }
-    }
-    (nox, ow)
-}
-
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cols: Vec<usize> = a[1].chars().map(|c| c.to_digit(16).unwrap() as usize).collect();
@@ -113,7 +47,7 @@ fn main() {
         let rules: Vec<&str> = f[5].split(',').collect();
         let old_nox = rules.iter().any(|r| ["claimeven", "pairing", "pairing+ae", "pairing2", "allis-def", "es-flat"].contains(r));
         let old_ow = rules.iter().any(|r| r.ends_with("-O"));
-        let (nox, ow) = pairs_rule(&g, s);
+        let (nox, ow) = g.pairs_rule(s);
         let t = tab.entry(k / 4 * 4).or_default();
         if (nox && v == "X") || (ow && v != "O") {
             t[6] += 1;

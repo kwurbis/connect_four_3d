@@ -59,6 +59,67 @@ impl Game {
         t
     }
 
+    /// "O wins" by the column-pair strategy, with cheap tests first: O needs a
+    /// line in its stones and the free cells on layers 2 and 4, and X must not
+    /// have one in its stones and the free cells on layers 1 and 3.
+    pub fn pairs_o(&self, s: [u64; 2]) -> bool {
+        let has = |b: u64| self.lines.iter().any(|&l| l & b == l);
+        let empty = !(s[0] | s[1]) & self.mask;
+        if !has(s[1] | (empty & HIGH)) || has(s[0] | (empty & LOW)) {
+            return false;
+        }
+        self.pairs_rule(s).1
+    }
+
+    /// (X cannot win, O wins) under the column-pair strategy, best pairing for each claim
+    pub fn pairs_rule(&self, s: [u64; 2]) -> (bool, bool) {
+        let g = self;
+        let has = |b: u64| g.lines.iter().any(|&l| l & b == l);
+        let occ = s[0] | s[1];
+        let empty = !occ & g.mask;
+        let mut next = [0usize; 16];
+        let mut odd = Vec::new();
+        for c in 0..16 {
+            if g.mask >> c & 1 == 1 {
+                let h = (0..4).filter(|&z| occ >> (c + 16 * z) & 1 == 1).count();
+                next[c] = c + 16 * h;
+                if h % 2 == 1 {
+                    odd.push(c);
+                }
+            }
+        }
+        if odd.len() > 8 {
+            return (false, false);
+        }
+        let bx = s[0] | (empty & LOW);
+        let bo = s[1] | (empty & HIGH);
+        let (mut nox, mut ow) = (false, false);
+        for m in matchings(&odd) {
+            let k = m.len();
+            let (mut all_nox, mut all_ow) = (true, true);
+            for choice in 0..1u32 << k {
+                let mut xc = 0u64;
+                for (i, &(a, b)) in m.iter().enumerate() {
+                    xc |= 1 << next[if choice >> i & 1 == 0 { a } else { b }];
+                }
+                if has(bx | xc) {
+                    all_nox = false;
+                    all_ow = false;
+                    break;
+                }
+                if !has(bo & !xc) {
+                    all_ow = false;
+                }
+            }
+            nox |= all_nox;
+            ow |= all_ow;
+            if ow {
+                break;
+            }
+        }
+        (nox, ow)
+    }
+
     pub fn move_score(&self, own: u64, opp: u64, cell: usize) -> u32 {
         let mut s = 0;
         for &l in &self.cell_lines[cell] {
@@ -71,6 +132,24 @@ impl Game {
         }
         s
     }
+}
+
+const LOW: u64 = 0x0000_FFFF_0000_FFFF; // layers 1 and 3 (z = 0, 2)
+const HIGH: u64 = 0xFFFF_0000_FFFF_0000; // layers 2 and 4 (z = 1, 3)
+
+fn matchings(v: &[usize]) -> Vec<Vec<(usize, usize)>> {
+    if v.is_empty() {
+        return vec![vec![]];
+    }
+    let mut out = Vec::new();
+    for j in 1..v.len() {
+        let rest: Vec<usize> = v[1..].iter().copied().filter(|&c| c != v[j]).collect();
+        for mut m in matchings(&rest) {
+            m.push((v[0], v[j]));
+            out.push(m);
+        }
+    }
+    out
 }
 
 pub struct Solver<'a> {
@@ -115,6 +194,11 @@ impl<'a> Solver<'a> {
         let cand = pl & !(tq >> 16);
         if cand == 0 && self.pass[p] == 0 {
             return q == self.attacker;
+        }
+        if self.pass == [0, 0] && rules_mask() != 0 {
+            if let Some(r) = self.rules(s, p) {
+                return r;
+            }
         }
         if let Some((path, every, next, base)) = &mut self.ckpt {
             if self.nodes >= *next {
@@ -170,6 +254,50 @@ impl<'a> Solver<'a> {
         let w = 64 - (self.nodes - start).leading_zeros();
         self.tt.put(key, r, w);
         r
+    }
+}
+
+/// FAMILY_RULES=<bit mask>: static rules at quiet nodes (idea 28); 1 =
+/// pairing ("X cannot win"), 2 = column pairs ("O wins"), 4 = generalised
+/// odd threat ("X wins"); 7 = all. Exact values are unchanged; only the
+/// search gets smaller.
+fn rules_mask() -> u32 {
+    static M: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *M.get_or_init(|| std::env::var("FAMILY_RULES").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+}
+
+impl<'a> Solver<'a> {
+    /// Value for the attacker from a sound static rule, if one applies.
+    /// The position is quiet (no playable threat for the side to move, no
+    /// open threat of the opponent). The main solver's one-sided rules run on
+    /// the family position with all other columns filled by the opponent of
+    /// the side whose lines are examined (idea 28, step 1).
+    fn rules(&self, s: [u64; 2], p: usize) -> Option<bool> {
+        use c43d::solver::{odd_threat2_wins, pairing_refutes};
+        let g = self.g;
+        let occ = s[0] | s[1];
+        let out = !g.mask;
+        let moves = occ.count_ones() + out.count_ones();
+        if p == 0 {
+            // X to move: "X cannot win" (pairing with zipping), "O wins" (column pairs)
+            let pox = Pos { stones: [s[0], s[1] | out], threats: [0, 0], moves };
+            if rules_mask() & 1 != 0 && self.attacker == 0 && pairing_refutes(&pox, 0) {
+                return Some(false);
+            }
+            if rules_mask() & 2 != 0 && g.pairs_o(s) {
+                return Some(self.attacker == 1);
+            }
+        } else {
+            // O to move: "X wins" (generalised odd threat)
+            let th = [g.threats(s[0], s[1]) & !occ, g.threats(s[1], s[0]) & !occ];
+            if rules_mask() & 4 != 0 && th[0] != 0 {
+                let pxo = Pos { stones: [s[0] | out, s[1]], threats: th, moves };
+                if odd_threat2_wins(&pxo, false) {
+                    return Some(self.attacker == 0);
+                }
+            }
+        }
+        None
     }
 }
 

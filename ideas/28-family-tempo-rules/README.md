@@ -1,8 +1,9 @@
 # Idea 28 — Tempo rules tested on the game family
 
 Status: **in progress.** Steps 1 and 2 are done. Step 3 has a first new
-rule (column pairs for O), sound on all data. Step 4 (node counts in the
-solvers) is open.
+rule (column pairs for O), sound on all data. Step 4: in the family solver
+it cuts the nodes 2.5–2.7x with unchanged values; the main solver is
+still open.
 
 ## Why
 
@@ -210,3 +211,37 @@ columns, so at most 105 pairings.
 Still open: early O wins, below about 12 stones. There X is often already
 refuted (up to 78 % on L), but no fixed pairing strategy guarantees O a
 complete line, although O wins in the end.
+
+## Step 4: rules inside the family solver (`FAMILY_RULES`)
+
+`family.rs` can apply static rules at quiet nodes. `FAMILY_RULES` is a bit
+mask:
+
+* 1 = pairing with zipping: "X cannot win", X to move, attacker X;
+* 2 = column pairs: "O wins", X to move;
+* 4 = generalised odd threat: "X wins", O to move.
+
+The main solver's rules run on the one-sided embedding of step 1. All
+values are unchanged.
+
+| board, question | nodes without | with all rules (7) | factor | time |
+|---|---|---|---|---|
+| L, value of the empty board (draw) | 3.10·10⁷ | 1.13·10⁷ | 2.7x | — |
+| T, value (draw) | 6.95·10⁷ | 2.73·10⁷ | 2.5x | 12.5 → 6.9 s |
+| plus, value (draw) | 4.98·10⁷ | 1.94·10⁷ | 2.6x | — |
+| triangle after X 1, "can O win?" (yes) | 1.00·10⁹ | 3.94·10⁸ | 2.5x | 177 → 96 s |
+
+Which rule brings the gain (T after X 1, draw; nodes for the whole value):
+
+| rules | none | 1 pairing | 2 column pairs | 4 odd threat | all |
+|---|---|---|---|---|---|
+| nodes | 6.52·10⁷ | 6.40·10⁷ | 2.95·10⁷ | 6.22·10⁷ | 2.67·10⁷ |
+
+The new column-pair rule does nearly all of the work (2.2x alone). The old
+rules add 2–5 % each. The rule pays off even for draws: it ends the
+refutation of bad X moves early.
+
+The open U-shape question (X 0, "can O win?") now also runs with all rules
+(`run_u.sh`, `out/U0_O_rules.txt`), in parallel with the rule-free run. It
+starts from a copy of the rule-free table, which stays valid because its
+entries are exact values.
