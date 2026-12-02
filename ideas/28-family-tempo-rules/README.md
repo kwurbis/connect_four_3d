@@ -1,8 +1,8 @@
 # Idea 28 — Tempo rules tested on the game family
 
-Status: **in progress.** Steps 1 and 2 are done for L, T and plus; triangle
-and U are running for few stones. Step 3 has a first new rule (column pairs
-for O), which is sound on all data.
+Status: **in progress.** Steps 1 and 2 are done. Step 3 has a first new
+rule (column pairs for O), sound on all data. Step 4 (node counts in the
+solvers) is open.
 
 ## Why
 
@@ -98,8 +98,9 @@ parity and playability do not change.
   claimeven/pairing and O has a complete family line in its stones plus the
   cells it surely gets (the upper cell of each follow-up pair).
 
-**Soundness:** no rule claimed a wrong value on any of about 30,000
-positions (L, T, plus: 5,700 each; triangle, U: more than 5,000 each).
+**Soundness:** no rule claimed a wrong value on any of 32,100 positions
+(L, T, plus: 5,700 each; triangle: 7,500 with 8–32 stones; U: 7,500 with
+12–36 stones).
 
 Share of positions settled (X to move: "X cannot win" among the non-X-wins
 and "O wins" among the O wins; O to move: "X wins" among the X wins):
@@ -114,15 +115,20 @@ and "O wins" among the O wins; O to move: "X wins" among the X wins):
 | T | 6–9 | 15 % | 7 % | 0 % |
 | T | 14–17 | 70 % | 36 % | 33 % |
 | T | 22–24 | 95 % | 77 % | 63 % |
+| triangle | 8–11 | 5 % | 0.4 % | 0 % |
 | triangle | 14–17 | 32 % | 13 % | 8 % |
 | triangle | 22–25 | 67 % | 42 % | 34 % |
 | triangle | 30–32 | 92 % | 77 % | 78 % |
+| U | 12–15 | 7 % | 2 % | 2 % |
 | U | 20–23 | 47 % | 24 % | 13 % |
 | U | 28–31 | 81 % | 65 % | 36 % |
 
 The rules handle defence well: "X cannot win" is often seen early. Wins are
 seen only late, and O wins early almost never. The more strongly a board is
-coupled (T, triangle, U), the later even the defence is seen.
+coupled (T, triangle, U), the later even the defence is seen. On the
+triangle and the U, below 16 stones the rules see almost nothing. The
+zugzwang law (idea 26) is barely better there than always guessing "X does
+not win" (U, 12–15 stones: 80 % against 77 %).
 
 ## Step 2: where the tempo comes from (`gap.rs`, `explore.rs`)
 
@@ -137,6 +143,15 @@ or only in zugzwang. Counts on L, T and plus together:
 | X | ≤ 11 | 88 | 24 (27 %) | 34 (39 %) |
 | X | 12–19 | 596 | 227 (38 %) | 58 (10 %) |
 | X | ≥ 20 | 344 | 89 (26 %) | 0 |
+
+Triangle and U (stone bands ≤ 15, 16–23, ≥ 24) agree:
+
+| board | winner | ≤ 15: survive / wins | 16–23 | ≥ 24 |
+|---|---|---|---|---|
+| triangle | O | 6 / 534 | 64 / 483 | 92 / 533 |
+| triangle | X | 46 / 131 | 151 / 311 | 108 / 306 |
+| U | O | 2 / 273 | 35 / 501 | 112 / 783 |
+| U | X | 20 / 56 | 122 / 225 | 171 / 465 |
 
 1. **O wins are one-tempo wins.** Up to 11 stones not a single O win
    survives one free pass for X. Later, 92–96 % do not.
