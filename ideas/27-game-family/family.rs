@@ -10,16 +10,16 @@ use c43d::ntt::{KeyMode, NormTT};
 use c43d::solver::Table;
 use c43d::board::Pos;
 
-struct Game {
-    mask: u64,
+pub struct Game {
+    pub mask: u64,
     /// floor symmetries (indices for apply_sym) that map the column set onto itself
-    syms: Vec<usize>,
-    lines: Vec<u64>,
-    cell_lines: Vec<Vec<u64>>,
+    pub syms: Vec<usize>,
+    pub lines: Vec<u64>,
+    pub cell_lines: Vec<Vec<u64>>,
 }
 
 impl Game {
-    fn new(cols: &[usize]) -> Self {
+    pub fn new(cols: &[usize]) -> Self {
         let mut mask = 0u64;
         for &c in cols {
             for z in 0..4 {
@@ -33,7 +33,7 @@ impl Game {
     }
 
     /// canonical form of (x, o) under the board's symmetries
-    fn canon(&self, s: [u64; 2]) -> [u64; 2] {
+    pub fn canon(&self, s: [u64; 2]) -> [u64; 2] {
         let mut best = (s[0] | s[1], s[0]);
         for &k in &self.syms[1..] {
             let c = (apply_sym(k, s[0] | s[1]), apply_sym(k, s[0]));
@@ -44,12 +44,12 @@ impl Game {
         [best.1, best.0 & !best.1]
     }
 
-    fn playable(&self, occ: u64) -> u64 {
+    pub fn playable(&self, occ: u64) -> u64 {
         !occ & ((occ << 16) | 0xFFFF) & self.mask
     }
 
     /// empty cells completing a line of `own`
-    fn threats(&self, own: u64, opp: u64) -> u64 {
+    pub fn threats(&self, own: u64, opp: u64) -> u64 {
         let mut t = 0;
         for &l in &self.lines {
             if l & opp == 0 && (l & own).count_ones() == 3 {
@@ -59,7 +59,7 @@ impl Game {
         t
     }
 
-    fn move_score(&self, own: u64, opp: u64, cell: usize) -> u32 {
+    pub fn move_score(&self, own: u64, opp: u64, cell: usize) -> u32 {
         let mut s = 0;
         for &l in &self.cell_lines[cell] {
             if l & opp == 0 {
@@ -73,24 +73,24 @@ impl Game {
     }
 }
 
-struct Solver<'a> {
-    g: &'a Game,
-    tt: NormTT,
-    attacker: usize,
-    nodes: u64,
+pub struct Solver<'a> {
+    pub g: &'a Game,
+    pub tt: NormTT,
+    pub attacker: usize,
+    pub nodes: u64,
     /// checkpoint: table file, interval in nodes, next save, nodes of earlier runs
-    ckpt: Option<(std::path::PathBuf, u64, u64, u64)>,
+    pub ckpt: Option<(std::path::PathBuf, u64, u64, u64)>,
     /// passes each side may still make instead of moving (experiment on zugzwang;
     /// FAMILY_PASS, e.g. X1 = X may pass once)
-    pass: [u32; 2],
+    pub pass: [u32; 2],
     /// FAMILY_PASS_ZZ=1: a pass is allowed only in zugzwang (every playable
     /// cell lies directly below an opponent threat)
-    zz_only: bool,
+    pub zz_only: bool,
 }
 
 impl<'a> Solver<'a> {
     /// can the attacker win from (x, o) with `p` to move?
-    fn search(&mut self, s: [u64; 2], p: usize) -> bool {
+    pub fn search(&mut self, s: [u64; 2], p: usize) -> bool {
         self.nodes += 1;
         let occ = s[0] | s[1];
         let pl = self.g.playable(occ);

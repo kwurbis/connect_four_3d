@@ -150,3 +150,7 @@ path = "ideas/26-parity-law/zlaw_check.rs"
 [[example]]
 name = "family"
 path = "ideas/27-game-family/family.rs"
+
+[[example]]
+name = "coverage"
+path = "ideas/28-family-tempo-rules/coverage.rs"
