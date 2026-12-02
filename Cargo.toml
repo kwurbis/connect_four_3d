@@ -154,3 +154,11 @@ path = "ideas/27-game-family/family.rs"
 [[example]]
 name = "coverage"
 path = "ideas/28-family-tempo-rules/coverage.rs"
+
+[[example]]
+name = "gap"
+path = "ideas/28-family-tempo-rules/gap.rs"
+
+[[example]]
+name = "explore"
+path = "ideas/28-family-tempo-rules/explore.rs"

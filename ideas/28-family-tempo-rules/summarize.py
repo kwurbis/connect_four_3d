@@ -33,8 +33,8 @@ def main():
         ks = sorted({k for k, *_ in data})
         lo, hi = ks[0], ks[-1]
         bands = [(a, min(a + 3, hi)) for a in range(lo, hi + 1, 4)]
-        print("| stones | values X/D/O | X to move: 'X cannot win' settled | X to move: O wins settled | O to move: X wins settled | zlaw right (X to move) |")
-        print("|---|---|---|---|---|---|")
+        print("| stones | values X/D/O | X to move: 'X cannot win' settled | X to move: O wins settled | O to move: X wins settled | zlaw right (X to move) | baseline: always 'X does not win' |")
+        print("|---|---|---|---|---|---|---|")
         for a, b in bands:
             sel = [t for t in data if a <= t[0] <= b]
             cnt = collections.Counter(v for _, v, _, _ in sel)
@@ -48,7 +48,8 @@ def main():
             s3 = sum(1 for t in xw if t[2] & X_WINS)
             zr = sum(1 for t in xm if t[3] != "-" and (t[3] == "X") == (t[1] == "X"))
             zn = sum(1 for t in xm if t[3] != "-")
-            print(f"| {a}–{b} | {cnt['X']}/{cnt['D']}/{cnt['O']} | {pct(s1, len(nx))} | {pct(s2, len(ow))} | {pct(s3, len(xw))} | {pct(zr, zn)} |")
+            base = sum(1 for t in xm if t[3] != "-" and t[1] != "X")
+            print(f"| {a}–{b} | {cnt['X']}/{cnt['D']}/{cnt['O']} | {pct(s1, len(nx))} | {pct(s2, len(ow))} | {pct(s3, len(xw))} | {pct(zr, zn)} | {pct(base, zn)} |")
         print()
 
 main()

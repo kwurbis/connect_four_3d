@@ -242,7 +242,7 @@ fn main() {
 /// Principal variation: the winning side plays the cheapest winning move,
 /// the losing side the most expensive (most resistant) one; prints the line
 /// and the final board (z = 1 at the bottom).
-fn pv(g: &Game, mut s: [u64; 2], mut p: usize, mb: usize) {
+pub fn pv(g: &Game, mut s: [u64; 2], mut p: usize, mb: usize) {
     let (r0, _) = result(g, s, p, mb);
     println!("  value: {r0}");
     let mut line = String::new();
