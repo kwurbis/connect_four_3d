@@ -5,8 +5,10 @@ rule (column pairs for O), sound on all data. Step 4: in the family solver
 it cuts the nodes 2.5–2.7x and decided the U-shape (draw); in the main
 solver it cuts the nodes of "can O win?" searches 1.3–1.6x.
 Open: early O wins. "O cannot win" has no pairing rule (parity, see A);
-early O wins lie 6–8 O moves before any rule (B), so a new rule (C, D) is
-needed.
+early O wins lie 6–8 O moves before any rule (B). A new rule, the Allis
+cover with an Aftereven of O (C2), sees 30–53 % of the early O wins on L
+and plus, but on the full board it fires only from about 40 stones on and
+costs more time than it saves.
 
 ## Why
 
@@ -394,6 +396,37 @@ cover search gets a pseudo problem that only an Aftereven solves.
   unchanged for both attackers, with 495,000 firings inside the searches.
   `Config::allis_o_max` (CLI `--allis-o <stones>`, 0 = off) applies it at
   X-to-move nodes with fewer stones.
+
+**C2 on the full board.** There it hardly helps:
+
+How often the O-win rules hold on random positions of the full board with
+X to move (`fire_main.rs`, 2,000 positions per stone count, all values, not
+only O wins), and the cost per call:
+
+| stones | column pairs | Allis-O | Allis-O, not column pairs | µs per call: column pairs | Allis-O |
+|---|---|---|---|---|---|
+| 16–24 | 0 % | ≤ 0.1 % | ≤ 0.1 % | < 0.1 | 35–66 |
+| 28–36 | ≤ 0.1 % | 0.1–0.3 % | 0.1–0.3 % | < 0.1 | 19–28 |
+| 40 | 0.8 % | 1.5 % | 1.3 % | < 0.1 | 15 |
+| 44 | 2.0 % | 3.4 % | 2.5 % | < 0.1 | 10 |
+| 48 | 6.2 % | 5.5 % | 2.4 % | 0.1 | 6 |
+
+Benchmark (`bench_main`, 40 positions, nodes and time):
+
+| stones | attacker | none | column pairs | + Allis-O (below 64 stones) |
+|---|---|---|---|---|
+| 32 | O | 9.83·10⁶, 2.0 s | 7.38·10⁶, 1.8 s | 6.65·10⁶, 5.8 s |
+| 36 | O | 7.41·10⁵, 0.3 s | 5.97·10⁵, 0.3 s | 4.85·10⁵, 0.7 s |
+| 28 | O | 1.22·10⁸, 21.7 s | 8.38·10⁷, 17.1 s | 8.38·10⁷, 17.5 s (below 32 stones) |
+
+* On the full board the rules hold only from about 40 of 64 stones on; at
+  28–31 stones Allis-O did not fire once in the search.
+* A call costs 6–66 µs, about a thousand nodes. Wherever it fires it
+  saves some nodes, but it costs about three times the time.
+* So the leap of the family does not carry over yet. The family boards
+  have 19 lines on 28 cells; the full board has 76 lines on 64 cells,
+  with lines in every direction. A cover of all X groups is found only
+  late. `--allis-o` stays off.
 
 ### D. A rule for the top layer
 
