@@ -26,7 +26,7 @@ The work so far suggests that the main problem is not won by more search:
 |---|---|
 | 28 | 10⁸–10¹⁰ |
 | 36 | 3·10¹⁰ |
-| 40 | > 1.2·10¹² (U-shape, still running) |
+| 40 | > 1.39·10¹² (U-shape, rule-free run, unfinished) |
 
 At this growth rate the full board with 64 cells is out of reach by search
 alone.
@@ -241,7 +241,12 @@ The new column-pair rule does nearly all of the work (2.2x alone). The old
 rules add 2–5 % each. The rule pays off even for draws: it ends the
 refutation of bad X moves early.
 
-The open U-shape question (X 0, "can O win?") now also runs with all rules
-(`run_u.sh`, `out/U0_O_rules.txt`), in parallel with the rule-free run. It
-starts from a copy of the rule-free table, which stays valid because its
-entries are exact values.
+The open U-shape question (X 0, "can O win?") was run with all rules
+(`run_u.sh`, `out/U0_O_rules.txt` of idea 27), in parallel with the
+rule-free run. It started from a copy of the rule-free table, which stays
+valid because its entries are exact values. **Result: O cannot win, so the
+U-shape is a draw.** The run with rules finished after 2.3·10¹⁰ nodes
+(2.3 h); the rule-free run had not finished after 1.39·10¹² nodes (about
+3 days) and was stopped. The two numbers are not a clean factor: the rule
+run profited from the rule-free table. But the rules decided the one case
+that search alone did not finish.

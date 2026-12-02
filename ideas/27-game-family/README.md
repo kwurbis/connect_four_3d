@@ -30,8 +30,8 @@ column set onto itself (L: 2, U: 2, triangle: 2), about half the nodes (L:
 runs a single search and checkpoints its table to `FAMILY_CKPT` every
 `FAMILY_EVERY` nodes; a restarted run loads it and finds the solved subtrees
 again (tested on the L: interrupted and resumed run gives the same result).
-`run_u.sh` (re)starts the two open U-shape searches; it is safe to call again
-after a container restart.
+`run_u.sh` (re)starts the U-shape searches after X 0 (all decided now); it
+is safe to call again after a container restart.
 
 `after=` gives the value of every reply after the moves, `pv=` a principal
 variation (winning side: cheapest winning move; losing side: most resistant
@@ -46,7 +46,7 @@ move) and the final board.
 | wall + floor diagonal at a corner | 012305af | 28 | 19 | draw | 0, 3, f; same as L (the two boards are isomorphic) |
 | T: walls sharing column 1 | 0123159d | 28 | 19 | draw | 1 (shared), 3; 5 moves lose |
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
-| U: three walls | 0123478bcf | 40 | 28 | running (> 6 h) | all middle columns lose (mirror symmetry: X 1, X 4, X 8 suffice; 4.9·10¹⁰, 3.5·10¹⁰, 1.5·10¹⁰ nodes); after X 8, O wins with the shared corner 0; the free end X c loses too (2.3·10¹⁰ nodes), unlike in the L; X 0 (shared corner): X cannot win (5.1·10⁹ nodes, 15 min with symmetry), so the U is a draw or an O win; "can O win?" running (`run_u.sh`; a first attempt of 11 h was lost in a container restart) |
+| U: three walls | 0123478bcf | 40 | 28 | draw | only 0 and its mirror image 3 (shared corners); all middle columns lose (mirror symmetry: X 1, X 4, X 8 suffice; 4.9·10¹⁰, 3.5·10¹⁰, 1.5·10¹⁰ nodes); after X 8, O wins with the shared corner 0; the free end X c loses too (2.3·10¹⁰ nodes), unlike in the L; X 0: X cannot win (5.1·10⁹ nodes, 15 min) and O cannot win (decided by the run with the static rules of idea 28: 2.3·10¹⁰ nodes, 2.3 h, seeded with the table of the rule-free run, which had not finished after 1.39·10¹² nodes) |
 | triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
 
 Triangle replies after X 1 (complete): O wins with the three shared
@@ -97,7 +97,7 @@ table key. `run_pass.sh` runs the small boards.
 | T 0123159d | draw | X wins with every first move | O wins against every first move | draw (all) | as normal: 1, 3 draw, 5 lose |
 | plus 4567159d | draw | X wins with every first move | O wins against every first move | draw (all) | O wins against every first move |
 | triangle 012348c69 | draw | X wins (1.1·10⁸ nodes) | O wins (1.2·10⁹ nodes) | after X 1 (normally O wins): O cannot win | |
-| U 0123478bcf | X does not win (rest running) | X wins (4.3·10⁹ nodes) | O wins (4.5·10¹⁰ nodes) | after X 8 (normally O wins): O cannot win (2.4·10⁹ nodes) | |
+| U 0123478bcf | draw (only X 0 and X 3 hold) | X wins (4.3·10⁹ nodes) | O wins (4.5·10¹⁰ nodes) | after X 8 (normally O wins): O cannot win (2.4·10⁹ nodes) | |
 
 Unlimited passes are meaningless: whoever may pass wins even the single wall
 (the other side has to fill the board).
