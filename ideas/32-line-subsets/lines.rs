@@ -21,7 +21,8 @@ fn main() {
         // LINES_PLAIN=1: no static rules (cross-check)
         let plain = std::env::var("LINES_PLAIN").is_ok_and(|v| v == "1");
         let cfg = if plain { Config { attacker, ..Default::default() } } else { Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, pairs_o: true, ..Default::default() } };
-        let tt = NormTT::new(mb << 20, KeyMode::Tempo);
+        let key = if std::env::var("LINES_KEY").is_ok_and(|v| v == "plain") { KeyMode::Plain } else { KeyMode::Tempo };
+        let tt = NormTT::new(mb << 20, key);
         let mut s = Solver::new(&tt, cfg);
         s.deadline = Some(Instant::now() + Duration::from_secs(secs));
         let t = Instant::now();
