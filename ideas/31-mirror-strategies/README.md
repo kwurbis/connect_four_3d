@@ -244,3 +244,77 @@ are enumerated for each first cell, which takes 2 s in total.
 * **Even an ideally placed free stone leaves 11 open lines.** So no
   pairing strategy of X proves a draw. X needs tactics against the
   flat lines of layers 0 and 2, which is the zugzwang fight of idea 26.
+
+## Part E: mixed column types (`mixed_pairing.py`, CP-SAT)
+
+Each column gets its own **type**: the bottom k layers are level pairs
+(H) with a partner column of the same type, answered at the same
+height. Above them O plays first and X answers directly on top (V). H
+must lie below V. Two partner columns grow together only while both
+are in their H part, so the reverse order would make answers illegal.
+
+If the V part has odd length, one cell is left over: a **lone cell**.
+If O takes it, X gets a free move, which the static count does not
+use.
+
+Owner strings, from the bottom layer up:
+
+| type | strings |
+|---|---|
+| k = 0 | `OXOX` |
+| k = 1 | `HLOX` or `HOXL` |
+| k = 2 | `HHOX` |
+| k = 3 | `HHHL` |
+| k = 4 | `HHHH` |
+
+Column s (with X's first stone at the bottom) is either `XOXL` or
+`XLOX`, or it is shifted against a partner t as in part D, for 1–3
+layers.
+
+**Decision variables of the model:**
+
+* one variable per column for its type;
+* one variable per pair of columns for "partners";
+* the shift partner of column s.
+
+**Constraints:**
+
+* every column has exactly one type;
+* partners have the same k ≥ 1;
+* every column with k ≥ 1 has exactly one partner.
+
+A line counts as closed if it holds an X cell, a level pair inside an
+H layer of both columns, or a shifted pair. The objective is to
+maximise the closed lines and then to minimise the lone cells. Part D
+is the special case `OXOX`/`HHHH`; restricted to it, the model again
+gives 14 and 16 (check). Every solution is recounted by an
+independent function. All results are proven optimal, in seconds.
+
+| first stone | min open (any number of lone cells) | ≤ 1 lone cell | ≤ 3 | ≤ 5 | ≤ 7 |
+|---|---|---|---|---|---|
+| corner (0,0) | **2** (7 lone cells) | 8 | 4 | 3 | 2 |
+| edge (1,0) | **2** (7 lone cells) | 9 | 5 | 3 | 2 |
+| centre (1,1) | **2** (5 lone cells) | 8 | 5 | 2 | 2 |
+
+There is always at least one lone cell: 63 cells are left after the
+first stone, an odd number. Every open line that remains is flat.
+Mixing the types spreads O's layers over the columns, so O no longer
+owns a whole layer.
+
+**Example: centre, 2 open lines, 5 lone cells.** `*` marks column s.
+Level pairs: 04 13 2e 7b 89 cf.
+
+```
+  HHOX   HHOX   HOXL   HHOX
+  HHOX   XOXL*  OXOX   HHOX
+  HOXL   HOXL   OXOX   HHOX
+  HHOX   OXOX   HOXL   HHOX
+```
+
+Open: the anti-diagonal of layer 2 and the column x = 3 of layer 4.
+
+**Caveat:** this is a static count. Each lone cell gives X a free move.
+A free stone in a V part or an H part changes who plays first there,
+so it can break the scheme. Whether X can always place them
+harmlessly, and whether X can defend the last 2–8 open lines by
+tactics, is open.
