@@ -73,6 +73,14 @@ impl Table for crate::tt::PaperTT {
     }
 }
 
+/// Minimum subtree size for the node dump of `Solver::search` (0 = off).
+static DUMP_MIN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Turn the node dump of `Solver::search` on (n > 0) or off (0).
+pub fn set_dump_min(n: u64) {
+    DUMP_MIN.store(n, Relaxed);
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
     /// 0: prove a first-player win; 1: prove a second-player win.
@@ -1461,7 +1469,26 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         r
     }
 
+    /// Search with an optional dump of expensive refuted nodes (idea 33):
+    /// with `set_dump_min(n)`, every node where the attacker X is to move
+    /// (even move count) and fails after at least n nodes is printed to
+    /// stderr as `DUMP x o moves start end` (node counter interval).
+    #[inline(always)]
     pub fn search(&mut self, pos: &Pos) -> bool {
+        let dm = DUMP_MIN.load(Relaxed);
+        if dm == 0 {
+            return self.search_body(pos);
+        }
+        let start = self.stats.nodes;
+        let r = self.search_body(pos);
+        let n = self.stats.nodes - start;
+        if !r && !self.aborted && n >= dm && self.cfg.attacker == 0 && pos.moves & 1 == 0 {
+            eprintln!("DUMP {:x} {:x} {} {} {}", pos.stones[0], pos.stones[1], pos.moves, start, self.stats.nodes);
+        }
+        r
+    }
+
+    fn search_body(&mut self, pos: &Pos) -> bool {
         // a key computed by the parent for exactly this position
         let pending = self.pending_key.take();
         self.stats.nodes += 1;

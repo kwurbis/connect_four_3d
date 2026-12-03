@@ -226,3 +226,11 @@ path = "ideas/31-mirror-strategies/first_pairing.rs"
 [[example]]
 name = "table_play"
 path = "ideas/31-mirror-strategies/table_play.rs"
+
+[[example]]
+name = "collect33"
+path = "ideas/33-sat-pairing/collect.rs"
+
+[[example]]
+name = "dump33"
+path = "ideas/33-sat-pairing/dump.rs"
