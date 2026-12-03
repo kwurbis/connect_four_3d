@@ -222,3 +222,7 @@ path = "ideas/31-mirror-strategies/plane_pairing.rs"
 [[example]]
 name = "first_pairing"
 path = "ideas/31-mirror-strategies/first_pairing.rs"
+
+[[example]]
+name = "table_play"
+path = "ideas/31-mirror-strategies/table_play.rs"

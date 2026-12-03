@@ -311,7 +311,7 @@ Level pairs: 04 13 2e 7b 89 cf.
   HHOX   OXOX   HOXL   HHOX
 ```
 
-Open: the anti-diagonal of layer 2 and the column x = 3 of layer 4.
+Open (layers counted 1–4 from the bottom): the anti-diagonal of layer 1 and the column x = 3 of layer 3.
 
 **Caveat:** this is a static count. Each lone cell gives X a free move.
 A free stone in a V part or an H part changes who plays first there,
