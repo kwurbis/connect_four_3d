@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 
 struct V {
     lines: Vec<u64>,
+    /// cells of the active lines; other cells matter only as occupancy
+    rel: u64,
     tt: NormTT,
     rec: HashMap<(u64, u64), u8>,
     done: HashSet<(u64, u64)>,
@@ -19,6 +21,10 @@ struct V {
 }
 
 impl V {
+    /// positions with the same key are the same game
+    fn key(&self, x: u64, o: u64) -> (u64, u64) {
+        ((x | o) & !self.rel | x & self.rel, o & self.rel)
+    }
     fn wins(&self, s: u64) -> bool {
         self.lines.iter().any(|&l| l & s == l)
     }
@@ -45,28 +51,32 @@ impl V {
         if b != 0 {
             return b & b.wrapping_neg();
         }
-        if !self.rec.contains_key(&(x, o)) {
+        let k = self.key(x, o);
+        if !self.rec.contains_key(&k) {
             self.asked += 1;
             let p = Pos::from_stones(x, o);
             let mut s = Solver::new(&self.tt, Config { attacker: 1, ..Default::default() });
             s.record = Some(HashMap::new());
             assert_eq!(s.solve(&p), Some(true), "solver: O does not win\n{}", p.to_string_board());
-            self.rec.extend(s.record.take().unwrap());
-            if !self.rec.contains_key(&(x, o)) {
+            for ((a, b), c) in s.record.take().unwrap() {
+                let kk = self.key(a, b);
+                self.rec.entry(kk).or_insert(c);
+            }
+            if !self.rec.contains_key(&k) {
                 // settled without a recorded move (e.g. a table hit): try the moves
                 let pl = !occ & ((occ << 16) | LAYER0);
                 let c = (0..64).filter(|&i| pl >> i & 1 == 1).find(|&i| {
                     let mut s = Solver::new(&self.tt, Config { attacker: 1, ..Default::default() });
                     s.solve(&p.play(i)) == Some(true)
                 });
-                self.rec.insert((x, o), c.expect("no winning O move") as u8);
+                self.rec.insert(k, c.expect("no winning O move") as u8);
             }
         }
-        1u64 << self.rec[&(x, o)]
+        1u64 << self.rec[&k]
     }
     /// O wins against every X play from (x, o), X to move
     fn check(&mut self, x: u64, o: u64) -> bool {
-        if !self.done.insert((x, o)) {
+        if !self.done.insert(self.key(x, o)) {
             return true;
         }
         let occ = x | o;
@@ -103,9 +113,10 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     set_active_lines(&a[1]);
     let act = c43d::board::active_mask();
-    let lines = geo().lines.iter().enumerate().filter(|&(i, _)| act >> i & 1 == 1).map(|(_, &l)| l).collect();
+    let lines: Vec<u64> = geo().lines.iter().enumerate().filter(|&(i, _)| act >> i & 1 == 1).map(|(_, &l)| l).collect();
+    let rel = lines.iter().fold(0, |a, &l| a | l);
     let p = Pos::from_moves(a.get(2).map(|s| s.as_str()).unwrap_or("")).unwrap();
-    let mut v = V { lines, tt: NormTT::new(1 << 30, KeyMode::Tempo), rec: HashMap::new(), done: HashSet::new(), asked: 0 };
+    let mut v = V { lines, rel, tt: NormTT::new(1 << 30, KeyMode::Tempo), rec: HashMap::new(), done: HashSet::new(), asked: 0 };
     let t = std::time::Instant::now();
     let ok = v.check(p.stones[0], p.stones[1]);
     println!("{}: O wins against every X play: {ok} ({} positions checked, {} solver calls, {:.0} s)", a[1], v.done.len(), v.asked, t.elapsed().as_secs_f64());
