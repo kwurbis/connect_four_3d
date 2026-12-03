@@ -165,11 +165,19 @@ pub struct Config {
     /// its children without a result, try Allis' rules on it before the
     /// next child (0: off). The work before a call bounds its overhead.
     pub late_allis: u64,
+    /// Static endgame rule (idea 30, `zstatic::rule`) at nodes with at
+    /// least this many stones (0: off).
+    pub static_min: u32,
+    /// Node budget of one static-game solve (`zstatic::Static::value`).
+    pub static_budget: u64,
+    /// Only when a side is frozen (the static game of idea 26); otherwise
+    /// the half-static game at every such node.
+    pub static_strict: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true }
     }
 }
 
@@ -192,6 +200,11 @@ pub struct Stats {
     /// late Allis rules (idea 29): calls, nodes settled
     pub late_calls: u64,
     pub late_hits: u64,
+    /// static endgame rule (idea 30): calls (a side frozen), nodes settled,
+    /// nodes of the static solves
+    pub static_calls: u64,
+    pub static_hits: u64,
+    pub static_nodes: u64,
     pub allis_hits: u64,
     pub etc_hits: u64,
     /// nodes per number of stones on the board
@@ -246,6 +259,8 @@ pub struct Solver<'a, T: Table + ?Sized> {
     /// the last `search` result (false) is not a proof: it depends on a
     /// position left open by `Config::depth_limit`
     pub unknown: bool,
+    /// solver of the static game (idea 30)
+    zst: crate::zstatic::Static,
 }
 
 /// Parity-aware variant: a (non-immediate) threat on a layer of the mover's
@@ -1406,7 +1421,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false, zst: crate::zstatic::Static::new() }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1661,6 +1676,18 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.stats.allis_o_hits += 1;
             self.expl = pos.stones[1];
             return a == 1;
+        }
+        if self.cfg.static_min > 0 && pos.moves >= self.cfg.static_min {
+            let (c0, n0) = (self.zst.calls, self.zst.total);
+            let r = crate::zstatic::rule(&mut self.zst, pos, a, self.cfg.static_budget, self.cfg.static_strict);
+            self.stats.static_calls += self.zst.calls - c0;
+            self.stats.static_nodes += self.zst.total - n0;
+            if let Some(r) = r {
+                self.stats.static_hits += 1;
+                // rests on the stones of both colours: keep all of the winner's
+                self.expl = pos.stones[if r { a } else { a ^ 1 }];
+                return r;
+            }
         }
         if self.cfg.allis_max_moves > pos.moves && me == 1 && crate::allis::odd_threat_holds(pos) {
             self.stats.allis_hits += 1;
@@ -2392,4 +2419,46 @@ fn late_allis_changes_no_value() {
     }
     eprintln!("late Allis rules settled {hits} nodes");
     assert!(hits > 100, "{hits}");
+}
+
+#[test]
+fn static_rule_is_sound() {
+    use crate::ntt::{KeyMode, NormTT};
+    let mut rng = crate::rng::Rng::new(31);
+    let mut st = crate::zstatic::Static::new();
+    let (mut fired, mut values) = ([[0u32; 2]; 2], 0);
+    for i in 0..1500 {
+        let p = crate::positions::random_position(&mut rng, 40 + (i % 21) as u32);
+        let last = p.side() ^ 1;
+        if crate::board::has_line(p.stones[last]) || p.threats[p.side()] & p.playable() != 0 {
+            continue;
+        }
+        for attacker in 0..2 {
+            let tt = NormTT::new(1 << 20, KeyMode::Tempo);
+            let mut s = Solver::new(&tt, Config { attacker, ..Default::default() });
+            let v = s.solve(&p);
+            for strict in [true, false] {
+                let Some(r) = crate::zstatic::rule(&mut st, &p, attacker, 1 << 16, strict) else { continue };
+                assert_eq!(Some(r), v, "attacker {attacker} strict {strict}\n{}", p.to_string_board());
+                fired[strict as usize][r as usize] += 1;
+            }
+        }
+        // the whole search with the rule gives the same value
+        if i % 5 == 0 {
+            for attacker in 0..2 {
+                let cfg = Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, pairs_o: true, ..Default::default() };
+                let run = |static_min: u32, static_strict: bool| {
+                    let tt = NormTT::new(1 << 20, KeyMode::Tempo);
+                    let mut s = Solver::new(&tt, Config { static_min, static_strict, ..cfg });
+                    s.solve(&p)
+                };
+                let v = run(0, true);
+                assert_eq!(run(30, true), v, "attacker {attacker}\n{}", p.to_string_board());
+                assert_eq!(run(30, false), v, "attacker {attacker}\n{}", p.to_string_board());
+                values += 1;
+            }
+        }
+    }
+    eprintln!("static rule fired (strict / half-static; false, true): {fired:?}; {values} values compared");
+    assert!(fired[0][0] > 100 && fired[0][1] > 100, "{fired:?}");
 }

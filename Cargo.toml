@@ -186,3 +186,11 @@ path = "ideas/28-family-tempo-rules/fire_main.rs"
 [[example]]
 name = "bench_late"
 path = "ideas/29-late-allis/bench_late.rs"
+
+[[example]]
+name = "freq30"
+path = "ideas/30-static-endgame-rule/freq.rs"
+
+[[example]]
+name = "bench30"
+path = "ideas/30-static-endgame-rule/bench.rs"

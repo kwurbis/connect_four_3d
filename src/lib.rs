@@ -10,3 +10,4 @@ pub mod driver;
 pub mod bdd;
 pub mod allis;
 pub mod dfpn;
+pub mod zstatic;
