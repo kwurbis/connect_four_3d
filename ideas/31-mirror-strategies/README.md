@@ -1,0 +1,112 @@
+# Idea 31 — Mirror and pairing strategies for O
+
+Status: **done, negative as a strategy, informative about X.** No column
+pairing works for O from the empty board. Statically at least 20 lines
+stay open. With tactics, X wins in 6 moves. With a lookahead of 2 X
+moves, X needs 7–8.
+
+## Question
+
+O answers every X move in the partner column of a fixed pairing of the
+16 columns. A mirror image of the floor is one such pairing, for
+example the point reflection (x, y) ↦ (3−x, 3−y). The move is always
+legal, because paired columns stay equally high.
+
+* Which lines can X still complete?
+* What is the best pairing, and where exactly does it fail?
+* Can the pairing be repaired locally?
+
+Following the suggestion "also try other pairings of columns", not only
+the geometric mirrors are tested but **all** pairings. A column may also
+be its own partner. Then O plays on top of X's stone in that column
+(claimeven): X gets layers 0 and 2, O layers 1 and 3. That gives all
+46,206,736 involutions of the 16 columns.
+
+## Part A: the static strategy (`pairings.rs`)
+
+X picks one cell of every level pair and gets the lower cells of the
+claimeven columns. A line stays **open** (X completes it against the
+strategy) if it contains neither an O cell of a claimeven column nor a
+whole level pair.
+
+| strategy | open lines | flat | rising | vertical |
+|---|---|---|---|---|
+| point reflection | 68 | 32 | 20 | 16 |
+| mirror x (or y) | 60 | 24 | 20 | 16 |
+| diagonal (4 claimeven columns) | 40 | 18 | 10 | 12 |
+| claimeven everywhere | 20 | 20 | 0 | 0 |
+| best of all 46 million | **20** | 16–20 | 0 | 0–4 |
+| best without claimeven columns (1,786 pairings) | 44 | 8 | 20 | 16 |
+
+There are 40 flat lines (within one layer), 20 rising lines (through all
+four layers, not vertical) and 16 vertical lines.
+
+Why it must fail:
+
+* **A level pair never blocks a vertical or a rising line.** Both cells
+  of a level pair lie on the same layer, and a vertical or rising line
+  has one cell per layer. So every pure pairing leaves all 16 vertical
+  and all 20 rising lines open. Only claimeven columns block them, by
+  their cells on layers 1 and 3.
+* **Claimeven columns leave the flat lines of layers 0 and 2 to X.**
+  Only a level pair can block those lines.
+* **The minimum is 20 open lines, and 289 involutions reach it.** All of
+  them are mostly claimeven: 8–16 claimeven columns and at most four
+  column pairs (by number of claimeven columns 8 / 10 / 12 / 14 / 16:
+  4 / 64 / 180 / 40 / 1 involutions). This is Theorem 6 of idea 2 ("no pairing
+  strategy from the empty board") in numbers: the best static strategy
+  still leaves 20 lines.
+
+## Part B: pairing with tactics and local repair (`strat.rs`)
+
+O plays dynamically:
+
+1. win if possible;
+2. block a playable X threat;
+3. otherwise the partner cell of X's last stone, if it is not directly
+   below an X threat;
+4. otherwise the safe cell with the best move score.
+
+**Local repair with lookahead k:** O tries the partner cell first, then
+the other cells. It takes the first one after which X cannot force a
+win within k X moves. X's opponent inside that check is the same
+strategy with lookahead k − 1.
+
+Against each strategy, the fewest X moves that force a win
+(iterative deepening; O is deterministic, so this is a one-player
+search):
+
+| strategy | k = 0 | k = 1 | k = 2 | k = 3 |
+|---|---|---|---|---|
+| claimeven | 6 | 6 | 7 | (running) |
+| point reflection | 6 | 6 | 8 | |
+| mirror x | 6 | 6 | 8 | |
+| diagonal | 6 | 6 | 7 | |
+| best mixed (pair ab, ef; claimeven otherwise) | 6 | 6 | 7 | |
+| best pure (01 26 37 45 8b 9c af de) | 6 | 6 | 8 | |
+
+(k = 1 only sees threats that are already playable, which rule 2
+already blocks. So it changes nothing.)
+
+Winning games (columns, X first, O's replies in between):
+
+* **Claimeven, k = 0:** `0011669932c`. X plays 0, 1, 6, 9 on the
+  bottom layer, and O puts its stones on top. Then X 3 threatens both
+  the row 0-1-2-3 at cell 2 and the diagonal 3-6-9-c at cell c. This is
+  a double threat on the bottom layer, which claimeven leaves to X.
+* **Point reflection, k = 0:** `0f3c5a9612d`. X 0, 3, 5, 9, 1 on the
+  bottom layer, O mirrored. Then X threatens row 0-1-2-3 at cell 2 and
+  column line 1-5-9-d at cell d.
+
+## What it shows
+
+* Pairing strategies give O nothing from the empty board. Statically,
+  20 lines stay open in the best case. With tactics, X wins in 6
+  moves with a double threat on the bottom layer.
+* **What X must exploit:** the flat lines of the even layers (0 and 2)
+  in columns where O plays claimeven, and the vertical and rising lines
+  in paired columns. No pairing closes both kinds at once.
+* Local repair helps only by the depth of the lookahead: k = 2 buys 1–2
+  X moves. The mirror pairings (point reflection, mirror x, best pure)
+  survive one move longer than claimeven. So the best "symmetry" is
+  not a fixed pairing but search, which is the real game.
