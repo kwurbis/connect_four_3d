@@ -17,7 +17,9 @@ fn main() {
     let p = Pos::from_moves(a.get(4).map(|s| s.as_str()).unwrap_or("")).unwrap();
     let nl = c43d::board::active_mask().count_ones();
     print!("{} ({nl} lines) after '{}':", a[1], a.get(4).map(|s| s.as_str()).unwrap_or(""));
-    for attacker in 0..2 {
+    // LINES_ONLY=O: only the question "can O win?"
+    let first = if std::env::var("LINES_ONLY").is_ok_and(|v| v == "O") { 1 } else { 0 };
+    for attacker in first..2 {
         // LINES_PLAIN=1: no static rules (cross-check)
         let plain = std::env::var("LINES_PLAIN").is_ok_and(|v| v == "1");
         let cfg = if plain { Config { attacker, ..Default::default() } } else { Config { attacker, pairing: true, oddthreat: true, oddthreat2: true, xae: true, aftereven: true, twothreats: true, pairs_o: true, ..Default::default() } };
