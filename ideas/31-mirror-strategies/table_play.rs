@@ -175,6 +175,55 @@ impl S {
         }
         true
     }
+
+    /// The table entries (cell O played, its partner or NONE) that O's
+    /// winning strategy relies on: every table that agrees on them loses too.
+    fn core(&mut self, x: u64, o: u64, d: u8, out: &mut std::collections::BTreeSet<(u8, u8)>, seen: &mut std::collections::HashSet<(u64, u64)>) {
+        if !seen.insert((x, o)) {
+            return;
+        }
+        let d = d.max(1);
+        let a = self.o_node(x, o, d);
+        assert!(a != NONE, "core: not an O win");
+        let a = a as usize;
+        let no = o | 1 << a;
+        if wins(&self.lines, self.clm[a], no) {
+            return;
+        }
+        let occ = x | no;
+        let pl = playable(occ);
+        if self.tactics {
+            let mut block = NONE;
+            let mut two = false;
+            for f in 0..64 {
+                if pl >> f & 1 == 1 && wins(&self.lines, self.clm[f], no | 1 << f) {
+                    if block != NONE {
+                        two = true;
+                    }
+                    block = f as u8;
+                }
+            }
+            if two {
+                return;
+            }
+            if block != NONE {
+                // first threat in index order, as in x_node
+                let b = (0..64).find(|&f| pl >> f & 1 == 1 && wins(&self.lines, self.clm[f], no | 1 << f)).unwrap();
+                return self.core(x | 1 << b, no, d - 1, out, seen);
+            }
+        }
+        let p = self.partner[a];
+        out.insert((a as u8, p));
+        if p != NONE && pl >> p & 1 == 1 {
+            return self.core(x | 1 << p, no, d - 1, out, seen);
+        }
+        let mut m = pl;
+        while m != 0 {
+            let f = m.trailing_zeros() as usize;
+            m &= m - 1;
+            self.core(x | 1 << f, no, d - 1, out, seen);
+        }
+    }
 }
 
 fn main() {
@@ -276,5 +325,12 @@ fn main() {
             }
         }
         println!("one game (cell = column hex + layer 1..4): {}", game.join(" "));
+        if std::env::var("CORE").is_ok() {
+            let mut out = std::collections::BTreeSet::new();
+            let mut seen = std::collections::HashSet::new();
+            st.core(x0, 0, depth, &mut out, &mut seen);
+            let v: Vec<String> = out.iter().map(|(a, p)| format!("{a}:{p}")).collect();
+            println!("core: {}", v.join(" "));
+        }
     }
 }
