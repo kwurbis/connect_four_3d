@@ -245,7 +245,7 @@ impl<'a> Solver<'a> {
         // board (with the stone count they also fix the side to move)
         let mut flag = 0u64;
         let free = !self.g.mask & 0xFFFF;
-        for (k, &n) in self.pass.iter().enumerate() {
+        for (k, &n) in self.pass.iter().enumerate().filter(|&(_, &n)| n > 0) {
             let col = (0..16).filter(|&c| free >> c & 1 == 1).nth(k).unwrap();
             for z in 0..n.min(4) {
                 flag |= 1u64 << (col + 16 * z);

@@ -202,3 +202,11 @@ path = "ideas/31-mirror-strategies/pairings.rs"
 [[example]]
 name = "strat31"
 path = "ideas/31-mirror-strategies/strat.rs"
+
+[[example]]
+name = "check32"
+path = "ideas/32-line-subsets/check.rs"
+
+[[example]]
+name = "lines32"
+path = "ideas/32-line-subsets/lines.rs"

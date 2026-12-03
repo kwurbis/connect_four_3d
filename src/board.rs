@@ -94,10 +94,12 @@ fn build_geometry() -> Geometry {
     }
     assert_eq!(ordered.len(), 76);
     let lines = ordered;
+    // the per-cell tables hold only the active lines (`set_active_lines`)
+    let act = active_mask();
     let mut cell_lines = [[0u64; 7]; 64];
     let mut cell_nlines = [0u8; 64];
     let mut cell_line_idx = [[0u8; 7]; 64];
-    for (li, &l) in lines.iter().enumerate() {
+    for (li, &l) in lines.iter().enumerate().filter(|&(li, _)| act >> li & 1 == 1) {
         for c in 0..64 {
             if l & bit(c) != 0 {
                 let n = cell_nlines[c] as usize;
@@ -108,7 +110,7 @@ fn build_geometry() -> Geometry {
         }
     }
     let mut pair_line = vec![255u8; 64 * 64];
-    for (li, &l) in lines.iter().enumerate() {
+    for (li, &l) in lines.iter().enumerate().filter(|&(li, _)| act >> li & 1 == 1) {
         for a in 0..64 {
             for b in 0..64 {
                 if a != b && l & bit(a) != 0 && l & bit(b) != 0 {
@@ -118,7 +120,7 @@ fn build_geometry() -> Geometry {
         }
     }
     let mut cell_line_mask = [0u128; 64];
-    for (li, &l) in lines.iter().enumerate() {
+    for (li, &l) in lines.iter().enumerate().filter(|&(li, _)| act >> li & 1 == 1) {
         for c in 0..64 {
             if l & bit(c) != 0 {
                 cell_line_mask[c] |= 1u128 << li;
@@ -136,9 +138,10 @@ fn build_geometry() -> Geometry {
     Geometry { lines, cell_lines, cell_nlines, cell_line_idx, pair_line, cell_line_mask, col_above_mask }
 }
 
+static GEO: OnceLock<Geometry> = OnceLock::new();
+
 pub fn geo() -> &'static Geometry {
-    static G: OnceLock<Geometry> = OnceLock::new();
-    G.get_or_init(build_geometry)
+    GEO.get_or_init(build_geometry)
 }
 
 // ---------------------------------------------------------------------------
@@ -176,11 +179,78 @@ pub const LANES: ([u64; 16], [u64; 16]) = {
     (b, s)
 };
 
+// ---------------------------------------------------------------------------
+// Active lines (idea 32): the game may be played with only some direction
+// groups counting as wins. Default: all 76 lines. Set once, before the first
+// use of `geo()`, with `set_active_lines`.
+// ---------------------------------------------------------------------------
+
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+macro_rules! act_bases {
+    ($($i:literal)*) => { [$(AtomicU64::new(LANES.0[$i])),*] };
+}
+static ACT_BASES: [AtomicU64; 16] = act_bases!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15);
+static ACT_MASK: [AtomicU64; 2] = [AtomicU64::new(!0), AtomicU64::new((1 << 12) - 1)];
+
+/// Direction groups of a class letter: 'x', 'y' flat rows, 'v' vertical,
+/// 'f' floor diagonals, 's' slanted diagonals of the vertical planes, 'd'
+/// space diagonals; 'h' = x, y, f; 'r' = s, d.
+fn class_groups(c: char) -> &'static [usize] {
+    match c {
+        'x' => &[0],
+        'y' => &[1],
+        'v' => &[2],
+        'f' => &[3, 4],
+        's' => &[5, 6, 7, 8],
+        'd' => &[9, 10, 11, 12],
+        'h' => &[0, 1, 3, 4],
+        'r' => &[5, 6, 7, 8, 9, 10, 11, 12],
+        _ => panic!("unknown line class {c}"),
+    }
+}
+
+/// Lets only the lines of the given classes count (see `class_groups`).
+/// Must be called before the first use of `geo()`.
+pub fn set_active_lines(classes: &str) {
+    assert!(GEO.get().is_none(), "set_active_lines after geo()");
+    let mut on = [false; 13];
+    for c in classes.chars() {
+        for &g in class_groups(c) {
+            on[g] = true;
+        }
+    }
+    let mut mask = 0u128;
+    let mut off = 0;
+    for (g, &(base, _)) in GROUPS.iter().enumerate() {
+        let n = base.count_ones();
+        if on[g] {
+            mask |= ((1u128 << n) - 1) << off;
+        }
+        ACT_BASES[g].store(if on[g] { base } else { 0 }, Relaxed);
+        off += n;
+    }
+    ACT_MASK[0].store(mask as u64, Relaxed);
+    ACT_MASK[1].store((mask >> 64) as u64, Relaxed);
+}
+
+/// Bitmask over line indices of the active lines.
+#[inline(always)]
+pub fn active_mask() -> u128 {
+    ACT_MASK[0].load(Relaxed) as u128 | (ACT_MASK[1].load(Relaxed) as u128) << 64
+}
+
+/// Bases of the 16 lanes, 0 for inactive groups.
+#[inline(always)]
+pub fn active_bases() -> [u64; 16] {
+    std::array::from_fn(|i| ACT_BASES[i].load(Relaxed))
+}
+
 /// Bitmask over line indices of the lines fully contained in `b`.
 #[inline]
 pub fn lines_within(b: u64) -> u128 {
     // the shifts in 16 vectorizable lanes, then one pext per group
-    let (bases, shifts) = LANES;
+    let (shifts, bases) = (LANES.1, active_bases());
     let mut full = [0u64; 16];
     for i in 0..16 {
         let s = shifts[i];
@@ -189,7 +259,7 @@ pub fn lines_within(b: u64) -> u128 {
     // groups 0..2 hold 16 lines each, 3..8 four, 9..12 one
     let lo = pext(full[0], GROUPS[0].0) | pext(full[1], GROUPS[1].0) << 16 | pext(full[2], GROUPS[2].0) << 32 | pext(full[3], GROUPS[3].0) << 48 | pext(full[4], GROUPS[4].0) << 52 | pext(full[5], GROUPS[5].0) << 56 | pext(full[6], GROUPS[6].0) << 60;
     let hi = pext(full[7], GROUPS[7].0) | pext(full[8], GROUPS[8].0) << 4 | ((full[9] != 0) as u64) << 8 | ((full[10] != 0) as u64) << 9 | ((full[11] != 0) as u64) << 10 | ((full[12] != 0) as u64) << 11;
-    lo as u128 | (hi as u128) << 64
+    (lo as u128 | (hi as u128) << 64) & active_mask()
 }
 
 /// Scalar version of `lines_within` (reference for tests and benchmarks).
@@ -234,8 +304,8 @@ pub const fn rep(cols: u64) -> u64 {
 #[inline]
 pub fn has_line(b: u64) -> bool {
     let mut acc = 0u64;
-    for &(base, s) in &GROUPS {
-        acc |= b & (b >> s) & (b >> (2 * s)) & (b >> (3 * s)) & base;
+    for (i, &(_, s)) in GROUPS.iter().enumerate() {
+        acc |= b & (b >> s) & (b >> (2 * s)) & (b >> (3 * s)) & ACT_BASES[i].load(Relaxed);
     }
     acc != 0
 }
@@ -245,7 +315,7 @@ pub fn has_line(b: u64) -> bool {
 #[inline]
 pub fn threat_cells(p: u64) -> u64 {
     // 16 lanes so that this vectorizes (see `LANES`)
-    let (bases, shifts) = LANES;
+    let (shifts, bases) = (LANES.1, active_bases());
     let mut t = [0u64; 16];
     for i in 0..16 {
         let (base, s) = (bases[i], shifts[i]);

@@ -35,7 +35,7 @@ pub enum KeyMode {
 #[inline(always)]
 pub fn live_cells(x: u64, o: u64) -> u64 {
     // 16 lanes (13 groups + padding with base 0) so that this vectorizes
-    let (bases, shifts) = crate::board::LANES;
+    let (shifts, bases) = (crate::board::LANES.1, crate::board::active_bases());
     let mut r = [0u64; 16];
     for i in 0..16 {
         let (base, s) = (bases[i], shifts[i]);

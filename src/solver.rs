@@ -575,7 +575,11 @@ pub fn pairs_o_wins(pos: &Pos) -> bool {
     let mut no = 0;
     // O has a line that X can never touch: only X must be shut out
     let mut o_always = false;
-    for &l in &geo().lines {
+    let act = crate::board::active_mask();
+    for (li, &l) in geo().lines.iter().enumerate() {
+        if act >> li & 1 == 0 {
+            continue;
+        }
         if l & !(bx | next) == 0 {
             xneed[nx] = l & next;
             nx += 1;
