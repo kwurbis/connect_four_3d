@@ -318,3 +318,44 @@ A free stone in a V part or an H part changes who plays first there,
 so it can break the scheme. Whether X can always place them
 harmlessly, and whether X can defend the last 2–8 open lines by
 tactics, is open.
+
+## Part F: playing the tables against a free O (`table_play.rs`, `table_search.py`)
+
+The tables of part E are only static. Here X really plays them: after
+X's first stone, X answers every O move with its table partner. If the
+partner is occupied or not playable, X has a free move, and the search
+tries every free move. O plays freely. The question is whether O can
+still win. The search is an AND/OR search with a memo and iterative
+deepening on the number of O moves.
+
+* **Strict table play loses at once.** For the centre table of part E,
+  O just plays the open bottom anti-diagonal and wins with its 4th move.
+* **With tactics (`TACTICS=1`):** X first wins at once if it can, else
+  blocks a playable O threat, else follows the table. O still wins in
+  5 moves. O plays the two open lines and a closed row so that X's
+  block of the anti-diagonal takes the place of a table answer. The
+  game: X 51, O 31, X 11, O c1, X f1, O a1, X a2, O b1, X 71, O 91
+  (double threat at 61 and 81), X 61, O 81 wins.
+* **`table_search.py`:** CP-SAT supplies up to 4 different optimal
+  tables per setting. Settings: first stone in the centre, corner or
+  edge; at most 1, 3, 5 or 7 lone cells; with or without the extra
+  rule "every line through the bottom layer is closed". Each table is
+  played with tactics. **All 80 tables lose.** O wins within 5–8 O
+  moves (`out/table_search.txt`).
+
+| first stone | bottom lines may be open | all bottom lines closed |
+|---|---|---|
+| centre | 2–8 open lines, O wins in 5 | 4–9 open lines, O wins in 7 |
+| corner | 2–9 open lines, O wins in 5 | 5–10 open lines, O wins in 6–8 |
+| edge | 2–9 open lines, O wins in 5 | no table exists |
+
+How O wins against a table with closed bottom lines: O takes lone cells
+early, so X has to make free moves. O then builds threats whose blocks
+take the place of table answers. Every block breaks a pair, and the
+broken pairs give O a double threat (example game in
+`out/table_search.txt`).
+
+**Conclusion:** a fixed answer table with tactical blocking does not
+hold. The open lines and the free moves are not a small leftover to
+patch. They are exactly where the tempo fight of idea 26 decides the
+game.
