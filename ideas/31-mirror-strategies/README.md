@@ -118,3 +118,36 @@ Winning games (columns, X first, O's replies in between):
   sometimes loses that gain again. The mirror pairings (point reflection, mirror x, best pure)
   survive one move longer than claimeven. So the best "symmetry" is
   not a fixed pairing but search, which is the real game.
+
+## Part C: the best pairing of the bottom layer, exactly (`plane_pairing.rs`)
+
+All 2,027,025 perfect matchings of the 16 bottom cells are enumerated.
+On the bottom layer every matching is legal for O, since every cell is
+playable from the start. A line is destroyed if it contains a pair.
+Only the 10 flat lines of the layer (4 rows, 4 columns, 2 diagonals) can
+be destroyed: every other line has just one bottom cell.
+
+* **The maximum is 8 of 10 lines, reached by 1,786 matchings.** This is
+  also an upper bound: 8 pairs, and each pair lies in at most one line.
+  So no pairing of the bottom layer destroys all its lines.
+* The two lines left open can be 37 of the 45 possible pairs of lines,
+  including two parallel lines that share no cell, for example the
+  rows y = 0 and y = 3:
+
+```
+        x=0  x=1  x=2  x=3
+  y=0    A    B    C    D    <- open
+  y=1    E    F    F    G
+  y=2    E    H    H    G
+  y=3    D    B    C    A    <- open
+```
+
+  Pair A destroys the diagonal, D the anti-diagonal, B, C, E, G the four
+  columns, and F, H the rows y = 1 and y = 2.
+* Histogram over all matchings of the number of destroyed lines (0 to 8):
+  7,588 / 64,672 / 241,765 / 485,824 / 589,738 / 428,848 / 174,532 /
+  32,272 / 1,786.
+
+For comparison, the wall of columns 0–3 (a vertical plane, with
+gravity) admits only 25 legal matchings, and the best destroys 6 of
+its 10 lines. Both diagonals always stay open there.
