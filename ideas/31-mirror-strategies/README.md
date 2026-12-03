@@ -151,3 +151,50 @@ be destroyed: every other line has just one bottom cell.
 For comparison, the wall of columns 0–3 (a vertical plane, with
 gravity) admits only 25 legal matchings, and the best destroys 6 of
 its 10 lines. Both diagonals always stay open there.
+
+### Open lines that share a cell
+
+Among the 1,786 best matchings, 1,168 leave two open lines that share a
+cell. That cell is always one of the 8 cells on the two diagonals (146
+matchings each), because only these cells lie on three lines of the
+layer. Example (shared cell `*`; its open lines are the row y = 0 and
+the anti-diagonal):
+
+```
+        x=0  x=1  x=2  x=3
+  y=0    A    B    C    D*
+  y=1    E    F    F    D
+  y=2    E    G    C    G
+  y=3    H    B    H    A
+```
+
+### Consequence: O destroys the whole bottom layer
+
+X's first move is always on the bottom layer. O answers on such a
+shared cell s and pairs the other 14 cells (`after_first`, exact
+search). The 3 lines through s are dead, and the other 7 lines each get
+one of the 7 pairs. This works after every first move of X. By the
+symmetry of the layer, three first moves cover all cases:
+
+| X's first move | O's answers that destroy all 10 lines |
+|---|---|
+| corner (0, 0) | the other 7 diagonal cells |
+| edge (1, 0) | all 8 diagonal cells |
+| centre (1, 1) | the other 7 diagonal cells |
+
+Example, X on the corner:
+
+```
+        x=0  x=1  x=2  x=3
+  y=0    X    A    B    O
+  y=1    C    A    B    C
+  y=2    D    E    F    E
+  y=3    D    G    G    F
+```
+
+So if O answers every later bottom move of X inside the pairing, X never
+completes a line of the bottom layer. The pairing covers only this
+layer: X's moves above it need other answers. This is why the bottom
+layer is no weakness of O by itself. The bottom-layer double threats of
+part B only arise because the claimeven and mirror strategies answer
+there on top or in the mirrored column, and not with this pairing.
