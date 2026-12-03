@@ -52,6 +52,15 @@ impl V {
             s.record = Some(HashMap::new());
             assert_eq!(s.solve(&p), Some(true), "solver: O does not win\n{}", p.to_string_board());
             self.rec.extend(s.record.take().unwrap());
+            if !self.rec.contains_key(&(x, o)) {
+                // settled without a recorded move (e.g. a table hit): try the moves
+                let pl = !occ & ((occ << 16) | LAYER0);
+                let c = (0..64).filter(|&i| pl >> i & 1 == 1).find(|&i| {
+                    let mut s = Solver::new(&self.tt, Config { attacker: 1, ..Default::default() });
+                    s.solve(&p.play(i)) == Some(true)
+                });
+                self.rec.insert((x, o), c.expect("no winning O move") as u8);
+            }
         }
         1u64 << self.rec[&(x, o)]
     }
