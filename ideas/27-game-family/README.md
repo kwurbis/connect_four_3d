@@ -30,8 +30,9 @@ column set onto itself (L: 2, U: 2, triangle: 2), about half the nodes (L:
 runs a single search and checkpoints its table to `FAMILY_CKPT` every
 `FAMILY_EVERY` nodes; a restarted run loads it and finds the solved subtrees
 again (tested on the L: interrupted and resumed run gives the same result).
-`run_u.sh` (re)starts the U-shape searches after X 0 (all decided now); it
-is safe to call again after a container restart.
+`run_u.sh` (re)starts the U-shape searches after X 0 (all decided now),
+`run_ring.sh` the searches on the ring; both are safe to call again after
+a container restart.
 
 `after=` gives the value of every reply after the moves, `pv=` a principal
 variation (winning side: cheapest winning move; losing side: most resistant
@@ -48,6 +49,7 @@ move) and the final board.
 | plus: walls sharing inner column 5 | 4567159d | 28 | 19 | draw | only 5 (shared); 6 moves lose |
 | U: three walls | 0123478bcf | 40 | 28 | draw | only 0 and its mirror image 3 (shared corners); all middle columns lose (mirror symmetry: X 1, X 4, X 8 suffice; 4.9·10¹⁰, 3.5·10¹⁰, 1.5·10¹⁰ nodes); after X 8, O wins with the shared corner 0; the free end X c loses too (2.3·10¹⁰ nodes), unlike in the L; X 0: X cannot win (5.1·10⁹ nodes, 15 min) and O cannot win (decided by the run with the static rules of idea 28: 2.3·10¹⁰ nodes, 2.3 h, seeded with the table of the rule-free run, which had not finished after 1.39·10¹² nodes) |
 | triangle: wall, wall, anti-diagonal in a cycle | 012348c69 | 36 | 27 | draw (2.8·10¹⁰ nodes, 81 min) | the 3 corners 0, 3, c (shared columns); all 6 middle columns lose (by symmetry two cases: X 0 draw, 2.7·10¹⁰ nodes; X 1 O wins, 1.3·10⁹ nodes) |
+| ring: the four border walls | 0123478bcdef | 48 | 36 | running (`run_ring.sh`) | all 8 floor symmetries keep the ring, so X has two first moves: corner 0 and edge middle 1; running with the static rules of idea 28: after X 1 "can O win?", after X 0 "can X win?" and "can O win?" |
 
 Triangle replies after X 1 (complete): O wins with the three shared
 columns 0, 3 and c (even with c, which is not in the plane X played in) and
