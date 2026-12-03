@@ -10,6 +10,35 @@ use c43d::ntt::{KeyMode, NormTT};
 use c43d::solver::Table;
 use c43d::board::Pos;
 
+/// Class of a line by its direction: 'v' vertical, 'x' / 'y' flat rows
+/// along x / y, 'f' floor diagonals, 's' slanted diagonals in the vertical
+/// planes (xz, yz), 'd' space diagonals.
+pub fn line_class(l: u64) -> char {
+    let a = l.trailing_zeros() as i32;
+    let b = (l & (l - 1)).trailing_zeros() as i32;
+    let (dx, dy, dz) = ((b & 3) - (a & 3), ((b >> 2) & 3) - ((a >> 2) & 3), (b >> 4) - (a >> 4));
+    match (dx != 0, dy != 0, dz != 0) {
+        (false, false, true) => 'v',
+        (true, false, false) => 'x',
+        (false, true, false) => 'y',
+        (true, true, false) => 'f',
+        (true, true, true) => 'd',
+        _ => 's',
+    }
+}
+
+/// Is class `c` among `keep`? Besides the class letters: 'h' = all flat
+/// lines (x, y, f), 'r' = all rising lines (s, d).
+fn class_kept(keep: &str, c: char) -> bool {
+    keep.contains(c) || (keep.contains('h') && "xyf".contains(c)) || (keep.contains('r') && "sd".contains(c))
+}
+
+/// FAMILY_LINES: the line classes that count (letters of `line_class`;
+/// default all, "vxyfsd").
+fn line_classes() -> String {
+    std::env::var("FAMILY_LINES").unwrap_or_else(|_| "vxyfsd".into())
+}
+
 pub struct Game {
     pub mask: u64,
     /// floor symmetries (indices for apply_sym) that map the column set onto itself
@@ -26,9 +55,11 @@ impl Game {
                 mask |= 1 << (c + 16 * z);
             }
         }
-        let lines: Vec<u64> = geo().lines.iter().copied().filter(|&l| l & !mask == 0).collect();
+        let keep = line_classes();
+        let lines: Vec<u64> = geo().lines.iter().copied().filter(|&l| l & !mask == 0 && class_kept(&keep, line_class(l))).collect();
         let cell_lines = (0..64).map(|i| lines.iter().copied().filter(|&l| l >> i & 1 == 1).collect()).collect();
-        let syms = (0..8).filter(|&k| apply_sym(k, mask) == mask).collect();
+        // symmetries of the floor that map the columns and the lines onto themselves
+        let syms = (0..8).filter(|&k| apply_sym(k, mask) == mask && lines.iter().all(|&l| lines.contains(&apply_sym(k, l)))).collect();
         Game { mask, syms, lines, cell_lines }
     }
 
