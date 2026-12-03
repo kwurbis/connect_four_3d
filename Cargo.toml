@@ -182,3 +182,7 @@ path = "ideas/28-family-tempo-rules/zip.rs"
 [[example]]
 name = "fire_main"
 path = "ideas/28-family-tempo-rules/fire_main.rs"
+
+[[example]]
+name = "bench_late"
+path = "ideas/29-late-allis/bench_late.rs"
