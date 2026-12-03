@@ -385,3 +385,32 @@ in its output "O" is the free first player), X wins quickly against
 O's best tables. Against the 13-line table and the 4-line table, X wins
 with its 4th move if O follows the table strictly. If O also blocks,
 X wins with its 6th move, by a double threat in the bottom layer.
+
+## Part H: learning loop (`cegar.py`)
+
+CEGAR (counterexample-guided refinement) for X's table, first stone in
+the centre:
+
+1. CP-SAT proposes a table (part E model, fewest open lines).
+2. `table_play` (with tactics) plays it against a free O.
+3. If O wins, `table_play` prints the **core** of O's win: the table
+   entries (cell O played, its partner) that O's winning strategy uses.
+   Every table that agrees on all of them loses in the same way, so the
+   combination is forbidden.
+4. Back to step 1.
+
+The loop would end with a table O cannot beat, or with no table left.
+
+**Result: stopped after 2,125 rounds (90 min), no progress.**
+
+* O won every logged round in exactly 5 moves.
+* Every core had exactly 4 entries: X's answers to O's 4 preparatory
+  moves.
+* The static quality of the proposed tables got worse (2, then 3, then 4
+  open lines), and O's win did not get longer.
+
+Each nogood removes only the tables with those 4 answers. The solver
+simply moves on to a table with the same weakness elsewhere. Signs of
+progress would have been longer O wins (6, 7, 8 moves); none appeared.
+This matches parts F and G and idea 33: against any fixed answer table,
+the attacker builds a double threat.
