@@ -78,15 +78,22 @@ search):
 
 | strategy | k = 0 | k = 1 | k = 2 | k = 3 |
 |---|---|---|---|---|
-| claimeven | 6 | 6 | 7 | (running) |
-| point reflection | 6 | 6 | 8 | |
-| mirror x | 6 | 6 | 8 | |
-| diagonal | 6 | 6 | 7 | |
-| best mixed (pair ab, ef; claimeven otherwise) | 6 | 6 | 7 | |
-| best pure (01 26 37 45 8b 9c af de) | 6 | 6 | 8 | |
+| claimeven | 6 | 6 | 7 | 6 |
+| point reflection | 6 | 6 | 8 | 8 |
+| mirror x | 6 | 6 | 8 | 8 |
+| diagonal | 6 | 6 | 7 | 7 |
+| best mixed (pair ab, ef; claimeven otherwise) | 6 | 6 | 7 | 6 |
+| best pure (01 26 37 45 8b 9c af de) | 6 | 6 | 8 | – (out of memory) |
 
 (k = 1 only sees threats that are already playable, which rule 2
-already blocks. So it changes nothing.)
+already blocks. So it changes nothing. The k = 3 run of the best pure
+pairing was killed for lack of memory, while the ring searches of
+idea 27 held 8 GB of tables.)
+
+**More lookahead does not help.** With k = 3, claimeven and the best
+mixture lose faster than with k = 2: 6 instead of 7 moves. The
+deterministic choices change, and the new ones lose beyond the horizon.
+The mirror pairings stay at 8 moves.
 
 Winning games (columns, X first, O's replies in between):
 
@@ -106,7 +113,8 @@ Winning games (columns, X first, O's replies in between):
 * **What X must exploit:** the flat lines of the even layers (0 and 2)
   in columns where O plays claimeven, and the vertical and rising lines
   in paired columns. No pairing closes both kinds at once.
-* Local repair helps only by the depth of the lookahead: k = 2 buys 1–2
-  X moves. The mirror pairings (point reflection, mirror x, best pure)
+* Local repair helps only by the depth of the lookahead, and not
+  reliably: k = 2 buys 1–2 X moves, while k = 3 buys nothing more and
+  sometimes loses that gain again. The mirror pairings (point reflection, mirror x, best pure)
   survive one move longer than claimeven. So the best "symmetry" is
   not a fixed pairing but search, which is the real game.
