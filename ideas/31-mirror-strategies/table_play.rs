@@ -181,7 +181,8 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let plan_s = args.get(1).cloned().unwrap_or("HHOX,HHOX,HOXL,HHOX,HHOX,XOXL,OXOX,HHOX,HOXL,HOXL,OXOX,HHOX,HHOX,OXOX,HOXL,HHOX".into());
     let pairs_s = args.get(2).cloned().unwrap_or("04,13,2e,7b,89,cf".into());
-    let s: usize = args.get(3).map(|v| usize::from_str_radix(v, 16).unwrap()).unwrap_or(5);
+    // "-": no first stone; then the free side moves first (a table for the second player)
+    let s: usize = args.get(3).map(|v| if v == "-" { 99 } else { usize::from_str_radix(v, 16).unwrap() }).unwrap_or(5);
     let plan: Vec<Vec<u8>> = plan_s.split(',').map(|p| p.as_bytes().to_vec()).collect();
     assert_eq!(plan.len(), 16);
     let mut partner = [NONE; 64];
@@ -217,7 +218,7 @@ fn main() {
     let g = geo();
     let mut st = S { lines: g.lines.clone(), clm: g.cell_line_mask.to_vec(), partner, memo: Map::default(), nodes: 0, free: 0, blocks: 0, tactics: std::env::var("TACTICS").map_or(false, |v| v == "1"), t0: std::time::Instant::now() };
     println!("plan {plan_s} pairs {pairs_s} first stone column {s:x}, X blocks threats: {}", st.tactics);
-    let x0 = 1u64 << s;
+    let x0 = if s == 99 { 0 } else { 1u64 << s };
     let maxd: u8 = std::env::var("DEPTH").map_or(32, |v| v.parse().unwrap());
     let mut r = NONE;
     let mut depth = 0;
@@ -235,7 +236,7 @@ fn main() {
         // one game: O's winning moves; X answers as in x_node, free moves: lowest cell
         let (mut x, mut o) = (x0, 0u64);
         let mut d = depth;
-        let mut game = vec![format!("X {s:x}1")];
+        let mut game = if s == 99 { vec![] } else { vec![format!("X {s:x}1")] };
         'g: loop {
             d = d.max(1); // a double threat wins without a depth budget
             let a = st.o_node(x, o, d) as usize;

@@ -359,3 +359,29 @@ broken pairs give O a double threat (example game in
 hold. The open lines and the free moves are not a small leftover to
 patch. They are exactly where the tempo fight of idea 26 decides the
 game.
+
+## Part G: an H/V table for O (`o_table.py`)
+
+O is the second player, so the parity problem of X disappears. 64
+cells, and with the types `XOXO`, `HHXO`, `HHHH` there is no lone cell
+at all. X plays first in every V pair and O on top. Every X move has an
+answer, and the answer is always legal. A table with 0 open X lines
+would prove that X cannot win.
+
+CP-SAT, all results proven optimal:
+
+| table types for O | min open X lines | lone cells |
+|---|---|---|
+| `XOXO`, `HHHH` only (check = part A) | 20 | 0 |
+| `XOXO`, `HHXO`, `HHHH` (no lone cells) | **13** (all flat) | 0 |
+| the same, point-symmetric | 13 | 0 |
+| all types, at most 2 lone cells | 8 | 2 |
+| all types | 4 | 6 |
+
+So no H/V table proves a draw for O. Without lone cells, 13 flat lines
+of layers 1 and 3 stay open, which are the layers X gets in the V
+pairs. Played with `table_play` (roles swapped, `-` = no first stone;
+in its output "O" is the free first player), X wins quickly against
+O's best tables. Against the 13-line table and the 4-line table, X wins
+with its 4th move if O follows the table strictly. If O also blocks,
+X wins with its 6th move, by a double threat in the bottom layer.
