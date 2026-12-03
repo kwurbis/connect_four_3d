@@ -25,12 +25,22 @@ struct V {
 impl V {
     /// Positions with the same key are the same game. A cell with no cell
     /// of an active line at or above it in its column is a pure tempo move:
-    /// only the number of such empty cells counts. Other cells count by
+    /// only the number of such empty, reachable cells counts. Other cells count by
     /// occupancy, cells of active lines also by colour. (The side to move
     /// follows from the key.)
     fn key(&self, x: u64, o: u64) -> (u64, u64, u8) {
         let occ = x | o;
-        (occ & !self.tempo, x & self.rel, (!occ & self.tempo).count_ones() as u8)
+        // empty tempo cells that are reachable: in columns whose other cells
+        // are all filled (above an unfilled cell they are all empty anyway)
+        let mut n = 0;
+        for c in 0..16 {
+            let col = 0x0001_0001_0001_0001u64 << c;
+            let nt = col & !self.tempo;
+            if occ & nt == nt {
+                n += (!occ & col & self.tempo).count_ones();
+            }
+        }
+        (occ & !self.tempo, x & self.rel, n as u8)
     }
     fn wins(&self, s: u64) -> bool {
         self.lines.iter().any(|&l| l & s == l)
@@ -79,7 +89,13 @@ impl V {
                 self.rec.insert(k, c.expect("no winning O move") as u8);
             }
         }
-        1u64 << self.rec[&k]
+        let c = 1u64 << self.rec[&k];
+        if c & self.tempo != 0 {
+            // a tempo move of an equivalent position: any tempo move here
+            let pl = !occ & ((occ << 16) | LAYER0) & self.tempo;
+            return pl & pl.wrapping_neg();
+        }
+        c
     }
     /// O wins against every X play from (x, o), X to move
     fn check(&mut self, x: u64, o: u64) -> bool {
