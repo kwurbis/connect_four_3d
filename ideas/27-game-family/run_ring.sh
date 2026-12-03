@@ -10,7 +10,7 @@ OUT=ideas/27-game-family/out
 mkdir -p $OUT/ckpt
 cargo build --release --example family 2>&1 | grep -E "^error" && exit 1
 # job: <attacker> <moves> <table MB>
-for job in "O 1 3072" "X 0 3072" "O 0 4096"; do
+for job in "O 1 3072" "X 0 3072" "O 0 4096" "X 1 3072"; do
   set -- $job
   A=$1; M=$2; MB=$3
   log=$OUT/R${M}_$A.txt
