@@ -5,7 +5,8 @@
 //! table partner of a if it is empty and playable. Otherwise (O took a
 //! lone cell, or the table broke) X has a free move: the search tries all
 //! of them. O wins if O completes a line before X does and before the
-//! board is full. AND/OR search with a memo on O-to-move positions.
+//! board is full. AND/OR search with a memo on O-to-move positions,
+//! iterative deepening on the number of O moves (env DEPTH, default 32).
 //!
 //! Run: table_play [plan] [pairs] [s]
 //!   plan: 16 owner strings (column c = x + 4y, layers bottom first),
@@ -29,7 +30,8 @@ impl Hasher for Fx {
         self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
     }
 }
-type Map = HashMap<(u64, u64), u8, BuildHasherDefault<Fx>>;
+/// (O's winning move or NONE, depth): a win within `depth` O moves, or no win within `depth`
+type Map = HashMap<(u64, u64), (u8, u8), BuildHasherDefault<Fx>>;
 
 const NONE: u8 = 255;
 
@@ -63,9 +65,14 @@ fn playable(occ: u64) -> u64 {
 
 impl S {
     /// O to move. Returns O's winning move (+1 encoded) or NONE.
-    fn o_node(&mut self, x: u64, o: u64) -> u8 {
-        if let Some(&v) = self.memo.get(&(x, o)) {
-            return v;
+    fn o_node(&mut self, x: u64, o: u64, d: u8) -> u8 {
+        if d == 0 {
+            return NONE;
+        }
+        if let Some(&(v, dd)) = self.memo.get(&(x, o)) {
+            if (v != NONE && dd <= d) || (v == NONE && dd >= d) {
+                return v;
+            }
         }
         self.nodes += 1;
         if self.nodes % 10_000_000 == 0 {
@@ -105,18 +112,18 @@ impl S {
             order.sort_by_key(|&a| -score(a));
             for a in order {
                 let no = o | 1 << a;
-                if wins(&self.lines, self.clm[a], no) || self.x_node(x, no, a) {
+                if wins(&self.lines, self.clm[a], no) || self.x_node(x, no, a, d - 1) {
                     res = a as u8;
                     break;
                 }
             }
         }
-        self.memo.insert((x, o), res);
+        self.memo.insert((x, o), (res, d));
         res
     }
 
     /// X to move after O played a. Returns true if O wins.
-    fn x_node(&mut self, x: u64, o: u64, a: usize) -> bool {
+    fn x_node(&mut self, x: u64, o: u64, a: usize, d: u8) -> bool {
         let occ = x | o;
         if occ == !0 {
             return false;
@@ -141,7 +148,7 @@ impl S {
             }
             if block != NONE {
                 self.blocks += 1;
-                return self.o_node(x | 1 << block, o) != NONE;
+                return self.o_node(x | 1 << block, o, d) != NONE;
             }
         }
         let p = self.partner[a];
@@ -150,7 +157,7 @@ impl S {
             if wins(&self.lines, self.clm[p as usize], nx) {
                 return false;
             }
-            return self.o_node(nx, o) != NONE;
+            return self.o_node(nx, o, d) != NONE;
         }
         // free move: O wins only if it wins against every choice
         self.free += 1;
@@ -162,7 +169,7 @@ impl S {
             if wins(&self.lines, self.clm[f], nx) {
                 return false;
             }
-            if self.o_node(nx, o) == NONE {
+            if self.o_node(nx, o, d) == NONE {
                 return false;
             }
         }
@@ -211,45 +218,61 @@ fn main() {
     let mut st = S { lines: g.lines.clone(), clm: g.cell_line_mask.to_vec(), partner, memo: Map::default(), nodes: 0, free: 0, blocks: 0, tactics: std::env::var("TACTICS").map_or(false, |v| v == "1"), t0: std::time::Instant::now() };
     println!("plan {plan_s} pairs {pairs_s} first stone column {s:x}, X blocks threats: {}", st.tactics);
     let x0 = 1u64 << s;
-    let r = st.o_node(x0, 0);
+    let maxd: u8 = std::env::var("DEPTH").map_or(32, |v| v.parse().unwrap());
+    let mut r = NONE;
+    let mut depth = 0;
+    for d in 1..=maxd {
+        r = st.o_node(x0, 0, d);
+        depth = d;
+        eprintln!("  depth {d}: O wins: {} ({} O nodes, memo {}, {:.1} s)", r != NONE, st.nodes, st.memo.len(), st.t0.elapsed().as_secs_f64());
+        if r != NONE {
+            break;
+        }
+    }
+    println!("O moves searched up to: {depth}");
     println!("O can win against the table: {} ({} O nodes, {} free X moves, {} blocks, {:.1} s)", r != NONE, st.nodes, st.free, st.blocks, st.t0.elapsed().as_secs_f64());
     if r != NONE {
-        // one game: O's winning moves, X's table answers, first free choice
+        // one game: O's winning moves; X answers as in x_node, free moves: lowest cell
         let (mut x, mut o) = (x0, 0u64);
+        let mut d = depth;
         let mut game = vec![format!("X {s:x}1")];
-        loop {
-            let a = st.memo[&(x, o)] as usize;
+        'g: loop {
+            d = d.max(1); // a double threat wins without a depth budget
+            let a = st.o_node(x, o, d) as usize;
+            d -= 1;
             o |= 1 << a;
             game.push(format!("O {:x}{}", a & 15, a / 16 + 1));
             if wins(&st.lines, st.clm[a], o) {
                 game.push("O wins".into());
                 break;
             }
-            let occ = x | o;
-            let p = st.partner[a];
-            let threat = (0..64).find(|&f| playable(occ) >> f & 1 == 1 && wins(&st.lines, st.clm[f], o | 1 << f));
-            let f = if st.tactics && threat.is_some() {
-                game.push("(block)".into());
-                threat.unwrap()
-            } else if p != NONE && playable(occ) >> p & 1 == 1 {
-                p as usize
-            } else {
-                // the free move that survives longest is not tracked; take a losing one that keeps O's line in the memo
-                let mut m = playable(occ);
-                let mut pick = m.trailing_zeros() as usize;
-                while m != 0 {
-                    let f = m.trailing_zeros() as usize;
-                    m &= m - 1;
-                    if st.memo.get(&(x | 1 << f, o)).map_or(false, |&v| v != NONE) {
-                        pick = f;
+            let pl = playable(x | o);
+            let mut f = NONE as usize;
+            let mut tag = "";
+            if st.tactics {
+                for c in 0..64 {
+                    if pl >> c & 1 == 1 && wins(&st.lines, st.clm[c], o | 1 << c) {
+                        f = c;
+                        tag = " (block)";
                         break;
                     }
                 }
-                game.push("(free)".into());
-                pick
-            };
+            }
+            if f == NONE as usize {
+                let p = st.partner[a];
+                if p != NONE && pl >> p & 1 == 1 {
+                    f = p as usize;
+                } else {
+                    f = pl.trailing_zeros() as usize;
+                    tag = " (free)";
+                }
+            }
             x |= 1 << f;
-            game.push(format!("X {:x}{}", f & 15, f / 16 + 1));
+            game.push(format!("X {:x}{}{tag}", f & 15, f / 16 + 1));
+            if wins(&st.lines, st.clm[f], x) {
+                game.push("X wins?!".into());
+                break 'g;
+            }
         }
         println!("one game (cell = column hex + layer 1..4): {}", game.join(" "));
     }

@@ -43,7 +43,7 @@ def kind(l):
     zs = {i >> 4 for i in l}
     return "vertical" if len(cs) == 1 else "flat" if len(zs) == 1 else "rising"
 
-def solve(s, col_opts=COL, s_self=S_SELF, shifts=(1, 2, 3), min_lone=True, time=600, max_lone=None):
+def solve(s, col_opts=COL, s_self=S_SELF, shifts=(1, 2, 3), min_lone=True, time=600, max_lone=None, forbid=(), closed_below=0):
     m = cp_model.CpModel()
     cols = [c for c in range(16) if c != s]
     opt = {}  # (c, owner string, tag) -> bool
@@ -96,6 +96,12 @@ def solve(s, col_opts=COL, s_self=S_SELF, shifts=(1, 2, 3), min_lone=True, time=
         cl = m.NewBoolVar("")
         m.Add(cl <= sum(ev))
         closed.append(cl)
+    for l, cl in zip(LINES, closed):
+        if min(i >> 4 for i in l) < closed_below:
+            m.Add(cl == 1)
+    for plan in forbid:  # exclude these plans (types of all columns)
+        lits = [opt[c, o, t] for (c, o, t) in opt if plan[c] == o] + [v for o, v in sopt.items() if plan[s] == o]
+        m.Add(sum(lits) <= 15)
     lone = sum(owner(c, z, "L") for c in range(16) for z in range(4))
     if max_lone is not None:
         m.Add(lone <= max_lone)
@@ -104,6 +110,8 @@ def solve(s, col_opts=COL, s_self=S_SELF, shifts=(1, 2, 3), min_lone=True, time=
     sv.parameters.max_time_in_seconds = time
     sv.parameters.num_workers = 4
     st = sv.Solve(m)
+    if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return None
     best = 76 - round(sv.ObjectiveValue())
     proven = st == cp_model.OPTIMAL
     if min_lone:
