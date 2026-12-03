@@ -198,3 +198,49 @@ layer: X's moves above it need other answers. This is why the bottom
 layer is no weakness of O by itself. The bottom-layer double threats of
 part B only arise because the claimeven and mirror strategies answer
 there on top or in the mirrored column, and not with this pairing.
+
+## Part D: X's first stone, then a column pairing for X (`first_pairing.rs`)
+
+Question: X plays a bottom cell s first, which kills every line
+through it, and then answers each O move by a fixed column pairing.
+Does that close all of O's lines?
+
+The rules of the strategy:
+
+* **Two different columns c and d:** level pairs (c, z)–(d, z), answered
+  at the same height.
+* **A column c paired with itself:** O moves first in it and X plays on
+  top, so X owns z = 1 and 3.
+* **Column s paired with itself:** X owns (s, 0) and (s, 2).
+* **Column s paired with a column t:** s is one stone ahead, so the
+  pairs are shifted, (s, z+1)–(t, z). This keeps h(s) = h(t) + 1, so
+  every answer is legal. (t, 3) stays unpaired.
+
+After X's first stone 63 cells are left, an odd number. So exactly one
+free move of X is unavoidable, and it may break the pairing.
+
+A line is **open** if it holds no X cell and no complete pair. Then O
+can complete it while X follows the strategy. All 46,206,736 pairings
+are enumerated for each first cell, which takes 2 s in total.
+`out/first_pairing.txt` lists the open lines.
+
+| first stone | min open | of which flat / rising / vertical | best with one ideal free stone | s shifted (best) | no "on top" columns besides s | pure point mirror |
+|---|---|---|---|---|---|---|
+| none (check, = part A) | 20 | 20 / 0 / 0 | – | – | – | – |
+| corner (0,0) | **14** (54 pairings) | 14 / 0 / 0 | 11 | 18 | 40 | 62 |
+| edge (1,0) | 16 (93) | 16 / 0 / 0 | 13 | 19 | 43 | 64 |
+| centre (1,1) | **14** (54) | 14 / 0 / 0 | 11 | 18 | 43 | 64 |
+
+* **The first stone saves exactly 6 lines.** The best is "X on top"
+  in every column. X then owns layers 1 and 3 everywhere, plus (s, 0)
+  and (s, 2). Open are the flat lines of layers 0 and 2 that avoid s:
+  20 − 3 − 3 = 14 for a diagonal cell. All 54 minimal pairings play
+  "on top" in column s and in 9–15 other columns.
+* **Point symmetry is the worst choice.** Answering at the same height
+  never closes a vertical or rising line. The point mirror closes only
+  the two diagonals of each layer and leaves 62–64 lines open. Without
+  any "on top" column, the best leaves 40 open; with one, the best
+  symmetric pairing is the plain "on top everywhere".
+* **Even an ideally placed free stone leaves 11 open lines.** So no
+  pairing strategy of X proves a draw. X needs tactics against the
+  flat lines of layers 0 and 2, which is the zugzwang fight of idea 26.

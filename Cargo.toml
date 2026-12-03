@@ -218,3 +218,7 @@ path = "ideas/32-line-subsets/verify.rs"
 [[example]]
 name = "plane_pairing"
 path = "ideas/31-mirror-strategies/plane_pairing.rs"
+
+[[example]]
+name = "first_pairing"
+path = "ideas/31-mirror-strategies/first_pairing.rs"
