@@ -14,16 +14,23 @@ struct V {
     lines: Vec<u64>,
     /// cells of the active lines; other cells matter only as occupancy
     rel: u64,
+    /// cells without a cell of an active line at or above them
+    tempo: u64,
     tt: NormTT,
-    rec: HashMap<(u64, u64), u8>,
-    done: HashSet<(u64, u64)>,
+    rec: HashMap<(u64, u64, u8), u8>,
+    done: HashSet<(u64, u64, u8)>,
     asked: u64,
 }
 
 impl V {
-    /// positions with the same key are the same game
-    fn key(&self, x: u64, o: u64) -> (u64, u64) {
-        ((x | o) & !self.rel | x & self.rel, o & self.rel)
+    /// Positions with the same key are the same game. A cell with no cell
+    /// of an active line at or above it in its column is a pure tempo move:
+    /// only the number of such empty cells counts. Other cells count by
+    /// occupancy, cells of active lines also by colour. (The side to move
+    /// follows from the key.)
+    fn key(&self, x: u64, o: u64) -> (u64, u64, u8) {
+        let occ = x | o;
+        (occ & !self.tempo, x & self.rel, (!occ & self.tempo).count_ones() as u8)
     }
     fn wins(&self, s: u64) -> bool {
         self.lines.iter().any(|&l| l & s == l)
@@ -115,8 +122,15 @@ fn main() {
     let act = c43d::board::active_mask();
     let lines: Vec<u64> = geo().lines.iter().enumerate().filter(|&(i, _)| act >> i & 1 == 1).map(|(_, &l)| l).collect();
     let rel = lines.iter().fold(0, |a, &l| a | l);
+    let mut tempo = 0u64;
+    for i in 0..64 {
+        let above = (i..64).step_by(16).fold(0u64, |a, j| a | 1 << j);
+        if above & rel == 0 {
+            tempo |= 1 << i;
+        }
+    }
     let p = Pos::from_moves(a.get(2).map(|s| s.as_str()).unwrap_or("")).unwrap();
-    let mut v = V { lines, rel, tt: NormTT::new(1 << 30, KeyMode::Tempo), rec: HashMap::new(), done: HashSet::new(), asked: 0 };
+    let mut v = V { lines, rel, tempo, tt: NormTT::new(1 << 28, KeyMode::Tempo), rec: HashMap::new(), done: HashSet::new(), asked: 0 };
     let t = std::time::Instant::now();
     let ok = v.check(p.stones[0], p.stones[1]);
     println!("{}: O wins against every X play: {ok} ({} positions checked, {} solver calls, {:.0} s)", a[1], v.done.len(), v.asked, t.elapsed().as_secs_f64());
