@@ -49,6 +49,7 @@ boards.
 | full board | O | 5 | survives (checked) | 28,547 | 41,990 | 30 s |
 | full board | O | 6 | out of memory (3.5 GB cap) | – | – | – |
 | full board | O | all | out of memory (killed after < 2 min) | – | – | – |
+| full board | X (any first move) | 4 O moves | out of memory (3.5 GB cap) | – | – | – |
 
 For comparison, the fixed cell tables of idea 31 lose to X's 6th move.
 
