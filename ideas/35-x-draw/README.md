@@ -144,3 +144,21 @@ open X moves at the roots fall steadily. Since 18:49: 75 from 11 to 10,
 further core speeds the line (and with it the draw proof) up linearly.
 `results/line/RUNNING.md` describes how to run the queued replies 7a–7f
 on another computer.
+
+## Round 4 (2026-12-04, 21:35): reading the root children
+
+At an X node df-pn keeps a disproof number dn per X move. A small dn means
+that move is close to being refuted; a large dn means O has no quick
+answer, so it is a candidate for the winning move.
+
+| reply | open X moves | largest child dn | candidate |
+|---|---|---|---|
+| 75 | 8 | 3,443 (a) | none stands out |
+| 76 | 12 | 18,092 (4) | 4 |
+| 77 | 9 | 77,200 (4) | 4, also 0 (39,558) |
+| 78 | 9 | 17,673 (5) | 5, 6 |
+
+Reply 75 is the one to watch. All its X moves have small dn, so if
+it keeps losing moves at this pace (12 → 8 in 2.5 h), it could turn out
+"X cannot win". For the draw proof that is no failure: 75 would then
+get a "can O win?" run (hedge rule, round 2).
