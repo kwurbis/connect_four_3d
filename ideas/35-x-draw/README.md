@@ -56,3 +56,39 @@ ply, not a constant factor.
      so the draw search costs min(win, draw) per node;
    * sharing settled entries between sibling proofs (`--share-in`).
 3. Record every measurement here, positive or negative.
+
+## Round 1 (2026-12-04): a draw rule with a "tempo reservoir"?
+
+Thought experiment, no code. With O to move, X answers inside pairs
+(claimeven) and keeps one lone cell. When O takes it, X makes a free move
+into the bottom cell of some column. That flips the column: X then gets
+the other layers there, and the new lone cell sits on top of that column.
+O decides when, X decides where. With claimeven, O keeps the flat lines of
+layers 0 and 2 (20 lines, idea 31 A). So such a rule can only fire late,
+where the solver is fast anyway. It would be a constant factor at the
+leaves, not a change in the growth per ply. Not built.
+
+## Round 1: dual probes (`--dual N`, `--dual-mb M`)
+
+In a "can O win?" search (`--attacker 1`), every new position first gets a
+depth-first "can X win?" probe with N nodes on its own table. An X win
+settles it as "O cannot win". Sound by definition. Off by default.
+
+Also new: with `--log`, a logged win of the other side now seeds the table
+as "no" for this attacker. An X win means O cannot win, and the other way
+round. This is sound and changes nothing for the line runs, because the
+log holds no O wins.
+
+Measurements, one core, df-pn with probes, ε = 2, mobility. Total nodes
+include the dual probes.
+
+| position | X wins? | O wins? | O wins? + dual 256 | + dual 1024 | + dual 4096 |
+|---|---|---|---|---|---|
+| `0fc3484b79a1` | – | 6.8·10⁶ | 1.0·10⁷ (0 of 3,154 solved) | – | 2.2·10⁷ (565 of 3,454) |
+| `0fc3484b79a2` | – | 5.7·10⁶ | 8.4·10⁶ (3 of 2,688) | – | 1.7·10⁷ (84 of 2,566) |
+| `0fc3484b79ac` | 2.5·10⁸ | 3.1·10⁸ | – | 6.4·10⁸ (3,313 of 154,707) | – |
+
+**Negative: 1.5–3x more nodes.** The df-pn part does not shrink: the dual
+probes settle only nodes that the search settles cheaply anyway. With
+these options "O cannot win" costs only 1.25x "X wins" at `0fc3484b79ac`
+(idea 15 measured 4.7x with other settings).

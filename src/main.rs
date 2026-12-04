@@ -354,6 +354,7 @@ fn dfpn(a: &Args) {
             }
             &own_tt
         };
+        let dual_store = (a.get::<u64>("dual", 0) > 0).then(|| NormTT::new(a.get::<usize>("dual-mb", 256) << 20, mode));
         let mut d = Dfpn::new(config(a, a.get("attacker", 0)), if keep && kept.is_some() { 1 << 10 } else { a.get::<usize>("pn-mb", 1024) << 20 }, dtt);
         if let Some(t) = kept.take() {
             d.tt = t;
@@ -385,6 +386,15 @@ fn dfpn(a: &Args) {
             let mut n = 0;
             for l in std::fs::read_to_string(path).unwrap_or_default().lines() {
                 let f: Vec<&str> = l.split_whitespace().collect();
+                // a win of the other side settles this attacker's question as "no"
+                let cross = f.len() >= 3 && f[1].parse::<usize>().ok() == Some(1 - att) && f[2] == "true";
+                if cross {
+                    if let Ok(p) = Pos::from_moves(if f[0] == "-" { "" } else { f[0] }) {
+                        dtt.put(dtt.key(&p), false, 63);
+                        d.tt.put(c43d::dfpn::pkey(&p), c43d::dfpn::INF, 0, 40);
+                        n += 1;
+                    }
+                }
                 if f.len() >= 3 && f[1].parse::<usize>().ok() == Some(att) {
                     if let Ok(p) = Pos::from_moves(if f[0] == "-" { "" } else { f[0] }) {
                         let r = f[2] == "true";
@@ -405,6 +415,8 @@ fn dfpn(a: &Args) {
         d.mobility = a.flag("mobility");
         d.report = a.get("report", 0);
         d.weak = a.flag("weak");
+        d.dual = a.get("dual", 0);
+        d.dual_tt = dual_store.as_ref();
         d.probe_levels = a.get("probe-levels", 1);
         d.probe_min = a.get("probe-min", 0);
         d.seed = a.get("seed", 0);
@@ -473,6 +485,9 @@ fn dfpn(a: &Args) {
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+        if d.dual > 0 {
+            eprintln!("  dual probes {} solved {} nodes {}", d.dual_stats[0], d.dual_stats[1], d.dual_stats[2]);
+        }
         if pat_mb > 0 {
             println!("  patterns: {} hits in probes, {} at df-pn nodes, {} stored; rule results keep {:.0}% of the stones", d.pat[0], d.pat_hits, d.pat[1], 100.0 * d.pat[2] as f64 / d.pat[3].max(1) as f64);
         }

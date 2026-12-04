@@ -338,6 +338,13 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub probe_hits: u64,
     /// weak proof numbers (Ueda et al. 2008)
     pub weak: bool,
+    /// dual probes (idea 35): in "can O win?" searches, a depth-first
+    /// "can X win?" probe with this node budget on every new position; an X
+    /// win settles the node as "O cannot win" (0 = off)
+    pub dual: u64,
+    pub dual_tt: Option<&'a T>,
+    /// dual probes run / successful, and their nodes
+    pub dual_stats: [u64; 3],
     /// progressive probes: number of probe levels (1 = one probe per node)
     pub probe_levels: u32,
     /// probes only at positions with at least this many stones
@@ -367,7 +374,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -787,6 +794,26 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 self.tt.put(key, v.0, v.1, w);
                 self.record(pos, r, s.stats.nodes);
                 return v;
+            }
+        }
+        if self.dual > 0 && self.cfg.attacker == 1 && known.is_none() && pos.moves < self.dfs_from {
+            if let Some(dtt) = self.dual_tt {
+                let mut cfg = self.cfg;
+                cfg.attacker = 0;
+                cfg.node_limit = self.dual;
+                let mut s = Solver::new(dtt, cfg);
+                s.deadline = self.deadline;
+                let r = s.solve(pos);
+                self.dual_stats[0] += 1;
+                self.dual_stats[2] += s.stats.nodes;
+                self.dfs_nodes += s.stats.nodes;
+                if r == Some(true) {
+                    // X wins, so O cannot win
+                    self.dual_stats[1] += 1;
+                    let w = 64 - s.stats.nodes.leading_zeros();
+                    self.tt.put(key, INF, 0, w);
+                    return (INF, 0);
+                }
             }
         }
         if pos.moves >= self.dfs_from {
