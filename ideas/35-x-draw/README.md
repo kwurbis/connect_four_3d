@@ -126,3 +126,21 @@ but "O cannot win" would. Rule: if an X proof passes 7·10¹¹ nodes and its
 number of open X moves at the root has not fallen for a day, a
 "can O win?" run (`--attacker 1`) takes over that reply's core.
 `results/line/progress.sh` shows both numbers.
+
+## Round 3 (2026-12-04, 20:35)
+
+**Expected Work Search, not re-tested.** Its core, choosing the move by
+win probability per expected proof work, was already measured here.
+Idea 15 used learned initial proof numbers from a win-probability model
+(AUC 0.83–0.85), and idea 21 predicted the cheapest proof. Neither made
+df-pn cheaper. An oracle X policy would be worth 5–18x, but no
+predictor came close.
+
+**Progress of the line.** At about 1.2·10¹⁰ nodes per hour and proof, the
+open X moves at the roots fall steadily. Since 18:49: 75 from 11 to 10,
+76 from 14 to 12, 77 from 10 to 9, 78 unchanged at 9. No result yet.
+
+**The biggest remaining lever is more compute, not a new trick.** Every
+further core speeds the line (and with it the draw proof) up linearly.
+`results/line/RUNNING.md` describes how to run the queued replies 7a–7f
+on another computer.
