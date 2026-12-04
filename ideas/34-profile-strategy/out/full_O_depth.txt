@@ -1,0 +1,10 @@
+== X moves 4
+0123456789abcdef defender O: BLIND STRATEGY FOUND (rounds 21, positions 174300, keys used 18528, 8s); independent check: OK, positions checked 5255
+== X moves 5
+0123456789abcdef defender O: BLIND STRATEGY FOUND (rounds 22, positions 839260, keys used 41990, 30s); independent check: OK, positions checked 28547
+== X moves 6
+    m = set(v for v in solver.get_model() if v > 0)
+MemoryError
+== X moves 7
+object repr     : MemoryError()
+lost sys.stderr
