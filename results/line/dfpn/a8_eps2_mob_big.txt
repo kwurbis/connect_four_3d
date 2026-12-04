@@ -1,0 +1,5 @@
+  [dfpn] root pn 172 dn 38499, 2510848 calls, 3463309347 probe nodes, probes solved 597550/2224983
+  [dfpn] root pn 436 dn 41866, 5443584 calls, 7012579528 probe nodes, probes solved 1633101/4872356
+  [dfpn] root pn 436 dn 41866, 8466432 calls, 10417536591 probe nodes, probes solved 2864056/7608746
+  [dfpn] root pn 436 dn 41866, 11612160 calls, 13957837053 probe nodes, probes solved 4150800/10453566
+  [dfpn] root pn 436 dn 41866, 14667776 calls, 17349168440 probe nodes, probes solved 5407669/13201973

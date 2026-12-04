@@ -1,0 +1,9 @@
+seeded 266 logged results
+  [dfpn] root pn 480 dn 46717, 2932736 calls, 3490290412 probe nodes, probes solved 382356/2073437
+         children pn/dn 1:525/213 2:543/651 5:571/17837 6:480/10902 d:495/225 e:544/735 0:581/1476 3:488/231 7:549/2171 9:493/400 a:589/4407 b:571/525 c:603/488 f:486/468 4:556/5351 8:518/637
+  [dfpn] checkpoint written (17.4s)
+  [dfpn] root pn 650 dn 72532, 5345280 calls, 6294851224 probe nodes, probes solved 750966/3791756
+         children pn/dn 1:680/332 2:681/875 5:715/22010 6:765/24681 d:650/376 e:688/939 0:738/2142 3:821/402 7:696/2327 9:784/1555 a:755/6883 b:730/726 c:763/557 f:781/748 4:715/7124 8:658/855
+  [dfpn] checkpoint written (16.7s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a8_eps025: 5373952 calls, 6332386068 probe nodes so far

@@ -1,0 +1,16 @@
+0fc3484b79a2 X wins: true, 27604628 nodes; 2650 searched positions at 31 stones, their subtrees 24917213 nodes (90.3%)
+  X wins in 1714 (24537600 nodes), X fails in 936 (379613 nodes)
+  Allis would settle 6 of them (0.2% of their nodes)
+  subtree size histogram (log2: count): [(1, 432), (2, 155), (3, 181), (4, 93), (5, 150), (6, 136), (7, 107), (8, 109), (9, 107), (10, 144), (11, 169), (12, 209), (13, 188), (14, 163), (15, 123), (16, 99), (17, 53), (18, 21), (19, 8), (20, 2), (21, 1)]
+0fc3484b79a2 X wins: true, 27604628 nodes; 25043 searched positions at 35 stones, their subtrees 24143074 nodes (87.5%)
+  X wins in 14303 (22815050 nodes), X fails in 10740 (1328024 nodes)
+  Allis would settle 82 of them (0.5% of their nodes)
+  subtree size histogram (log2: count): [(1, 5819), (2, 1663), (3, 1332), (4, 1124), (5, 2012), (6, 1884), (7, 1806), (8, 2036), (9, 1914), (10, 1696), (11, 1373), (12, 1039), (13, 722), (14, 398), (15, 153), (16, 61), (17, 4), (18, 5), (19, 2)]
+0fc3484b79a2 X wins: true, 27604628 nodes; 200000 searched positions at 41 stones, their subtrees 18348991 nodes (66.5%)
+  X wins in 117023 (15014129 nodes), X fails in 82977 (3334862 nodes)
+  Allis would settle 1097 of them (0.7% of their nodes)
+  subtree size histogram (log2: count): [(1, 38790), (2, 11699), (3, 10901), (4, 25602), (5, 31576), (6, 27941), (7, 21919), (8, 15563), (9, 9256), (10, 4468), (11, 1656), (12, 473), (13, 119), (14, 29), (15, 6), (16, 2)]
+0fc3484b79a2 X wins: true, 27604628 nodes; 200000 searched positions at 45 stones, their subtrees 5486902 nodes (19.9%)
+  X wins in 118689 (4436925 nodes), X fails in 81311 (1049977 nodes)
+  Allis would settle 693 of them (0.3% of their nodes)
+  subtree size histogram (log2: count): [(1, 32484), (2, 12238), (3, 23202), (4, 45772), (5, 40365), (6, 25446), (7, 13631), (8, 5301), (9, 1293), (10, 214), (11, 50), (12, 4)]

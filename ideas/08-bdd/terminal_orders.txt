@@ -1,0 +1,2 @@
+row-major        lines added 55/76  size after k lines: 8:253 16:598 24:920 32:3317 40:76031 48:1399715 56:28402089  (35s)
+snake            aborted: node table (2^27 entries) full, run aborted; remaining orders not run

@@ -1,0 +1,13 @@
+44 stones, 20 free: Red wins True (solver: 1) cubes 76 size mean 7.8 min 7 max 9 0.5s
+44 stones, 20 free: Red wins True (solver: 1) cubes 1090 size mean 8.6 min 7 max 12 41.6s
+44 stones, 20 free: Red wins True (solver: 1) cubes 647 size mean 7.8 min 6 max 11 19.7s
+44 stones, 20 free: Red wins True (solver: 1) cubes 817 size mean 8.1 min 5 max 12 31.0s
+44 stones, 20 free: Red wins True (solver: 1) cubes 3420 size mean 9.0 min 5 max 13 418.4s
+44 stones, 20 free: Red wins True (solver: 1) cubes 848 size mean 8.8 min 6 max 12 24.5s
+44 stones, 20 free: Red wins True (solver: 1) cubes 32 size mean 6.8 min 5 max 9 0.1s
+44 stones, 20 free: Red wins None (solver: 1) cubes 4792 size mean 9.7 min 6 max 13 900.0s
+44 stones, 20 free: Red wins True (solver: 1) cubes 155 size mean 8.7 min 7 max 12 1.8s
+44 stones, 20 free: Red wins True (solver: 1) cubes 126 size mean 7.7 min 5 max 11 1.0s
+44 stones, 20 free: Red wins True (solver: 1) cubes 811 size mean 7.9 min 6 max 11 13.5s
+44 stones, 20 free: Red wins True (solver: 1) cubes 1428 size mean 8.6 min 6 max 13 55.5s
+agree with the solver: 11 of 12

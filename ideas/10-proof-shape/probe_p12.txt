@@ -1,0 +1,4 @@
+[] TOTAL 61.09s 27604335 nodes
+[--probe 13 --probe-budget 1000000] TOTAL 96.68s 90096834 nodes
+[--probe 15 --probe-budget 1000000] TOTAL 300.70s 354529125 nodes
+[--probe 17 --probe-budget 300000] TOTAL 149.97s 167458410 nodes

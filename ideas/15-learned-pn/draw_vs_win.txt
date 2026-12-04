@@ -1,0 +1,8 @@
+att 0: 0fc3484b79a1 Some(true) 6.19s dfpn nodes 5755 dfs nodes 6218538 total 6224293
+att 1: 0fc3484b79a1 Some(false) 2.27s dfpn nodes 5096 dfs nodes 6818368 total 6823464
+att 0: 0fc3484b79a2 Some(true) 2.44s dfpn nodes 3952 dfs nodes 5232792 total 5236744
+att 1: 0fc3484b79a2 Some(false) 2.25s dfpn nodes 4193 dfs nodes 5657911 total 5662104
+att 0: 0fc3484b79ac Some(true) 113.25s dfpn nodes 200240 dfs nodes 258469589 total 258669829
+att 1: 0fc3484b79ac Some(false) 446.17s dfpn nodes 899692 dfs nodes 1230042764 total 1230942456
+
+[exited with code 0]

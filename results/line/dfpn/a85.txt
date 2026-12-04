@@ -1,0 +1,4 @@
+seeded 266 logged results
+  [dfpn] root pn 1 dn 16, 2711552 calls, 3484545748 probe nodes, probes solved 880677/2469168
+         children pn/dn 
+  [dfpn] checkpoint written (13.3s)

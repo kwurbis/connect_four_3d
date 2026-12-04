@@ -1,0 +1,4 @@
+  [dfpn] root pn 1 dn 1, 1163264 calls, 1209851434 probe nodes
+  [dfpn] root pn 1 dn 1, 2306048 calls, 2352069558 probe nodes
+  [dfpn] root pn 1 dn 1, 3518464 calls, 3574715494 probe nodes
+  [dfpn] root pn 1 dn 1, 4763648 calls, 4855461095 probe nodes

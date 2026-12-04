@@ -1,0 +1,2 @@
+== O moves 4
+MemoryError (3.5 GB cap); X may choose any first move, so 16 roots

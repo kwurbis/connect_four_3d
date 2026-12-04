@@ -1,0 +1,83 @@
+root c3deb556ed42af701c46e1dc X wins: true, 35038646 nodes
+24 stones X: 2 winning moves of 16, cheapest col 4 (35038645 nodes)
+25 stones O: sum 35038659 max 35038644 b_eff 1.00  [4:35038644 8:1 9:1 0:1 2:1 3:1 7:1 a:1 b:1 f:1 1:1 5:1 6:1 c:1 d:1 e:1]
+26 stones X: 1 winning moves of 15, cheapest col 6 (30176209 nodes)
+27 stones O: sum 44656156 max 12664534 b_eff 3.53  [9:12664534 a:10834638 5:6842784 f:4461768 b:2345126 c:2336051 8:1392817 3:1097760 2:961095 d:623192 1:399930 0:313438 6:216430 e:166591 7:2]
+28 stones X: 2 winning moves of 15, cheapest col 3 (12407830 nodes)
+29 stones O: sum 13630312 max 11935246 b_eff 1.14  [5:11935246 1:443112 b:292099 f:155910 0:148720 2:144603 d:122894 8:106598 6:105632 e:69829 a:51468 c:36117 9:18076 3:6 7:2]
+30 stones X: 9 winning moves of 15, cheapest col f (707437 nodes)
+31 stones O: sum 722082 max 649069 b_eff 1.11  [a:649069 0:38033 b:17693 e:8899 7:5763 c:2235 1:88 5:76 6:76 f:68 d:40 3:14 8:12 9:12 2:4]
+32 stones X: 2 winning moves of 15, cheapest col b (49247 nodes)
+final line c3deb556ed42af701c46e1dc446935fa
+
+root 5b90f0c763c4441d391e X wins: true, 39636216 nodes
+Terminated
+
+root c2c06d6480cc3906d670db X wins: true, 65570650 nodes
+22 stones X: 11 winning moves of 13, cheapest col 5 (45781827 nodes)
+23 stones O: sum 48535466 max 29362769 b_eff 1.65  [9:29362769 7:7764237 5:5194504 4:3328849 3:1192121 8:766964 b:223367 1:193476 d:187013 e:106290 f:97751 2:71096 a:47029]
+24 stones X: 11 winning moves of 13, cheapest col 5 (5235940 nodes)
+25 stones O: sum 5704303 max 2406983 b_eff 2.37  [9:2406983 7:2347128 4:230816 5:206676 b:114258 d:74064 1:74019 2:70046 3:62599 a:62535 e:40409 f:14764 8:6]
+26 stones X: 1 winning moves of 13, cheapest col 9 (2406982 nodes)
+27 stones O: sum 2513678 max 2068861 b_eff 1.22  [7:2068861 4:126410 b:67458 a:60273 5:60110 3:45030 1:25028 2:20140 d:18884 e:15933 f:5545 8:6]
+28 stones X: 11 winning moves of 12, cheapest col f (970084 nodes)
+29 stones O: sum 1395169 max 493592 b_eff 2.83  [5:493592 f:204477 3:112112 a:108160 1:98690 7:89070 8:70726 d:68716 b:65377 2:48548 e:26522 4:9179]
+30 stones X: 11 winning moves of 12, cheapest col 3 (450803 nodes)
+31 stones O: sum 540577 max 203237 b_eff 2.66  [f:203237 3:163926 2:42134 1:28624 b:25057 a:21962 7:15146 d:14542 4:12105 5:11752 8:2086 e:6]
+32 stones X: 10 winning moves of 12, cheapest col 3 (203236 nodes)
+33 stones O: sum 203246 max 203235 b_eff 1.00  [3:203235 1:1 a:1 e:1 2:1 4:1 8:1 b:1 7:1 f:1 5:1 d:1]
+34 stones X: 8 winning moves of 11, cheapest col 2 (134806 nodes)
+35 stones O: sum 265346 max 41493 b_eff 6.39  [b:41493 5:41406 f:38852 7:32695 1:31750 2:25203 a:22545 d:19242 e:12144 8:10 4:6]
+final line c2c06d6480cc3906d670db595997f53f332
+
+root 1836787f365ed977a48d X wins: true, 72546419 nodes
+20 stones X: 4 winning moves of 15, cheapest col 5 (62362305 nodes)
+21 stones O: sum 90525815 max 38552480 b_eff 2.35  [0:38552480 6:27789950 2:10414584 3:5203486 f:1982198 5:1627092 9:1245187 4:804516 c:582996 a:579816 e:550395 d:488331 8:359676 1:345098 b:10]
+22 stones X: 1 winning moves of 15, cheapest col c (38552479 nodes)
+23 stones O: sum 57736150 max 17482125 b_eff 3.30  [6:17482125 5:11971294 f:7225421 e:3720604 c:2906527 0:2709441 4:2376451 a:2192632 d:1891291 8:1261215 1:1237785 2:1115500 3:822945 9:822911 b:8]
+24 stones X: 1 winning moves of 15, cheapest col 6 (17482124 nodes)
+25 stones O: sum 20519758 max 7175110 b_eff 2.86  [3:7175110 5:4102370 f:2717913 e:1666206 a:992038 0:836354 c:724288 9:657873 4:506499 d:370215 8:324795 2:226108 1:219981 b:8]
+26 stones X: 2 winning moves of 14, cheapest col 5 (7175109 nodes)
+27 stones O: sum 7175121 max 7175108 b_eff 1.00  [5:7175108 2:1 b:1 0:1 1:1 4:1 9:1 a:1 c:1 e:1 f:1 d:1 3:1 8:1]
+28 stones X: 6 winning moves of 13, cheapest col 0 (6082836 nodes)
+29 stones O: sum 7307238 max 2666480 b_eff 2.74  [f:2666480 0:1444280 d:684098 8:619081 1:523995 e:489434 a:337148 9:313225 3:92553 2:58933 4:55744 c:22265 b:2]
+30 stones X: 3 winning moves of 13, cheapest col d (2666231 nodes)
+31 stones O: sum 4309333 max 1211446 b_eff 3.56  [d:1211446 1:607198 c:581933 f:575727 2:226834 0:186365 b:176939 a:146854 4:145306 8:142317 9:113936 3:97732 e:96746]
+32 stones X: 2 winning moves of 12, cheapest col 0 (764476 nodes)
+33 stones O: sum 1048932 max 419549 b_eff 2.50  [b:419549 f:137937 c:122615 a:92394 9:68235 4:53678 8:44366 1:26911 0:24425 3:23983 2:19858 e:14981]
+34 stones X: 2 winning moves of 12, cheapest col f (283119 nodes)
+35 stones O: sum 305856 max 218807 b_eff 1.40  [f:218807 b:21572 9:17519 4:16325 c:13026 0:6795 8:4181 3:3463 e:3228 2:666 1:273 a:1]
+36 stones X: 6 winning moves of 11, cheapest col b (66995 nodes)
+37 stones O: sum 74717 max 62093 b_eff 1.20  [b:62093 0:3663 c:3336 3:2664 4:1865 8:539 e:290 1:174 2:86 9:6 a:1]
+38 stones X: 1 winning moves of 11, cheapest col b (4479 nodes)
+final line 1836787f365ed977a48d50c663550fdd0bffbb
+
+root 89e33d251d10a6c2db6db6 X wins: true, 13556843 nodes
+22 stones X: 4 winning moves of 15, cheapest col 1 (4376005 nodes)
+23 stones O: sum 4376018 max 4376004 b_eff 1.00  [1:4376004 4:1 7:1 f:1 0:1 5:1 8:1 9:1 a:1 c:1 e:1 2:1 3:1 b:1 6:1]
+24 stones X: 4 winning moves of 14, cheapest col 9 (4376003 nodes)
+25 stones O: sum 4376015 max 4376002 b_eff 1.00  [c:4376002 4:1 7:1 f:1 0:1 5:1 8:1 a:1 e:1 2:1 3:1 9:1 b:1 6:1]
+26 stones X: 3 winning moves of 14, cheapest col a (1014087 nodes)
+27 stones O: sum 1014099 max 1014086 b_eff 1.00  [8:1014086 4:1 7:1 f:1 0:1 5:1 e:1 2:1 3:1 9:1 a:1 b:1 c:1 6:1]
+28 stones X: 3 winning moves of 14, cheapest col a (1014085 nodes)
+29 stones O: sum 1014097 max 1014084 b_eff 1.00  [a:1014084 4:1 7:1 f:1 0:1 5:1 e:1 2:1 3:1 8:1 9:1 b:1 c:1 6:1]
+30 stones X: 3 winning moves of 13, cheapest col b (171300 nodes)
+31 stones O: sum 171311 max 171299 b_eff 1.00  [b:171299 4:1 7:1 f:1 0:1 5:1 e:1 2:1 3:1 8:1 9:1 c:1 6:1]
+32 stones X: 3 winning moves of 12, cheapest col 9 (171298 nodes)
+33 stones O: sum 171308 max 171297 b_eff 1.00  [8:171297 4:1 7:1 f:1 0:1 5:1 e:1 2:1 3:1 c:1 6:1 9:1]
+34 stones X: 2 winning moves of 12, cheapest col 4 (124532 nodes)
+35 stones O: sum 219731 max 44321 b_eff 4.96  [8:44321 c:38301 4:25506 f:24201 9:23934 0:21734 e:17319 2:8117 6:6807 3:6286 7:3204 5:1]
+final line 89e33d251d10a6c2db6db6119ca8aabb984
+
+root 42a116930ec8a5def516 X wins: true, 6237176 nodes
+20 stones X: 2 winning moves of 16, cheapest col a (6237175 nodes)
+21 stones O: sum 6237189 max 6237174 b_eff 1.00  [a:6237174 7:1 b:1 0:1 2:1 3:1 4:1 8:1 9:1 c:1 d:1 f:1 5:1 6:1 e:1 1:1]
+22 stones X: 1 winning moves of 15, cheapest col 5 (6237173 nodes)
+23 stones O: sum 9685926 max 3094327 b_eff 3.13  [e:3094327 9:3001645 1:2393638 6:925972 2:51253 4:49702 7:36633 8:35941 b:32430 f:27452 c:18462 5:12987 3:3204 0:2276 d:4]
+24 stones X: 1 winning moves of 15, cheapest col e (3094326 nodes)
+25 stones O: sum 3390574 max 2398281 b_eff 1.41  [1:2398281 9:645071 6:231221 4:24962 2:24649 8:18206 f:14723 7:10360 b:9684 c:6350 5:4696 0:1214 3:1153 d:4]
+26 stones X: 13 winning moves of 13, cheapest col 0 (115585 nodes)
+27 stones O: sum 174625 max 91744 b_eff 1.90  [2:91744 6:59100 3:23730 7:6 b:6 4:6 8:6 9:6 c:6 d:6 5:6 f:2 0:1]
+28 stones X: 12 winning moves of 13, cheapest col c (2196 nodes)
+final line 42a116930ec8a5def516aa5ee102
+

@@ -1,0 +1,236 @@
+[package]
+name = "c43d"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = 1
+
+[profile.test]
+opt-level = 3
+
+[[example]]
+name = "ramsey"
+path = "ideas/04-ramsey-hales-jewett/experiment.rs"
+
+[[example]]
+name = "stealing"
+path = "ideas/05-strategy-stealing/experiment.rs"
+
+[[example]]
+name = "erdos_selfridge"
+path = "ideas/03-erdos-selfridge/experiment.rs"
+
+[[example]]
+name = "maker_breaker"
+path = "ideas/06-maker-breaker/experiment.rs"
+
+[[example]]
+name = "pairing"
+path = "ideas/02-pairing-and-zugzwang/experiment.rs"
+
+[[example]]
+name = "ordering_oracle"
+path = "ideas/07-literature/ordering_oracle.rs"
+
+[[example]]
+name = "ordering_policies"
+path = "ideas/07-literature/ordering_policies.rs"
+
+[[example]]
+name = "bdd"
+path = "ideas/08-bdd/experiment.rs"
+
+[[example]]
+name = "proof_shape"
+path = "ideas/10-proof-shape/experiment.rs"
+
+[[example]]
+name = "stress"
+path = "ideas/11-root-attempt/stress.rs"
+
+[[example]]
+name = "residual"
+path = "ideas/12-residual-isomorphism/experiment.rs"
+
+[[example]]
+name = "xchoice"
+path = "ideas/10-proof-shape/xchoice.rs"
+
+[[example]]
+name = "midgame"
+path = "ideas/13-midgame-structure/analyze.rs"
+
+[[example]]
+name = "pn_features"
+path = "ideas/15-learned-pn/features.rs"
+
+[[example]]
+name = "policy_data"
+path = "ideas/15-learned-pn/policy_data.rs"
+
+[[example]]
+name = "kernel_bench"
+path = "ideas/16-node-speed/bench.rs"
+
+[[example]]
+name = "funnel"
+path = "ideas/17-funnel/funnel.rs"
+
+[[example]]
+name = "strategy"
+path = "ideas/20-strategy/strategy.rs"
+
+[[example]]
+name = "xmoves"
+path = "ideas/20-strategy/xmoves.rs"
+
+[[example]]
+name = "whynot"
+path = "ideas/20-strategy/whynot.rs"
+
+[[example]]
+name = "oddlines"
+path = "ideas/20-strategy/oddlines.rs"
+
+[[example]]
+name = "oddgame"
+path = "ideas/20-strategy/oddgame.rs"
+
+[[example]]
+name = "movecost"
+path = "ideas/21-cheap-proofs/movecost.rs"
+
+[[example]]
+name = "pattern_tt"
+path = "ideas/22-pattern-table/pattern_tt.rs"
+
+[[example]]
+name = "pattern_bench"
+path = "ideas/22-pattern-table/pattern_bench.rs"
+
+[[example]]
+name = "tempo_stats"
+path = "ideas/23-structure/tempo_stats.rs"
+
+[[example]]
+name = "late_open"
+path = "ideas/23-structure/late_open.rs"
+
+[[example]]
+name = "variety"
+path = "ideas/24-min-variety/variety.rs"
+
+[[example]]
+name = "funnel_repair"
+path = "ideas/24-min-variety/funnel_repair.rs"
+
+[[example]]
+name = "inv_compare"
+path = "ideas/25-region-invariants/inv_compare.rs"
+
+[[example]]
+name = "dump_open"
+path = "ideas/25-region-invariants/dump_open.rs"
+
+[[example]]
+name = "parity_data"
+path = "ideas/26-parity-law/parity_data.rs"
+
+[[example]]
+name = "zlaw_check"
+path = "ideas/26-parity-law/zlaw_check.rs"
+
+[[example]]
+name = "family"
+path = "ideas/27-game-family/family.rs"
+
+[[example]]
+name = "coverage"
+path = "ideas/28-family-tempo-rules/coverage.rs"
+
+[[example]]
+name = "gap"
+path = "ideas/28-family-tempo-rules/gap.rs"
+
+[[example]]
+name = "explore"
+path = "ideas/28-family-tempo-rules/explore.rs"
+
+[[example]]
+name = "pairs"
+path = "ideas/28-family-tempo-rules/pairs.rs"
+
+[[example]]
+name = "bench_main"
+path = "ideas/28-family-tempo-rules/bench_main.rs"
+
+[[example]]
+name = "depth"
+path = "ideas/28-family-tempo-rules/depth.rs"
+
+[[example]]
+name = "zip"
+path = "ideas/28-family-tempo-rules/zip.rs"
+
+[[example]]
+name = "fire_main"
+path = "ideas/28-family-tempo-rules/fire_main.rs"
+
+[[example]]
+name = "bench_late"
+path = "ideas/29-late-allis/bench_late.rs"
+
+[[example]]
+name = "freq30"
+path = "ideas/30-static-endgame-rule/freq.rs"
+
+[[example]]
+name = "bench30"
+path = "ideas/30-static-endgame-rule/bench.rs"
+
+[[example]]
+name = "pairings31"
+path = "ideas/31-mirror-strategies/pairings.rs"
+
+[[example]]
+name = "strat31"
+path = "ideas/31-mirror-strategies/strat.rs"
+
+[[example]]
+name = "check32"
+path = "ideas/32-line-subsets/check.rs"
+
+[[example]]
+name = "lines32"
+path = "ideas/32-line-subsets/lines.rs"
+
+[[example]]
+name = "verify32"
+path = "ideas/32-line-subsets/verify.rs"
+
+[[example]]
+name = "plane_pairing"
+path = "ideas/31-mirror-strategies/plane_pairing.rs"
+
+[[example]]
+name = "first_pairing"
+path = "ideas/31-mirror-strategies/first_pairing.rs"
+
+[[example]]
+name = "table_play"
+path = "ideas/31-mirror-strategies/table_play.rs"
+
+[[example]]
+name = "collect33"
+path = "ideas/33-sat-pairing/collect.rs"
+
+[[example]]
+name = "dump33"
+path = "ideas/33-sat-pairing/dump.rs"

@@ -1,0 +1,3 @@
+--allis 0 TOTAL 735.09s 1065867395 nodes
+--allis 30 TOTAL 726.92s 1065867395 nodes
+--allis 36 TOTAL 736.86s 1059230004 nodes

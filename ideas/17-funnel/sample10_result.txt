@@ -1,0 +1,12 @@
+0a39124c5c None 56.83s dfpn nodes 120997 dfs nodes 199879205 total 200000202
+03f5c148de None 56.05s dfpn nodes 117417 dfs nodes 199884105 total 200001522
+0b594f768c None 52.37s dfpn nodes 134645 dfs nodes 199865465 total 200000110
+045dfa3a12 None 55.24s dfpn nodes 117072 dfs nodes 199884722 total 200001794
+06f3cb485a None 54.68s dfpn nodes 123039 dfs nodes 199878738 total 200001777
+0a3a21c348 None 53.09s dfpn nodes 121992 dfs nodes 199878357 total 200000349
+03fba5ca48 None 54.59s dfpn nodes 111976 dfs nodes 199888038 total 200000014
+0b5a129d37 None 56.24s dfpn nodes 116757 dfs nodes 199884387 total 200001144
+045f139d2f None 52.44s dfpn nodes 118419 dfs nodes 199883534 total 200001953
+06f430125a None 58.03s dfpn nodes 111168 dfs nodes 199890146 total 200001314
+0a3a21ce48 None 56.79s dfpn nodes 125158 dfs nodes 199874908 total 200000066
+045611239d None 55.04s dfpn nodes 109130 dfs nodes 199890882 total 200000012

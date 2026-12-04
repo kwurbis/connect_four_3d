@@ -1,0 +1,9 @@
+== 0fc3484b79ac --attacker 0
+0fc3484b79ac Some(true) 65.22s dfpn nodes 190505 dfs nodes 247934775 total 248125280
+== 0fc3484b79ac --attacker 1
+0fc3484b79ac Some(false) 75.47s dfpn nodes 241273 dfs nodes 309517198 total 309758471
+== 0fc3484b79ac --attacker 1 --dual 1024 --dual-mb 256
+0fc3484b79ac Some(false) 156.40s dfpn nodes 262648 dfs nodes 634853581 total 635116229
+  dual probes 154707 solved 3313 nodes 297023270
+
+[exited with code 0]

@@ -1,0 +1,2 @@
+  [dfpn] checkpoint written (2.1s)
+0fc3484b79ac Some(true) 689.66s dfpn nodes 2974098 dfs nodes 3984134081 total 3987108179

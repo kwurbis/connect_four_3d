@@ -1,0 +1,8 @@
+stones,positions,x_wins_real,x_wins_mb,gap,nodes_real_nowin,nodes_mb_nowin,nodes_real_win,nodes_mb_win
+44,200,115,175,60,14961,641336,55644,55124
+40,200,132,192,60,8342,4254240,305918,130829
+36,200,129,195,66,52009,28998359,966355,510435
+32,200,133,197,64,0,0,24241496,8427216
+28,200,128,194,66,0,0,128101588,29024074
+relaxed game, empty board: X wins = None (276824064 nodes, 120.3s)
+relaxed game, Romen 9-stone position: X wins = None (286261248 nodes, 120.3s)

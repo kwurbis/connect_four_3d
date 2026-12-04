@@ -1,0 +1,34 @@
+seeded 266 logged results
+seeded 266 logged results
+  [dfpn] root pn 1 dn 15, 2076672 calls, 2720261543 probe nodes, probes solved 653325/1902494
+         children pn/dn 
+  [dfpn] checkpoint written (17.8s)
+  [dfpn] root pn 1 dn 15, 3579904 calls, 4342245483 probe nodes, probes solved 1378754/3315482
+         children pn/dn 
+  [dfpn] checkpoint written (18.4s)
+  [dfpn] root pn 1 dn 15, 5189632 calls, 6246483198 probe nodes, probes solved 2037584/4810376
+         children pn/dn 
+  [dfpn] checkpoint written (15.2s)
+  [dfpn] root pn 1 dn 15, 6742016 calls, 8461931674 probe nodes, probes solved 2410879/6224608
+         children pn/dn 
+  [dfpn] checkpoint written (18.1s)
+  [dfpn] root pn 1 dn 15, 10006528 calls, 11792182944 probe nodes, probes solved 4020928/9240095
+         children pn/dn 
+  [dfpn] checkpoint written (17.6s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a84: 10166272 calls, 11931716136 probe nodes so far
+  [dfpn] root pn 1 dn 15, 12718080 calls, 15180780316 probe nodes, probes solved 4945070/11704520
+         children pn/dn 
+  [dfpn] checkpoint written (12.0s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a84: 15687680 calls, 19227344454 probe nodes so far
+  [dfpn] root pn 1 dn 15, 19103744 calls, 24105522374 probe nodes, probes solved 6579484/17508425
+         children pn/dn 
+  [dfpn] checkpoint written (4.3s)
+  [dfpn] root pn 1 dn 15, 23617536 calls, 29015593961 probe nodes, probes solved 8774132/21779070
+         children pn/dn 
+  [dfpn] checkpoint written (6.0s)
+  [dfpn] root pn 1 dn 15, 28028928 calls, 34007779369 probe nodes, probes solved 10800710/25938618
+         children pn/dn 
+  [dfpn] checkpoint written (3.8s)
+0fc3484b79a84 Some(true) 5642.50s dfpn nodes 28587094 dfs nodes 34659221124 total 34687808218

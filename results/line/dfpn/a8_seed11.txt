@@ -1,0 +1,19 @@
+seeded 266 logged results
+seeded 266 logged results
+  [dfpn] root pn 148 dn 25594, 2097152 calls, 2782681387 probe nodes, probes solved 583570/1874791
+         children pn/dn 1:184/71 2:440/571 5:445/18504 6:157/2130 d:179/72 e:181/265 0:169/421 3:169/58 7:148/532 9:174/60 a:157/291 b:151/56 c:179/176 f:180/72 4:148/2126 8:177/189
+  [dfpn] checkpoint written (16.0s)
+  [dfpn] root pn 181 dn 43349, 3186688 calls, 4326885869 probe nodes, probes solved 796995/2823048
+         children pn/dn 1:184/71 2:440/571 5:445/18504 6:472/9363 d:542/121 e:181/265 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 f:544/517 4:445/7208 8:538/682
+  [dfpn] checkpoint written (17.7s)
+  [dfpn] root pn 445 dn 44192, 4538368 calls, 6210932857 probe nodes, probes solved 1134466/4039926
+         children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
+  [dfpn] checkpoint written (14.3s)
+  [dfpn] root pn 445 dn 44192, 6627328 calls, 8509865344 probe nodes, probes solved 2094687/5978508
+         children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
+  [dfpn] checkpoint written (19.8s)
+  [dfpn] root pn 445 dn 44192, 9760768 calls, 11997209146 probe nodes, probes solved 3514569/8890717
+         children pn/dn 1:1321/565 2:1336/617 5:445/18504 6:472/9363 d:542/121 e:553/568 0:508/778 3:523/170 7:454/1460 9:532/469 a:508/2419 b:474/209 c:538/542 4:445/7208 8:538/682
+  [dfpn] checkpoint written (15.6s)
+seeded 266 logged results
+  [dfpn] resumed from /home/user/ckpt/a8_seed11: 9867264 calls, 12136777678 probe nodes so far

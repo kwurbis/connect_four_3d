@@ -1,0 +1,6 @@
+0fc3484b79ac [--eps 1.0 --dfs-probe 1024 --mobility] 0fc3484b79ac Some(true) 150.86s dfpn nodes 237385 dfs nodes 316361687 total 316599072 
+0fc3484b79ac [--eps 1.0 --dfs-probe 256 --mobility] 0fc3484b79ac Some(true) 396.36s dfpn nodes 1234767 dfs nodes 823599106 total 824833873 
+0fc3484b79ac [--eps 1.0 --dfs-probe 4096 --mobility] 0fc3484b79ac Some(true) 1374.58s dfpn nodes 909493 dfs nodes 2977735543 total 2978645036 
+0fc3484b79ac [--eps 2.0 --dfs-probe 1024 --mobility] 0fc3484b79ac Some(true) 117.79s dfpn nodes 190502 dfs nodes 247926554 total 248117056 
+0fc3484b79ac [--eps 4.0 --dfs-probe 1024 --mobility] 0fc3484b79ac Some(true) 827.68s dfpn nodes 1458393 dfs nodes 1772114423 total 1773572816 
+0fc3484b79ac [--eps 1.0 --dfs-probe 1024 --mobility --weak] 0fc3484b79ac Some(true) 201.81s dfpn nodes 318045 dfs nodes 429027326 total 429345371 
