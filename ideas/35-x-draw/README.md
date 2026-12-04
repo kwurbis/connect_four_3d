@@ -92,3 +92,37 @@ include the dual probes.
 probes settle only nodes that the search settles cheaply anyway. With
 these options "O cannot win" costs only 1.25x "X wins" at `0fc3484b79ac`
 (idea 15 measured 4.7x with other settings).
+
+## Round 2 (2026-12-04): literature, portfolios, a hedge rule
+
+**Literature (web search).** Nothing new on Connect Four 3D; it is still
+listed as open. Relevant methods:
+
+* Expected Work Search (Randall et al., IJCAI 2024): picks moves by win
+  rate *and* estimated proof size. That is the open problem of ideas 15
+  and 21 (which X move has the cheapest proof); candidate for round 3.
+* Breakthrough 6×6 (Björnsson et al., ICGA Journal 2026): tablebases,
+  race patterns, parallel proof-number solvers and a neural-network job
+  scheduler.
+* Massively parallel PNS (Čížek, Balko, Schmid, 2025): scales to many
+  CPUs, which does not help on 4 cores.
+
+**Portfolios of seeds**, estimated from the 8-seed costs of idea 15: the
+expected cost of racing k seeds on k cores is k · E[min of k].
+
+| position | 1 seed | 2 seeds | 3 seeds |
+|---|---|---|---|
+| `0fc3484b79a1` | 15.8 M | 23.6 M | 30.1 M |
+| `0fc3484b79a2` | 33.1 M | 25.5 M | 21.5 M |
+| `c4518ec6050c7b73643b` | 15.4 M | 18.1 M | 21.9 M |
+
+It helps only on the most heavy-tailed position (1.3–1.5x), and costs up
+to 2x on the others. Not used.
+
+**Hedge rule for the line.** The open replies 75–78 already ran to
+6.6–7.0·10¹¹ nodes once (checkpoints lost), more than every proven reply
+(1.8–5.9·10¹¹). If one of them is a draw, the X proof never ends there,
+but "O cannot win" would. Rule: if an X proof passes 7·10¹¹ nodes and its
+number of open X moves at the root has not fallen for a day, a
+"can O win?" run (`--attacker 1`) takes over that reply's core.
+`results/line/progress.sh` shows both numbers.
