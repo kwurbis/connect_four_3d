@@ -121,6 +121,13 @@ is slightly more expensive. X, the first player, cannot use the
 claimeven-type pairing rules as a defender: with O to move the number of
 empty cells is odd, so one column is always left unpaired.
 
+**Running (since 2026-12-04, 18:10 UTC):** the same comparison at 10
+stones, on the open reply `0fc3484b76`: job `o6_attackerO` ("can O win?",
+`--attacker 1`, no seeding from the X results) replaces the X proof `r6`,
+which is paused with its checkpoint (1.0·10¹¹ nodes) and first in the queue.
+"No" for all open replies would give "X does not lose at `0fc3484b7`", which is weaker
+than an X win, but would be a result if it is cheaper.
+
 ## Cost model for the whole game (updated with df-pn)
 
 Measured costs of proving X-to-move positions at 12 stones on the line, one
