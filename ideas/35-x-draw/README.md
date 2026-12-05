@@ -165,3 +165,13 @@ list with pn = inf, and no report of the four runs ever showed one.
   happens rarely, so they stay the same for hours.
 * So the only progress signal of a running proof is its node count.
   `progress.sh` now prints "X moves in table" and "refuted" separately.
+
+## Per-move counters (2026-12-05)
+
+The df-pn report now has a line `replies won/lost/all` per root X move. The
+four line proofs were restarted from their checkpoints (seconds lost) to
+get it. It counts the replies whose settled entry is in the proof-number
+table *right now*. Entries are still replaced or collected, so the counts
+can fall: r8's X move 7 showed 9 of 16 replies won at 05:30 and fewer than
+2 at 06:29. A "lost" reply (a refuted root move) is still a hard signal; the
+won counts are only a lower bound at that moment.
