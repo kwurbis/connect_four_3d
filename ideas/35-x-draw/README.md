@@ -45,8 +45,8 @@ ply, not a constant factor.
 ## Plan of the loop
 
 1. Keep the line proofs of idea 11 running. `results/line/progress.sh`
-   logs the open X moves at each root and the smallest child pn, so a
-   stalled proof shows up.
+   logs nodes, root numbers and the root's X moves (see the correction
+   below: there is no reliable progress signal besides the node count).
 2. Look for ideas that change the growth per ply, and test each with a
    short, bounded measurement:
    * a draw rule for X with a "tempo reservoir": dead columns or dead
@@ -122,10 +122,10 @@ to 2x on the others. Not used.
 **Hedge rule for the line.** The open replies 75–78 already ran to
 6.6–7.0·10¹¹ nodes once (checkpoints lost), more than every proven reply
 (1.8–5.9·10¹¹). If one of them is a draw, the X proof never ends there,
-but "O cannot win" would. Rule: if an X proof passes 7·10¹¹ nodes and its
-number of open X moves at the root has not fallen for a day, a
+but "O cannot win" would. Rule: if an X proof passes 7·10¹¹ nodes without a result, a
 "can O win?" run (`--attacker 1`) takes over that reply's core.
-`results/line/progress.sh` shows both numbers.
+(The first version also asked for a falling count of open X moves; that
+count does not exist, see the correction below.)
 
 ## Round 3 (2026-12-04, 20:35)
 
@@ -136,29 +136,32 @@ Idea 15 used learned initial proof numbers from a win-probability model
 df-pn cheaper. An oracle X policy would be worth 5–18x, but no
 predictor came close.
 
-**Progress of the line.** At about 1.2·10¹⁰ nodes per hour and proof, the
-open X moves at the roots fall steadily. Since 18:49: 75 from 11 to 10,
-76 from 14 to 12, 77 from 10 to 9, 78 unchanged at 9. No result yet.
+**Progress of the line.** About 1.2·10¹⁰ nodes per hour and proof. No
+result yet. (The "open X moves" first reported here were wrong; see the
+correction below.)
 
 **The biggest remaining lever is more compute, not a new trick.** Every
 further core speeds the line (and with it the draw proof) up linearly.
 `results/line/RUNNING.md` describes how to run the queued replies 7a–7f
 on another computer.
 
-## Round 4 (2026-12-04, 21:35): reading the root children
+## Round 4 (2026-12-04, 21:35), withdrawn: reading the root children
 
-At an X node df-pn keeps a disproof number dn per X move. A small dn means
-that move is close to being refuted; a large dn means O has no quick
-answer, so it is a candidate for the winning move.
+This section first claimed that X moves dropping out of the root report were
+refuted and that reply 75 looked like "X cannot win". **Wrong, see the
+correction below.** The report lists only the moves whose entry is in the
+proof-number table at that moment. A move drops out when its entry is
+replaced or collected (`--gc-above 0.8`). A refuted move would stay in the
+list with pn = inf, and no report of the four runs ever showed one.
 
-| reply | open X moves | largest child dn | candidate |
-|---|---|---|---|
-| 75 | 8 | 3,443 (a) | none stands out |
-| 76 | 12 | 18,092 (4) | 4 |
-| 77 | 9 | 77,200 (4) | 4, also 0 (39,558) |
-| 78 | 9 | 17,673 (5) | 5, 6 |
+## Correction (2026-12-05, 03:52)
 
-Reply 75 is the one to watch. All its X moves have small dn, so if
-it keeps losing moves at this pace (12 → 8 in 2.5 h), it could turn out
-"X cannot win". For the draw proof that is no failure: 75 would then
-get a "can O win?" run (hedge rule, round 2).
+* The root report of df-pn (`children pn/dn`) shows only the root's X moves
+  that currently have a table entry. Dropping out means replaced, not
+  refuted. Refuted shows as pn = inf, proven as dn = inf. Across all
+  reports of r5–r8 there is **no** inf, so no X move at any of the four
+  roots has been refuted or proven yet.
+* Root pn/dn change only when df-pn returns to the root, which with ε = 2
+  happens rarely, so they stay the same for hours.
+* So the only progress signal of a running proof is its node count.
+  `progress.sh` now prints "X moves in table" and "refuted" separately.
