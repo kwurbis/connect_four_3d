@@ -280,6 +280,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     root_key: u128,
     /// root children (column, key) for reports
     root_children: Vec<(usize, u128)>,
+    /// table keys of the replies to each root move (for the progress report)
+    root_grand: Vec<Vec<u128>>,
     /// filled by `proof_size`: work on unused alternatives at proof OR
     /// nodes, and how often the proof move had rank i in the move ordering
     pub alt_work: u64,
@@ -374,7 +376,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -704,6 +706,14 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
         let pl = pos.playable();
         self.root_children = (0..64).filter(|&c| pl >> c & 1 != 0).map(|c| (c % 16, self.key(&pos.play(c)))).collect();
+        self.root_grand = (0..64)
+            .filter(|&c| pl >> c & 1 != 0)
+            .map(|c| {
+                let q = pos.play(c);
+                let ql = q.playable();
+                (0..64).filter(|&d| ql >> d & 1 != 0).map(|d| self.key(&q.play(d))).collect()
+            })
+            .collect();
         self.last_report = Some(std::time::Instant::now());
         if !self.share_in.is_empty() {
             self.exchange();
@@ -944,6 +954,26 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                             .filter_map(|&(c, k)| self.tt.get(k).map(|(p, d)| format!("{c:x}:{}/{}", if p >= INF { "inf".into() } else { p.to_string() }, if d >= INF { "inf".into() } else { d.to_string() })))
                             .collect();
                         eprintln!("         children pn/dn {}", ch.join(" "));
+                        // replies to each root move that are settled in the table:
+                        // c:won/lost/total from the attacker's view (a root move is
+                        // won when all replies are won, refuted as soon as one is lost)
+                        let gr: Vec<String> = self
+                            .root_children
+                            .iter()
+                            .zip(&self.root_grand)
+                            .map(|(&(c, _), g)| {
+                                let (mut w, mut l) = (0, 0);
+                                for &k in g {
+                                    match self.tt.get(k) {
+                                        Some((0, _)) => w += 1,
+                                        Some((_, 0)) => l += 1,
+                                        _ => {}
+                                    }
+                                }
+                                format!("{c:x}:{w}/{l}/{}", g.len())
+                            })
+                            .collect();
+                        eprintln!("         replies won/lost/all {}", gr.join(" "));
                         self.last_report = Some(std::time::Instant::now());
                     }
                 }
