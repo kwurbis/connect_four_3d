@@ -282,6 +282,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     root_children: Vec<(usize, u128)>,
     /// table keys of the replies to each root move (for the progress report)
     root_grand: Vec<Vec<u128>>,
+    /// live search path for the report: (column, pn, dn, thpn, thdn) per depth
+    live: [(u8, u32, u32, u32, u32); 12],
     /// filled by `proof_size`: work on unused alternatives at proof OR
     /// nodes, and how often the proof move had rank i in the move ordering
     pub alt_work: u64,
@@ -376,7 +378,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -940,6 +942,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             if self.depth == 0 {
                 self.root_numbers = (pn, dn);
             }
+            if (self.depth as usize) < self.live.len() {
+                self.live[self.depth as usize] = ((moves[best] % 16) as u8, pn, dn, thpn, thdn);
+            }
             if !self.stopped && self.nodes & 1023 == 0 && self.deadline.is_some_and(|d| std::time::Instant::now() > d) {
                 self.stopped = true;
             }
@@ -974,6 +979,17 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                             })
                             .collect();
                         eprintln!("         replies won/lost/all {}", gr.join(" "));
+                        // current path: column, then the numbers each node had when it
+                        // last chose a child (deeper levels change more often)
+                        let n = (self.depth as usize).min(self.live.len());
+                        let path: Vec<String> = self.live[..n]
+                            .iter()
+                            .map(|&(c, p, d, tp, td)| {
+                                let f = |v: u32| if v >= INF { "inf".to_string() } else { v.to_string() };
+                                format!("{c:x}[{}/{} th {}/{}]", f(p), f(d), f(tp), f(td))
+                            })
+                            .collect();
+                        eprintln!("         path {}", path.join(" "));
                         self.last_report = Some(std::time::Instant::now());
                     }
                 }
