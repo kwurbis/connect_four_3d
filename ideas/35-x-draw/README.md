@@ -175,3 +175,19 @@ table *right now*. Entries are still replaced or collected, so the counts
 can fall: r8's X move 7 showed 9 of 16 replies won at 05:30 and fewer than
 2 at 06:29. A "lost" reply (a refuted root move) is still a hard signal; the
 won counts are only a lower bound at that moment.
+
+## Hedge started (2026-12-06, 14:47 UTC)
+
+The four X proofs of the replies 75–78 passed the most expensive finished
+reply (5.9·10¹¹ nodes) and approach the hedge point of 7·10¹¹ without a
+result and without a refuted X move. Four hedge jobs at once would halve the
+speed of every proof on the 4 cores, so the hedge runs one at a time as a fifth
+job (`slots` = 5, smaller tables: `--pn-mb 1024 --tt-mb 512`):
+`r8_attackerO` asks "can O win?" after reply 78, the reply with the weakest X
+signal (root pn 3874, the largest of the four). A "false" there means X does
+not lose after 78, whatever the X proof does.
+
+The report now also prints the live search path (`path` line: column,
+pn/dn and thresholds per depth). In all four X proofs the root numbers stay
+fixed for many hours while the search works 1–3 plies deep; that is normal for
+df-pn with ε = 2, not a stall.
