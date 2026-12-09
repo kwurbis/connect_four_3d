@@ -63,3 +63,21 @@ proof across siblings where it matters: strict zones need O-dead cells
 (none before ~35 stones), and simulation saves at most ~10–25 % of the
 work at 29–39 stones (a constant factor). Nothing transfers at the
 10-stone level of idea 11.
+
+## D — Sharing settled entries between siblings (`--share-in`)
+
+Donor runs with `--share-out --share-min-work 1` (all settled df-pn
+entries), targets with and without `--share-in` (settings of the proof
+jobs: full rules, probes 1024, eps 2.0, mobility, `--vcf-or 4 --vcf-sib`):
+
+| target | donor | without | with |
+|---|---|---|---|
+| `0fc3484b79a2` | `…79a1` (4,044 entries) | 34,100 | 34,100 |
+| `0fc3484b79a3` | `…79a1` | 11,537,225 | 11,537,225 |
+| `0fc3484b79a4` | `…79a1` | 122,065,294 | 122,065,294 |
+| `0fc3484b79a4` | `…79a1` + `…79ac` (106,023 entries) | 122,065,294 | 158,121,559 (+30 %) |
+
+Identical counts mean no seeded entry was ever hit; with the larger donor
+the seeded entries only moved df-pn onto another path. Reasons: only the
+df-pn layer is shared (about 0.1 % of the nodes; the probes have their own
+table), and exact transpositions between siblings are rare. Negative.
