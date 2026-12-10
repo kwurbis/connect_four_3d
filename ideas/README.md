@@ -44,6 +44,7 @@ measured results.
 | 36 | [Proof-relative zones between siblings](36-proof-zones/) | Negative. Zones dead for O (X gives up lines, tempo pooling): sound, 0 unsound in 93 groups, but none before ~35 stones. Kawano's simulation (replay a sibling's whole proof): covers 54–83 % of proven siblings, yet only 11–24 % of the work at 29–39 stones (the expensive siblings do not transfer). Nothing transfers at 10 stones. |
 | 37 | [Endgame tables vs. an endgame certificate](37-endgame-value/) | Tables infeasible (~10¹⁸–10¹⁹ open positions per level at 40–56 stones). Probe work peaks at 50–53 stones: a sound constant-time evaluation of every position from 48 / 44 / 40 stones on would save ~4.5x / 16x / 55x. Needs a rule with near-complete coverage; the current rules settle < 1 % there. |
 | 38 | [A "dumb" solver for GPUs?](38-dumb-gpu-solver/) | Plain alpha-beta without table and rules needs 41–96x more nodes at 48 stones, 300–2,800x at 44, 3,400–6,200x at 40. A GPU could take only the leaves from ~48 stones on (~78 % of the probe work): at most ~4x overall by Amdahl, realistically 2–3x, after a large rebuild. |
+| 39 | [Table size and seeds](39-table-size-and-seeds/) | More df-pn/probe table memory gives no consistent gain (79ac: small df-pn table +37–73 %, 79a0: −43–77 %); HDD/SSD tables not worth it. Same proof with different `--seed` varies 1.5x (1e7 nodes) to 5–7x (1e9 nodes): heavy-tailed run times; a seed portfolio fits a machine with spare cores. |
 
 ## The picture so far
 
