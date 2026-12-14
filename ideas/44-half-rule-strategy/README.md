@@ -68,3 +68,38 @@ survive. The natural form for the real solver is a **cheap first attempt
 inside the probes** (restricted search below some stone count, full search
 if it fails), or the rule as a strong move-ordering hint instead of a hard
 restriction. Worth measuring in the real solver next.
+
+## In the real solver (df-pn with the job rules)
+
+Two options (off by default):
+
+* `--rule-first 1|2 --rule-budget8 B`: before every df-pn probe, a
+  restricted probe (every second attacker move by the follow-up (1) or
+  greedy (2) rule, counted from the probe's root) with B/8 of the probe
+  budget. Only a win is taken; a restricted search never stores a failure
+  in the table, so proofs stay sound. Otherwise the normal probe runs.
+* `--rule-order 3|4`: the rule move is only tried first (nothing left out).
+
+12-stone siblings `0fc3484b79aX` (a1, a3, a4, a7, a9, ab, ac, ad, af),
+seeds 0/1/2, job rules, 64 MB tables (`run-real.sh`, raw data
+`real-solver.txt`):
+
+| variant | work, geo-mean vs off | work, total vs off | spread max/min over seeds |
+|---|---|---|---|
+| off | 1.00x | 1.00x | 2.7x |
+| rule-first follow, ¼ budget | 1.10x | **0.89x** | 2.1x |
+| rule-first follow, full budget | 1.43x | 1.25x | 1.9x |
+| rule-first greedy, ¼ budget | 1.10x | 1.05x | 2.2x |
+| rule-order follow | 2.88x | 3.03x | 2.4x |
+| rule-order greedy | 2.54x | 2.94x | 2.3x |
+
+Only ~10 % of the restricted probes prove a win: the real solver's
+knowledge rules and table already find the easy wins that carried the gain
+in the plain test solver. Per position, rule-first follow (¼ budget) saved
+a third on a1 and ac (0.67x) and cost 0–60 % more on the other seven.
+Using the rule only as move ordering is clearly worse (2.5–3x): the
+solver's own ordering is much better than either fixed rule.
+
+**Verdict:** the restriction does lower the spread (by ~25 %), as hoped,
+but in the real solver it does not pay for itself on average. Kept as an
+option; not for the jobs.
