@@ -435,6 +435,8 @@ fn dfpn(a: &Args) {
         d.allis = a.flag("dfpn-allis");
         d.deep_d = a.get("deep", 0);
         d.probe_def8 = a.get("probe-def8", 8);
+        d.rule_first = a.get("rule-first", 0);
+        d.rule_budget8 = a.get("rule-budget8", 8);
         d.checkpoint = a.opts.get("checkpoint").cloned();
         // --hints FILE --hint-cols COLS: X's proof moves of a sibling
         if let Some(path) = a.opts.get("hints") {
@@ -496,6 +498,9 @@ fn dfpn(a: &Args) {
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
+        if d.rule_first > 0 {
+            println!("  rule-first probes: {} tried, {} proved, {} nodes", d.rule_stats[0], d.rule_stats[1], d.rule_stats[2]);
+        }
         if d.dual > 0 {
             eprintln!("  dual probes {} solved {} nodes {}", d.dual_stats[0], d.dual_stats[1], d.dual_stats[2]);
         }
