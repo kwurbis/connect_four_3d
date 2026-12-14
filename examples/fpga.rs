@@ -54,6 +54,12 @@ struct Count {
 }
 
 struct Engine {
+    /// approximate set of positions known NOT to be X wins (Bloom filter,
+    /// 3 hashes). A false positive only makes X miss a win, it can never
+    /// create a false win proof.
+    bloom: Vec<u64>,
+    bloom_fill: u64,
+    bloom_fp_checks: u64,
     tt: Vec<(u64, u64, u8)>,
     shift: u32,
     c: Count,
@@ -66,9 +72,39 @@ enum Eval {
 }
 
 impl Engine {
-    fn new(ttbits: u32, limit: u64) -> Self {
+    fn new(ttbits: u32, bloombits: u32, limit: u64) -> Self {
         let n = if ttbits == 0 { 0 } else { 1usize << ttbits };
-        Engine { tt: vec![(0, 0, 2); n], shift: 64 - ttbits.max(1), c: Count::default(), limit }
+        let b = if bloombits == 0 { 0 } else { 1usize << (bloombits - 6) };
+        Engine {
+            bloom: vec![0; b],
+            bloom_fill: 0,
+            bloom_fp_checks: 0,
+            tt: vec![(0, 0, 2); n],
+            shift: 64 - ttbits.max(1),
+            c: Count::default(),
+            limit,
+        }
+    }
+    fn bloom_idx(&self, st: [u64; 2]) -> [usize; 3] {
+        let m = (self.bloom.len() * 64) as u64;
+        let h1 = (st[0] ^ 0x5851_F42D_4C95_7F2D).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ st[1].wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let h1 = (h1 ^ (h1 >> 31)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        let h2 = (h1 ^ (h1 >> 29)).wrapping_mul(0xD6E8_FEB8_6659_FD93) | 1;
+        [(h1 % m) as usize, (h1.wrapping_add(h2) % m) as usize, (h1.wrapping_add(h2.wrapping_mul(2)) % m) as usize]
+    }
+    fn bloom_has(&self, st: [u64; 2]) -> bool {
+        self.bloom_idx(st).iter().all(|&i| self.bloom[i >> 6] >> (i & 63) & 1 == 1)
+    }
+    fn bloom_add(&mut self, st: [u64; 2]) {
+        // a full filter answers "yes" to everything: clear it at ~10 bits/entry
+        if self.bloom_fill * 10 > (self.bloom.len() * 64) as u64 {
+            self.bloom.iter_mut().for_each(|w| *w = 0);
+            self.bloom_fill = 0;
+        }
+        for i in self.bloom_idx(st) {
+            self.bloom[i >> 6] |= 1 << (i & 63);
+        }
+        self.bloom_fill += 1;
     }
     fn slot(&self, st: [u64; 2]) -> usize {
         let h = st[0].wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ st[1].wrapping_mul(0xC2B2_AE3D_27D4_EB4F).rotate_left(29);
@@ -101,6 +137,11 @@ impl Engine {
                 return done(&mut self.c, e.2 == 1);
             }
         }
+        if !self.bloom.is_empty() && self.bloom_has(st) {
+            self.c.tt_hits += 1;
+            self.bloom_fp_checks += 1;
+            return done(&mut self.c, false);
+        }
         let mut moves = if top != 0 { top } else { pl };
         moves &= !(to >> 16);
         let want = me == 0;
@@ -111,6 +152,10 @@ impl Engine {
         Eval::Open(Frame { st, moves, idx: 0, want })
     }
     fn store(&mut self, st: [u64; 2], v: bool) {
+        if !v && !self.bloom.is_empty() {
+            self.bloom_add(st);
+            return;
+        }
         if !self.tt.is_empty() {
             let s = self.slot(st);
             self.tt[s] = (st[0], st[1], v as u8);
@@ -184,7 +229,15 @@ fn main() {
     let seed: u64 = a[3].parse().unwrap();
     let limit: u64 = a[4].parse().unwrap();
     let min_smart: u64 = a[5].parse().unwrap();
-    let ttb: Vec<u32> = a[6].split(',').map(|s| s.parse().unwrap()).collect();
+    // "13" = exact table of 2^13 entries; "12b19" = exact 2^12 for X wins
+    // plus a Bloom filter of 2^19 bits for non-wins
+    let ttb: Vec<(u32, u32)> = a[6]
+        .split(',')
+        .map(|s| match s.split_once('b') {
+            Some((t, b)) => (t.parse().unwrap(), b.parse().unwrap()),
+            None => (s.parse().unwrap(), 0),
+        })
+        .collect();
     let stones: Vec<u32> = a[7..].iter().map(|s| s.parse().unwrap()).collect();
     let cfg = Config {
         attacker: 0,
@@ -238,16 +291,24 @@ fn main() {
             }
             pos.push((p.stones, r.unwrap(), st.nodes));
         }
-        for &tb in &ttb {
-            let (mut k, mut over) = (0, 0);
+        for &(tb, bb) in &ttb {
+            let (mut k, mut over, mut missed) = (0, 0, 0);
             let (mut sr, mut se, mut lr) = (0u64, 0u64, 0f64);
             let mut tot = Count::default();
             for &(stn, val, rn) in &pos {
-                let mut e = Engine::new(tb, limit);
+                let mut e = Engine::new(tb, bb, limit);
                 match e.run(stn) {
                     None => over += 1,
                     Some(v) => {
-                        assert_eq!(v, val, "engine and real solver disagree");
+                        if bb == 0 {
+                            assert_eq!(v, val, "engine and real solver disagree");
+                        } else {
+                            // soundness: never a win the real solver does not confirm
+                            assert!(!v || val, "Bloom engine claims a false win");
+                            if v != val {
+                                missed += 1;
+                            }
+                        }
                         let en = e.c.enter_internal + e.c.enter_terminal;
                         k += 1;
                         sr += rn;
@@ -264,8 +325,9 @@ fn main() {
             let nodes = (tot.enter_internal + tot.enter_terminal).max(1) as f64;
             let steps = nodes + tot.returns as f64;
             let fused = steps - tot.enter_terminal as f64;
+            let tl = if bb == 0 { format!("{tb}") } else { format!("{tb}b{bb}") };
             println!(
-                "{n:6} {tb:7} {k:9} {over:4} {sr:11} {se:13} {:11.1} {:11.1} {:11.2} {:22.2} {:8.1} {:10}",
+                "{n:6} {tl:>7} {k:9} {over:4} {sr:11} {se:13} {:11.1} {:11.1} {:11.2} {:22.2} {:8.1} {:10}",
                 se as f64 / sr.max(1) as f64,
                 (lr / k.max(1) as f64).exp(),
                 steps / nodes,
@@ -273,6 +335,9 @@ fn main() {
                 100.0 * tot.tt_hits as f64 / nodes,
                 tot.max_depth
             );
+            if bb != 0 {
+                println!("{:>14} wins missed because of filter false positives: {missed}", "");
+            }
         }
     }
 }
