@@ -1,0 +1,18 @@
+stones mode         wins  kept  over  nodes(geo, vs full)  seed spread max/min (geo over positions)
+stones mode         wins  kept  over  nodes(geo, vs full)  seed spread max/min (geo over positions)
+stones mode         wins  kept  over  nodes(geo, vs full)  seed spread max/min (geo over positions)
+    44 full            30    30     0     1.000x               96.12 (full on same positions    96.12)   try-first cost  1.000x
+    44 follow-odd      30    28     0     0.520x               63.37 (full on same positions   115.37)   try-first cost  0.359x
+    44 follow-even     30    26     0     0.088x                3.38 (full on same positions   126.60)   try-first cost  0.668x
+    44 greedy-odd      30    28     0     0.483x               44.30 (full on same positions   115.73)   try-first cost  0.390x
+    44 greedy-even     30    27     0     0.095x                3.09 (full on same positions   118.70)   try-first cost  0.673x
+    40 full            30    30     0     1.000x              477.62 (full on same positions   477.62)   try-first cost  1.000x
+    40 follow-odd      30    22     0     0.266x              638.14 (full on same positions  1320.61)   try-first cost  0.516x
+    40 follow-even     30    15     0     0.048x               18.34 (full on same positions   482.30)   try-first cost  0.924x
+    40 greedy-odd      30    21     0     0.245x              998.19 (full on same positions  1711.96)   try-first cost  0.891x
+    40 greedy-even     30    14     0     0.048x               11.75 (full on same positions   634.78)   try-first cost  0.933x
+    36 full            20    18     2     1.000x               63.51 (full on same positions    63.51)   try-first cost  1.000x
+    36 follow-odd      20    12     3     0.127x              132.99 (full on same positions   222.88)   try-first cost  0.363x
+    36 follow-even     20    10     2     0.011x               15.83 (full on same positions   287.25)   try-first cost  0.682x
+    36 greedy-odd      20    14     2     0.158x              109.40 (full on same positions   135.82)   try-first cost  0.448x
+    36 greedy-even     20     9     2     0.009x                9.31 (full on same positions   463.93)   try-first cost  0.748x
