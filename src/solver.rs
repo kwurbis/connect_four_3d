@@ -185,7 +185,8 @@ pub struct Config {
     /// (counted from the attacker's first move after `rule_root` stones) is
     /// fixed by a rule (1: on top of the defender's last stone, else greedy;
     /// 2: greedy). Sound for proving attacker wins; failures are not
-    /// disproofs and are never stored.
+    /// disproofs and are never stored. 3 / 4: the same rule moves only as
+    /// move ordering (tried first, nothing left out; complete).
     pub rule_half: u8,
     pub rule_root: u32,
 }
@@ -1562,7 +1563,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         // Pattern table: every return below sets `self.expl` to the stones of
         // the winner's colour (attacker for true) that the result rests on.
         // Not with searches that leave moves out or run in several threads.
-        let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || self.cfg.rule_half > 0 || self.shared.is_some() { None } else { self.ptt };
+        let restricted = matches!(self.cfg.rule_half, 1 | 2);
+        let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || restricted || self.shared.is_some() { None } else { self.ptt };
         let px = pt.is_some();
         // the table itself is used only above the deep, cheap positions
         let ptab = pt.filter(|_| pos.moves < self.cfg.pat_max);
@@ -1813,13 +1815,18 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             let off = ((self.cfg.rule_root & 1) as usize != a) as u32;
             if pos.moves >= self.cfg.rule_root + off && ((pos.moves - self.cfg.rule_root - off) / 2) & 1 == 1 {
                 let up = last_def as usize + 16;
-                let cell = if self.cfg.rule_half == 1 && last_def != 255 && up < 64 && moves[..n].iter().any(|m| m.1 as usize == up) {
+                let follow = matches!(self.cfg.rule_half, 1 | 3);
+                let cell = if follow && last_def != 255 && up < 64 && moves[..n].iter().any(|m| m.1 as usize == up) {
                     up as u8
                 } else {
                     rule_greedy(pos, me, &moves[..n])
                 };
-                moves[0] = (0, cell);
-                n = 1;
+                if restricted {
+                    moves[0] = (0, cell);
+                    n = 1;
+                } else if let Some(i) = moves[..n].iter().position(|m| m.1 == cell) {
+                    moves[..=i].rotate_right(1);
+                }
             }
         }
         // Null move: if the attacker, moving twice, wins by a forcing
@@ -2069,7 +2076,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
         }
         // with the rule (idea 44) a failure is no disproof: keep only wins
-        if use_tt && (result || self.cfg.rule_half == 0) {
+        if use_tt && (result || !restricted) {
             let work = 64 - (self.stats.nodes - start).leading_zeros();
             self.tt.put(key, result, work);
         }
