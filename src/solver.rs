@@ -189,11 +189,16 @@ pub struct Config {
     /// move ordering (tried first, nothing left out; complete).
     pub rule_half: u8,
     pub rule_root: u32,
+    /// restrict every `rule_period`-th attacker move (1 = every one, 2 =
+    /// every second, ...), only at positions with at least `rule_min` stones.
+    /// Modes 5 / 6: keep the solver's own best 1 / 2 moves instead of a rule.
+    pub rule_period: u32,
+    pub rule_min: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_root: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
     }
 }
 
@@ -1563,7 +1568,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         // Pattern table: every return below sets `self.expl` to the stones of
         // the winner's colour (attacker for true) that the result rests on.
         // Not with searches that leave moves out or run in several threads.
-        let restricted = matches!(self.cfg.rule_half, 1 | 2);
+        let restricted = matches!(self.cfg.rule_half, 1 | 2 | 5 | 6);
         let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || restricted || self.shared.is_some() { None } else { self.ptt };
         let px = pt.is_some();
         // the table itself is used only above the deep, cheap positions
@@ -1811,17 +1816,27 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             n = n.min(self.cfg.defender_limit as usize);
         }
         // idea 44: every second attacker move is fixed by the rule
-        if self.cfg.rule_half > 0 && me == a && n > 1 && pos.moves >= self.cfg.rule_root {
+        if self.cfg.rule_half > 0 && me == a && n > 1 && pos.moves >= self.cfg.rule_root && pos.moves >= self.cfg.rule_min {
             let off = ((self.cfg.rule_root & 1) as usize != a) as u32;
-            if pos.moves >= self.cfg.rule_root + off && ((pos.moves - self.cfg.rule_root - off) / 2) & 1 == 1 {
+            let p = self.cfg.rule_period.max(1);
+            if pos.moves >= self.cfg.rule_root + off && ((pos.moves - self.cfg.rule_root - off) / 2) % p == p - 1 {
                 let up = last_def as usize + 16;
                 let follow = matches!(self.cfg.rule_half, 1 | 3);
-                let cell = if follow && last_def != 255 && up < 64 && moves[..n].iter().any(|m| m.1 as usize == up) {
+                let keep_best = match self.cfg.rule_half {
+                    5 => 1,
+                    6 => 2,
+                    _ => 0,
+                };
+                let cell = if keep_best > 0 {
+                    moves[0].1
+                } else if follow && last_def != 255 && up < 64 && moves[..n].iter().any(|m| m.1 as usize == up) {
                     up as u8
                 } else {
                     rule_greedy(pos, me, &moves[..n])
                 };
-                if restricted {
+                if keep_best > 0 {
+                    n = n.min(keep_best);
+                } else if restricted {
                     moves[0] = (0, cell);
                     n = 1;
                 } else if let Some(i) = moves[..n].iter().position(|m| m.1 == cell) {

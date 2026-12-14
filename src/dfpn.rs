@@ -318,6 +318,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub rule_budget8: u64,
     /// idea 44: rule moves only as move ordering in every probe (3 follow-up, 4 greedy)
     pub rule_order: u8,
+    pub rule_period: u32,
+    pub rule_min: u32,
     /// restricted probes tried / proved / their nodes
     pub rule_stats: [u64; 3],
     /// garbage collection at checkpoints: when more than `gc_above` of the
@@ -387,7 +389,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_stats: [0; 3], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_stats: [0; 3], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -780,6 +782,8 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             if self.rule_order > 0 {
                 cfg.rule_half = self.rule_order;
                 cfg.rule_root = pos.moves;
+                cfg.rule_period = self.rule_period;
+                cfg.rule_min = self.rule_min;
             }
             let mut s = Solver::new(self.dfs_tt, cfg);
             s.ptt = self.ptt;
@@ -794,6 +798,8 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 let mut rc = cfg;
                 rc.rule_half = self.rule_first;
                 rc.rule_root = pos.moves;
+                rc.rule_period = self.rule_period;
+                rc.rule_min = self.rule_min;
                 rc.node_limit = (cfg.node_limit * self.rule_budget8 / 8).max(16);
                 let mut rs = Solver::new(self.dfs_tt, rc);
                 rs.deadline = self.deadline;

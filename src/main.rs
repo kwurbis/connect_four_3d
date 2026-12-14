@@ -438,6 +438,8 @@ fn dfpn(a: &Args) {
         d.rule_first = a.get("rule-first", 0);
         d.rule_budget8 = a.get("rule-budget8", 8);
         d.rule_order = a.get("rule-order", 0);
+        d.rule_period = a.get("rule-period", 2);
+        d.rule_min = a.get("rule-min", 0);
         d.checkpoint = a.opts.get("checkpoint").cloned();
         // --hints FILE --hint-cols COLS: X's proof moves of a sibling
         if let Some(path) = a.opts.get("hints") {
