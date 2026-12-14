@@ -218,13 +218,20 @@ fn main() {
         }
         for (mi, &(name, _)) in modes.iter().enumerate() {
             let (mut kept, mut over) = (0, 0);
-            let (mut lr, mut ls, mut k) = (0f64, 0f64, 0);
+            let (mut lr, mut ls, mut lf, mut k) = (0f64, 0f64, 0f64, 0);
+            // expected cost of "restricted first, full search if it fails",
+            // relative to the full search, summed over all positions
+            let (mut cost_try, mut cost_full) = (0f64, 0f64);
             for pi in 0..pos.len() {
                 let r = &res[mi][pi];
-                if r.iter().any(|x| x.is_none()) {
+                if r.iter().any(|x| x.is_none()) || res[0][pi].iter().any(|x| x.is_none()) {
                     over += 1;
                     continue;
                 }
+                let gmall = |v: &Vec<Option<u64>>| (v.iter().map(|x| (x.unwrap().max(1) as f64).ln()).sum::<f64>() / v.len() as f64).exp();
+                let full_c = gmall(&res[0][pi]);
+                cost_full += full_c;
+                cost_try += if r.iter().all(|x| x.unwrap() > 0) { gmall(r) } else { full_c + gmall(r) };
                 if r.iter().all(|x| x.unwrap() > 0) {
                     kept += 1;
                     let f = &res[0][pi];
@@ -234,6 +241,9 @@ fn main() {
                         let mx = r.iter().map(|x| x.unwrap()).max().unwrap() as f64;
                         let mn = r.iter().map(|x| x.unwrap()).min().unwrap() as f64;
                         ls += (mx / mn).ln();
+                        let fx = f.iter().map(|x| x.unwrap()).max().unwrap() as f64;
+                        let fn_ = f.iter().map(|x| x.unwrap()).min().unwrap() as f64;
+                        lf += (fx / fn_).ln();
                         k += 1;
                     }
                 } else if r.iter().any(|x| x.unwrap() > 0) {
@@ -242,7 +252,14 @@ fn main() {
                 }
             }
             let kf = k.max(1) as f64;
-            println!("{n:6} {name:12} {:5} {kept:5} {over:5}  {:8.3}x            {:8.2}", pos.len(), (lr / kf).exp(), (ls / kf).exp());
+            println!(
+                "{n:6} {name:12} {:5} {kept:5} {over:5}  {:8.3}x            {:8.2} (full on same positions {:8.2})   try-first cost {:6.3}x",
+                pos.len(),
+                (lr / kf).exp(),
+                (ls / kf).exp(),
+                (lf / kf).exp(),
+                cost_try / cost_full.max(1e-9)
+            );
         }
     }
 }
