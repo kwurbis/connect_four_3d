@@ -318,6 +318,17 @@ fn driver(a: &Args) {
     println!("RESULT {:?} for attacker {attacker} after {:.0}s", st, start.elapsed().as_secs_f64());
 }
 
+/// Table size in bytes from `--NAME-mb`, or `--NAME-kb` if given (idea 43:
+/// table pressure tests on small problems).
+fn table_bytes(a: &Args, name: &str, default_mb: usize) -> usize {
+    let kb: usize = a.get(&format!("{name}-kb"), 0);
+    if kb > 0 {
+        kb << 10
+    } else {
+        a.get::<usize>(&format!("{name}-mb"), default_mb) << 20
+    }
+}
+
 /// Depth-first proof-number search on one or more positions (moves strings).
 fn dfpn(a: &Args) {
     use c43d::dfpn::Dfpn;
@@ -348,14 +359,14 @@ fn dfpn(a: &Args) {
         let dtt = if keep {
             &shared_tt
         } else {
-            own_tt = NormTT::new(a.get::<usize>("tt-mb", 1024) << 20, mode);
+            own_tt = NormTT::new(table_bytes(a, "tt", 1024), mode);
             if plain {
                 own_tt.sym_max = 0;
             }
             &own_tt
         };
         let dual_store = (a.get::<u64>("dual", 0) > 0).then(|| NormTT::new(a.get::<usize>("dual-mb", 256) << 20, mode));
-        let mut d = Dfpn::new(config(a, a.get("attacker", 0)), if keep && kept.is_some() { 1 << 10 } else { a.get::<usize>("pn-mb", 1024) << 20 }, dtt);
+        let mut d = Dfpn::new(config(a, a.get("attacker", 0)), if keep && kept.is_some() { 1 << 10 } else { table_bytes(a, "pn", 1024) }, dtt);
         if let Some(t) = kept.take() {
             d.tt = t;
         }
