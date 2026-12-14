@@ -64,7 +64,7 @@ pub struct Static {
 
 impl Static {
     pub fn new() -> Self {
-        Static { memo: vec![(0, 0, 0, 0); MEMO], stamp: 0, b: 0, tb: 0, live: 0, nodes: 0, budget: 0, calls: 0, total: 0 }
+        Static { memo: Vec::new(), stamp: 0, b: 0, tb: 0, live: 0, nodes: 0, budget: 0, calls: 0, total: 0 }
     }
 
     /// Value of the half-static game of `pos` for the beneficiary `b` (1: b
@@ -92,6 +92,12 @@ impl Static {
         }
         let cols = c16 * 0x0001_0001_0001_0001;
         let pool = (empty & !cols).count_ones() as u8;
+        if self.memo.is_empty() {
+            // allocated on first use: a solver is built for every df-pn probe,
+            // most never call this rule (idea 41: the eager 393 KB memset was
+            // 15 % of all instructions)
+            self.memo = vec![(0, 0, 0, 0); MEMO];
+        }
         self.stamp = self.stamp.wrapping_add(1);
         if self.stamp == 0 {
             self.memo.iter_mut().for_each(|e| e.2 = 0);
