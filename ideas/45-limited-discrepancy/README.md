@@ -158,3 +158,44 @@ run without LDS, about 1.6x over one LDS run. Mixing settings is no better
 than mixing seeds. A constant factor, as idea 15 expected for portfolios,
 but free whenever cores would otherwise idle (32 cores, 10 open replies).
 
+
+### Round 6: where should the discrepancies go?
+
+The question of idea 47: spend little effort early (follow the ordering)
+and choose freely later, or the other way round? `--rule-dfrom T` forbids
+discrepancies in the first T X moves of each restricted attempt, the
+reverse of `--rule-ddepth`.
+
+**Exact model** (`examples/proofsize.rs`, `model-k40.txt`,
+`model-k36.txt`): for 30 X-win roots at 40 and at 36 stones, the share of
+roots that still have a proof in which X follows the move ordering with at
+most D discrepancies (child i costs i), by where the discrepancies may be
+spent:
+
+| allowed where | 40 stones: D = 0 / 1 / 2 / 3 | 36 stones: D = 0 / 1 / 2 / 3 |
+|---|---|---|
+| anywhere | 37 / 47 / 53 / 63 % | 27 / 50 / 60 / 63 % |
+| first 2 X moves | 37 / 47 / 50 / 57 % | 27 / 43 / 50 / 57 % |
+| first 4 X moves | 37 / 47 / 50 / 60 % | 27 / 50 / 60 / 63 % |
+| from X move 3 on | 37 / 40 / 43 / 47 % | 27 / 37 / 37 / 37 % |
+| from X move 5 on | 37 / 37 / 37 / 37 % | 27 / 27 / 27 / 27 % |
+
+Discrepancies near the root rescue proofs; late ones hardly do. At 36
+stones the first 4 X moves are as good as anywhere. Caveat: most sampled
+roots win within 2–3 X moves (40 stones: 18 of 30; 36 stones: 21 of 30;
+eight 36-stone roots were dropped because the exact solve needed more than
+2·10⁷ nodes), and for those a late allowance cannot help by construction.
+
+**Real solver** (24 positions × 3 seeds, `results.txt`, label `rev2`:
+`--rule-first 8 --rule-disc 2 --rule-dfrom 2`, i.e. free from X move 3 of
+the attempt on):
+
+| setting | geo-mean | total | better on | 79a family (geo, total) | others (geo, total) |
+|---|---|---|---|---|---|
+| D = 2, first 3 X moves (`--rule-ddepth 3`) | **0.75x** | **0.62x** | 46/72 | 0.71x, 0.54x | 0.78x, 0.74x |
+| D = 2, from X move 3 on (`--rule-dfrom 2`) | 0.81x | 0.66x | 38/72 | 0.72x, 0.60x | 0.87x, 0.75x |
+
+The late allocation works in the real solver too, but less reliably. It
+works at all because the attempts start at every probe: X move 3 of one
+attempt is X move 1 of an attempt further down. Both settings gain most on
+the largest positions (8 largest: 0.66x and 0.70x).

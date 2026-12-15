@@ -20,10 +20,14 @@
 //! hurries and O delays): "#D" policy tree / min tree over all winning X
 //! positions, "#G" sampled DAG sizes / those of the min-tree strategy, "#S"
 //! plain search cost under X orders that do not know the winning moves.
-//! Usage: proofsize K N SEED [NODE_LIMIT]
+//! Usage: proofsize K N SEED [NODE_LIMIT] [gap]
+//! With "gap" only the exact solve runs, followed by the score-gap study of
+//! the move ordering ("#Q", "#B" lines): does the ordering miss more often
+//! when the top scores are close, and what would a discrepancy count that
+//! ignores near-ties cost?
 use c43d::board::{apply_sym, has_line, Pos};
 use c43d::rng::Rng;
-use c43d::solver::move_score;
+use c43d::solver::{find_forcing, move_score, Seq};
 use std::collections::{HashMap, HashSet};
 
 type Key = (u64, u64);
@@ -381,6 +385,26 @@ fn main() {
     let n: usize = a[2].parse().unwrap();
     let mut rng = Rng::new(a[3].parse().unwrap());
     let limit: u64 = a.get(4).map_or(30_000_000, |s| s.parse().unwrap());
+    let gap_only = a.get(5).map_or(false, |s| s == "gap");
+    // score-gap study: per scheme (rank, then P = 0/10/25/50 %) and depth
+    // group (d 2-3, d >= 4): positions, winner at cost 0, winner at cost <= 1,
+    // sum of moves at cost 0, sum of moves at cost <= 1
+    // schemes 5/6: forcing moves (that leave X an immediate threat) and quiet
+    // moves are ranked separately, the first of each class is free; 6 also
+    // frees ties within a class
+    const GAPS: [u32; 7] = [u32::MAX, 0, 10, 25, 50, 1000, 1001];
+    let mut qagg = [[[0f64; 5]; 2]; 7];
+    // top move forcing / quiet, d group: positions, first wins, the best of
+    // the other class wins (when the first loses)
+    let mut fagg2 = [[[0f64; 5]; 2]; 2];
+    // nodes where a forcing search of depth 4 finds no win (where the real
+    // solver's probes fall back to the ordering), per d group: positions,
+    // top move forcing, then for the orders rank / quiet-first / interleaved:
+    // first wins, a winner among the first two, sum of the first winner's rank
+    let mut vagg = [[0f64; 11]; 2];
+    // per top-two gap bucket (tie, <= 10 %, <= 30 %, more) and depth group:
+    // positions, first move wins, some move tied with the first wins
+    let mut bagg = [[[0f64; 3]; 2]; 4];
     // policies: min, order, vcf (order after a short threat search), rand, max
     const POLS: [u8; 8] = [3, 0, 4, 1, 2, 5, 6, 7];
     const NAMES: [&str; 8] = ["min", "order", "vcf", "rand", "max", "narrow", "fast", "zlaw"];
@@ -431,6 +455,98 @@ fn main() {
             continue;
         }
         found += 1;
+        if gap_only {
+            for (key, v) in cx.memo.iter() {
+                if !v.win || v.d < 2 {
+                    continue;
+                }
+                let q = Pos::from_stones(key.0, key.1);
+                if q.side() != 0 || Ctx::x_leaf(&q) {
+                    continue;
+                }
+                let cs = cands(&q);
+                if cs.len() < 2 {
+                    continue;
+                }
+                let pl = q.playable();
+                let sc: Vec<u64> = cs.iter().map(|&c| move_score(&q, c, pl) as u64).collect();
+                let wins: Vec<bool> = cs.iter().map(|&c| cx.win(&q.play(c))).collect();
+                let dg = (v.d >= 4) as usize;
+                let forcing: Vec<bool> = cs
+                    .iter()
+                    .map(|&c| {
+                        let r = q.play(c);
+                        r.threats[0] & r.playable() != 0
+                    })
+                    .collect();
+                for (gi, &g) in GAPS.iter().enumerate() {
+                    let cost: Vec<usize> = (0..cs.len())
+                        .map(|j| match g {
+                            u32::MAX => j,
+                            1000 => (0..j).filter(|&i| forcing[i] == forcing[j]).count(),
+                            1001 => (0..j).filter(|&i| forcing[i] == forcing[j] && sc[i] > sc[j]).count(),
+                            _ => (0..j).filter(|&i| sc[i] * 100 > sc[j] * (100 + g as u64)).count(),
+                        })
+                        .collect();
+                    let best = (0..cs.len()).filter(|&j| wins[j]).map(|j| cost[j]).min().unwrap();
+                    let r = &mut qagg[gi][dg];
+                    r[0] += 1.0;
+                    r[1] += (best == 0) as u8 as f64;
+                    r[2] += (best <= 1) as u8 as f64;
+                    r[3] += cost.iter().filter(|&&c| c == 0).count() as f64;
+                    r[4] += cost.iter().filter(|&&c| c <= 1).count() as f64;
+                }
+                {
+                    let r = &mut fagg2[forcing[0] as usize][dg];
+                    r[0] += 1.0;
+                    r[1] += wins[0] as u8 as f64;
+                    let other = (1..cs.len()).find(|&j| forcing[j] != forcing[0]);
+                    if !wins[0] {
+                        if let Some(j) = other {
+                            r[2] += wins[j] as u8 as f64;
+                        }
+                    }
+                    // the best move of the other class exists / wins
+                    if let Some(j) = other {
+                        r[3] += 1.0;
+                        r[4] += wins[j] as u8 as f64;
+                    }
+                }
+                let mut seq = Seq::default();
+                if !find_forcing(&q, 0, 4, &mut seq) {
+                    let r = &mut vagg[dg];
+                    r[0] += 1.0;
+                    r[1] += forcing[0] as u8 as f64;
+                    let quiet: Vec<usize> = (0..cs.len()).filter(|&j| !forcing[j]).collect();
+                    let forc: Vec<usize> = (0..cs.len()).filter(|&j| forcing[j]).collect();
+                    let qf: Vec<usize> = quiet.iter().chain(forc.iter()).copied().collect();
+                    let mut il = Vec::new();
+                    for t in 0..cs.len() {
+                        if t < quiet.len() {
+                            il.push(quiet[t]);
+                        }
+                        if t < forc.len() {
+                            il.push(forc[t]);
+                        }
+                    }
+                    let rank: Vec<usize> = (0..cs.len()).collect();
+                    for (oi, ord) in [&rank, &qf, &il].iter().enumerate() {
+                        let fw = ord.iter().position(|&j| wins[j]).unwrap();
+                        r[2 + 3 * oi] += (fw == 0) as u8 as f64;
+                        r[3 + 3 * oi] += (fw <= 1) as u8 as f64;
+                        r[4 + 3 * oi] += fw as f64;
+                    }
+                }
+                let gap = (sc[0] - sc[1]) as f64 / sc[0].max(1) as f64;
+                let b = if sc[0] == sc[1] { 0 } else if gap <= 0.10 { 1 } else if gap <= 0.30 { 2 } else { 3 };
+                let r = &mut bagg[b][dg];
+                r[0] += 1.0;
+                r[1] += wins[0] as u8 as f64;
+                r[2] += (0..cs.len()).any(|j| sc[j] == sc[0] && wins[j]) as u8 as f64;
+            }
+            println!("{k} {s} | d {} | solved_nodes {} {:.1}", e.d, cx.nodes, t0.elapsed().as_secs_f64());
+            continue;
+        }
         let nw = cx.winning(&p).len();
         let nm = cands(&p).len();
         let mut tree = [0u64; 8];
@@ -573,6 +689,48 @@ fn main() {
             if a[0] > 0.0 {
                 let g = if a[1] > 0.0 { (a[2] / a[1]).exp() } else { f64::NAN };
                 println!("#L {} D={d} {} {:.3} {:.2}", m.2.replace(' ', "_"), a[0], a[1] / a[0], g);
+            }
+        }
+    }
+    if gap_only {
+        println!("# score-gap discrepancy cost: scheme (rank or P %), d group, positions, winner at cost 0, at cost <= 1, mean moves at cost 0, at cost <= 1");
+        for (gi, &g) in GAPS.iter().enumerate() {
+            for dg in 0..2 {
+                let r = qagg[gi][dg];
+                if r[0] > 0.0 {
+                    let name = match g {
+                        u32::MAX => "rank".to_string(),
+                        1000 => "class".to_string(),
+                        1001 => "classP0".to_string(),
+                        _ => format!("P{g}"),
+                    };
+                    println!("#Q {name} {} {} {:.3} {:.3} {:.2} {:.2}", ["d2-3", "d4+"][dg], r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0]);
+                }
+            }
+        }
+        println!("# top move forcing or quiet: class, d group, positions, first wins, share of all where the first loses and the best of the other class wins");
+        for (fi, name) in ["quiet", "forcing"].iter().enumerate() {
+            for dg in 0..2 {
+                let r = fagg2[fi][dg];
+                if r[0] > 0.0 {
+                    println!("#C {name} {} {} {:.3} {:.3} other-class-exists {:.3} other-best-wins {:.3}", ["d2-3", "d4+"][dg], r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[3].max(1.0));
+                }
+            }
+        }
+        println!("# no forced win within 4 threats: d group, positions, top forcing; per order (rank, quiet-first, interleaved): first wins, winner in first 2, mean rank of the first winner");
+        for dg in 0..2 {
+            let r = vagg[dg];
+            if r[0] > 0.0 {
+                println!("#V {} {} {:.3} | rank {:.3} {:.3} {:.2} | quiet-first {:.3} {:.3} {:.2} | interleaved {:.3} {:.3} {:.2}", ["d2-3", "d4+"][dg], r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0], r[5] / r[0], r[6] / r[0], r[7] / r[0], r[8] / r[0], r[9] / r[0], r[10] / r[0]);
+            }
+        }
+        println!("# top-two score gap: bucket, d group, positions, first move wins, a move tied with the first wins");
+        for (b, name) in ["tie", "le10", "le30", "gt30"].iter().enumerate() {
+            for dg in 0..2 {
+                let r = bagg[b][dg];
+                if r[0] > 0.0 {
+                    println!("#B {name} {} {} {:.3} {:.3}", ["d2-3", "d4+"][dg], r[0], r[1] / r[0], r[2] / r[0]);
+                }
             }
         }
     }

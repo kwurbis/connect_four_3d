@@ -209,11 +209,17 @@ pub struct Config {
     /// idea 48: bonus W x (16 - defender replies left) for attacker moves,
     /// so moves that leave the defender few replies come first (0 = off)
     pub narrow: u32,
+    /// idea 49: attacker move order by class. 1 = interleaved (best quiet
+    /// move, best forcing move, second quiet, ...), 2 = quiet moves first.
+    /// A forcing move leaves the attacker a threat on a playable cell. Meant
+    /// for use with vcf_or: forcing wins are found by the forcing search
+    /// before the ordering is used. 0 = off
+    pub interleave: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0 }
     }
 }
 
@@ -1838,6 +1844,39 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
             moves[j] = (s, cell as u8);
             n += 1;
+        }
+        if self.cfg.interleave > 0 && me == a && n > 1 {
+            let mut q = [(0u32, 0u8); 16];
+            let mut f = [(0u32, 0u8); 16];
+            let (mut nq, mut nf) = (0, 0);
+            for &m in &moves[..n] {
+                let r = pos.play(m.1 as usize);
+                if r.threats[a] & r.playable() != 0 {
+                    f[nf] = m;
+                    nf += 1;
+                } else {
+                    q[nq] = m;
+                    nq += 1;
+                }
+            }
+            let mut k = 0;
+            if self.cfg.interleave == 2 {
+                for &m in q[..nq].iter().chain(f[..nf].iter()) {
+                    moves[k] = m;
+                    k += 1;
+                }
+            } else {
+                for t in 0..nq.max(nf) {
+                    if t < nq {
+                        moves[k] = q[t];
+                        k += 1;
+                    }
+                    if t < nf {
+                        moves[k] = f[t];
+                        k += 1;
+                    }
+                }
+            }
         }
         if self.cfg.killer {
             let k = self.killer[pos.moves as usize];

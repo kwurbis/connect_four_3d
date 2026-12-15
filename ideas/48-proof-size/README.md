@@ -129,15 +129,22 @@ the search for a winning move where few exist.
 The probes order X's moves by move score. `--narrow W` adds W × (16 − O's
 replies after the move) for the attacker (O's replies counted as in the
 DP: 0 after a double threat, 1 after a single threat, else every move not
-directly below an X threat). 24 test positions of idea 44, seed 0, settings
-of the proof jobs:
+directly below an X threat). 24 test positions of idea 44 (9 of them are
+O replies below `0fc3484b79a`, the same kind of position as the open proof
+jobs), settings of the proof jobs, relative to the same seed without the
+option. Raw data for W = 2 and 10: `real-solver-narrow.txt`.
 
-| W | runs | geo-mean | better on | total |
-|---|---|---|---|---|
-| 200 (narrow dominates) | 7 | 1.95x | 3/7 | 2.19x |
-| 1000 | 7 | 3.07x | 3/7 | 6.89x |
-| 2 (tie-break) | running | | | |
-| 10 (tie-break) | running | | | |
+| W | runs | geo-mean | better on | total | 79a family (geo, total, better) | others (geo, total, better) |
+|---|---|---|---|---|---|---|
+| 1000 | 7 | 3.07x | 3/7 | 6.89x | | |
+| 200 (narrow dominates) | 7 | 1.95x | 3/7 | 2.19x | | |
+| 10 (tie-break), seed 0 | 24 | 1.04x | 13/24 | 0.89x | 0.70x, 0.68x, 8/9 | 1.32x, 1.36x, 5/15 |
+| **2 (tie-break)**, 3 seeds | 71 | 0.90x | 40/71 | 0.69x | **0.70x, 0.56x, 21/26** | 1.05x, 0.86x, 19/45 |
+
+(W = 1000/200 count a run stopped at the node limit as 3·10⁹ nodes; one W = 2
+run hit a wall-clock limit under load and is left out.) By size of the
+position (off, geometric mean over seeds), W = 2 gives 1.07x on the 8
+smallest, 0.84x on the middle 8 and 0.79x on the 8 largest.
 
 Strong narrow ordering puts forcing moves first, and most of them do not
 win: the search pays more for refuting them than it saves on smaller
@@ -160,7 +167,9 @@ X moves.
   ignores proof size (rand, zlaw) costs about 1.4x per X move.
 * **Finding a winning move matters more than picking a small proof.** As a
   dominant ordering term, narrow made the real search 2–7x more expensive.
-  Whether it helps as a tie-break is being measured.
+  As a tie-break (W = 2) it helps on the positions below `0fc3484b79a`
+  (0.70x, 21 of 26 runs better) and on large positions, and is neutral on
+  the rest.
 * **Not a change of growth.** With a perfect choice the proof would be
   about 5–10x smaller; the growth per ply comes from O's replies.
 
