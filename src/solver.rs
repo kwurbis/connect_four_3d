@@ -191,7 +191,7 @@ pub struct Config {
     pub rule_root: u32,
     /// restrict every `rule_period`-th attacker move (1 = every one, 2 =
     /// every second, ...), only at positions with at least `rule_min` stones.
-    /// Modes 5 / 6: keep the solver's own best 1 / 2 moves instead of a rule.
+    /// Modes 5 / 6 / 7: keep the solver's own best 1 / 2 / 3 moves instead of a rule.
     pub rule_period: u32,
     pub rule_min: u32,
 }
@@ -1568,7 +1568,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         // Pattern table: every return below sets `self.expl` to the stones of
         // the winner's colour (attacker for true) that the result rests on.
         // Not with searches that leave moves out or run in several threads.
-        let restricted = matches!(self.cfg.rule_half, 1 | 2 | 5 | 6);
+        let restricted = matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7);
         let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || restricted || self.shared.is_some() { None } else { self.ptt };
         let px = pt.is_some();
         // the table itself is used only above the deep, cheap positions
@@ -1825,6 +1825,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 let keep_best = match self.cfg.rule_half {
                     5 => 1,
                     6 => 2,
+                    7 => 3,
                     _ => 0,
                 };
                 let cell = if keep_best > 0 {
