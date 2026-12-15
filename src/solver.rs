@@ -188,6 +188,9 @@ pub struct Config {
     /// disproofs and are never stored. 3 / 4: the same rule moves only as
     /// move ordering (tried first, nothing left out; complete).
     pub rule_half: u8,
+    /// idea 45 (mode 8, limited discrepancy search): attacker child i costs
+    /// i discrepancies; at most this many per path
+    pub rule_disc: u32,
     pub rule_root: u32,
     /// restrict every `rule_period`-th attacker move (1 = every one, 2 =
     /// every second, ...), only at positions with at least `rule_min` stones.
@@ -198,7 +201,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
     }
 }
 
@@ -284,6 +287,8 @@ pub struct Solver<'a, T: Table + ?Sized> {
     zst: crate::zstatic::Static,
     /// the defender's last stone (for `Config::rule_half`), 255 = none
     last_def: u8,
+    /// discrepancies left on this path (idea 45)
+    disc_left: u32,
 }
 
 /// Greedy rule move (idea 44): most open lines for the mover, blocking the
@@ -1471,7 +1476,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false, zst: crate::zstatic::Static::new(), last_def: 255 }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false, zst: crate::zstatic::Static::new(), last_def: 255, disc_left: 0 }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1482,6 +1487,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             return Some(last == self.cfg.attacker);
         }
         self.unknown = false;
+        self.disc_left = self.cfg.rule_disc;
         let r = self.search(pos);
         if self.aborted || std::mem::take(&mut self.unknown) { None } else { Some(r) }
     }
@@ -1554,7 +1560,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
         // restricted attempts (idea 44) honour small node limits exactly
         // (the check above runs only every 1,024 nodes)
-        if self.cfg.node_limit != 0 && self.stats.nodes > self.cfg.node_limit && matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7) {
+        if self.cfg.node_limit != 0 && self.stats.nodes > self.cfg.node_limit && matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7 | 8) {
             self.aborted = true;
         }
         if self.aborted {
@@ -1573,7 +1579,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         // Pattern table: every return below sets `self.expl` to the stones of
         // the winner's colour (attacker for true) that the result rests on.
         // Not with searches that leave moves out or run in several threads.
-        let restricted = matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7);
+        let restricted = matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7 | 8);
         let pt = if self.cfg.maker_breaker || self.cfg.pass_prune || self.cfg.defender_limit > 0 || restricted || self.shared.is_some() { None } else { self.ptt };
         let px = pt.is_some();
         // the table itself is used only above the deep, cheap positions
@@ -1820,8 +1826,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if self.cfg.defender_limit > 0 && me != a {
             n = n.min(self.cfg.defender_limit as usize);
         }
+        // idea 45: limited discrepancy search over the solver's own order
+        if self.cfg.rule_half == 8 && me == a && pos.moves >= self.cfg.rule_min {
+            n = n.min(self.disc_left as usize + 1);
+        }
         // idea 44: every second attacker move is fixed by the rule
-        if self.cfg.rule_half > 0 && me == a && n > 1 && pos.moves >= self.cfg.rule_root && pos.moves >= self.cfg.rule_min {
+        if matches!(self.cfg.rule_half, 1..=7) && me == a && n > 1 && pos.moves >= self.cfg.rule_root && pos.moves >= self.cfg.rule_min {
             let off = ((self.cfg.rule_root & 1) as usize != a) as u32;
             let p = self.cfg.rule_period.max(1);
             if pos.moves >= self.cfg.rule_root + off && ((pos.moves - self.cfg.rule_root - off) / 2) % p == p - 1 {
@@ -1983,7 +1993,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = moves[i].1;
                     }
+                    let d = if want && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    self.disc_left -= d;
                     let r = self.search(&child);
+                    self.disc_left += d;
                     if r && sib_on && self.last_seq.n > 0 {
                         sib = self.last_seq;
                     }
@@ -2041,7 +2054,10 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = cell;
                     }
+                    let d = if want && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    self.disc_left -= d;
                     let r = self.search(&child);
+                    self.disc_left += d;
                     if r && sib_on && self.last_seq.n > 0 {
                         sib = self.last_seq;
                     }

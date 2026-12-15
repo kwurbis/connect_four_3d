@@ -439,6 +439,7 @@ fn dfpn(a: &Args) {
         d.rule_budget8 = a.get("rule-budget8", 8);
         d.rule_order = a.get("rule-order", 0);
         d.rule_period = a.get("rule-period", 2);
+        d.rule_disc = a.get("rule-disc", 0);
         d.rule_min = a.get("rule-min", 0);
         d.rule_ladder = a.flag("rule-ladder");
         d.checkpoint = a.opts.get("checkpoint").cloned();
