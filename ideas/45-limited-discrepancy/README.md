@@ -158,6 +158,24 @@ run without LDS, about 1.6x over one LDS run. Mixing settings is no better
 than mixing seeds. A constant factor, as idea 15 expected for portfolios,
 but free whenever cores would otherwise idle (32 cores, 10 open replies).
 
+**A risky member: proof skeletons** (idea 15). First a proof against an O
+limited to its 3 best replies (`--defender-limit 3 --record-out`, unsound,
+only hints), then the real proof with the skeleton's X moves as strong
+hints (`--hints --hint-factor 1000`), stopped at 4x the plain run's nodes
+(`run-skeleton.sh`, `skeleton-portfolio.txt`, seed 0, no LDS). The
+skeleton itself is cheap (10 to 8·10⁵ nodes). The hinted proof finished
+within the cap on 13 of 24 positions, there at 1.08x of the plain run
+(geometric mean). It was the best member on 4 positions, on two of them by
+1.7x and 3.0x over the best of three LDS seeds (`…75119c02fd`, `…79a7`).
+As the third member of a race it does as well as a third LDS seed:
+
+| race of | geo-mean | total |
+|---|---|---|
+| LDS seeds 0, 1, 2 | 0.37x | 0.38x |
+| LDS seeds 0, 1 and the skeleton | 0.36x | 0.35x |
+
+(Relative to the mean of the three plain runs, like the table above.)
+
 
 ### Round 6: where should the discrepancies go?
 
