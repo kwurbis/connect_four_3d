@@ -203,11 +203,14 @@ pub struct Config {
     /// Modes 5 / 6 / 7: keep the solver's own best 1 / 2 / 3 moves instead of a rule.
     pub rule_period: u32,
     pub rule_min: u32,
+    /// idea 48: bonus W x (16 - defender replies left) for attacker moves,
+    /// so moves that leave the defender few replies come first (0 = off)
+    pub narrow: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0 }
     }
 }
 
@@ -504,6 +507,21 @@ pub fn find_forcing(p: &Pos, a: usize, depth: u32, seq: &mut Seq) -> bool {
 
 /// Move-order score of `cell` for the side to move (Romen's heuristic).
 #[inline(always)]
+/// Defender replies that need a proof after an attacker move (idea 48):
+/// none if the attacker has two open threats, the forced block if one,
+/// else every playable cell except those directly below an attacker threat.
+pub fn defender_replies(q: &Pos, a: usize) -> u32 {
+    let pl = q.playable();
+    let at = q.threats[a] & pl;
+    if at.count_ones() >= 2 {
+        0
+    } else if at != 0 {
+        1
+    } else {
+        (pl & !(q.threats[a] >> 16)).count_ones()
+    }
+}
+
 pub fn move_score(pos: &Pos, cell: usize, playable: u64) -> u32 {
     let g = geo();
     let me = pos.side();
@@ -1805,6 +1823,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 if crate::zlaw::predict_x_wins(&pos.play(cell)) == Some(me == 0) {
                     s += self.cfg.zlaw_order;
                 }
+            }
+            if self.cfg.narrow > 0 && me == a {
+                s += self.cfg.narrow * (16 - defender_replies(&pos.play(cell), a));
             }
             // insertion sort, best first
             let mut j = n;

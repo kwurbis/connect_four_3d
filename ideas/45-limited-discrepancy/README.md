@@ -137,3 +137,24 @@ depth bound cuts useful deviations.
 
 **Recommended for "O cannot win" jobs:** `--attacker 1 --rule-first 8
 --rule-disc 1 --rule-def`.
+
+### Round 5: a portfolio of seeds (same 24 × 3 runs, no new runs)
+
+With more cores than open positions, several runs of the same position can
+race, and the first proof counts. Cost of one run = mean over the 3 seeds;
+cost of the race = the smallest of the 3 runs (3 cores). Both relative to
+one run without LDS:
+
+| setting | one run: total | geo-mean | first of 3 seeds: total | geo-mean |
+|---|---|---|---|---|
+| no LDS | 1.00x | 1.00x | 0.45x | 0.46x |
+| D = 2, first 3 moves | 0.62x | 0.74x | **0.38x** | 0.37x |
+| D = 2, first 4 moves | 0.65x | 0.60x | **0.38x** | **0.26x** |
+| D = 2, first 5 moves | 0.65x | 0.61x | **0.38x** | **0.26x** |
+| best mix of 3 settings, same seed | | | 0.49x | 0.46x |
+
+Racing three seeds of an LDS setting gives about 2.6x in wall time over one
+run without LDS, about 1.6x over one LDS run. Mixing settings is no better
+than mixing seeds. A constant factor, as idea 15 expected for portfolios,
+but free whenever cores would otherwise idle (32 cores, 10 open replies).
+
