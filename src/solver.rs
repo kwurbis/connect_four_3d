@@ -197,6 +197,10 @@ pub struct Config {
     /// idea 45/47: no discrepancies within the first this many attacker
     /// moves of the attempt (the reverse of rule_ddepth), 0 = off
     pub rule_dfrom: u32,
+    /// idea 49: discrepancy cost by score gap instead of rank: child i costs
+    /// the number of earlier children whose move score is more than this
+    /// many percent above its own (ties are free); u32::MAX = rank
+    pub rule_gap: u32,
     /// idea 45: restrict the defender instead (disproof attempts, e.g. a draw
     /// for X against attacker O); only defender wins are then valid
     pub rule_def: bool,
@@ -219,7 +223,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0 }
     }
 }
 
@@ -1899,7 +1903,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if self.cfg.rule_half == 8 && !self.cfg.rule_def && me == a && pos.moves >= self.cfg.rule_min {
             let deep = self.cfg.rule_ddepth > 0 && pos.moves >= self.cfg.rule_root + 2 * self.cfg.rule_ddepth;
             let early = self.cfg.rule_dfrom > 0 && pos.moves < self.cfg.rule_root + 2 * self.cfg.rule_dfrom;
-            n = n.min(if deep || early { 1 } else { self.disc_left as usize + 1 });
+            n = n.min(if deep || early { 1 } else { self.lds_width(&moves[..n]) });
         }
         // idea 44: every second attacker move is fixed by the rule
         if matches!(self.cfg.rule_half, 1..=7) && me == a && n > 1 && pos.moves >= self.cfg.rule_root && pos.moves >= self.cfg.rule_min {
@@ -1999,7 +2003,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         if self.cfg.rule_half == 8 && self.cfg.rule_def && me != a && pos.moves >= self.cfg.rule_min {
             let deep = self.cfg.rule_ddepth > 0 && pos.moves >= self.cfg.rule_root + 2 * self.cfg.rule_ddepth;
             let early = self.cfg.rule_dfrom > 0 && pos.moves < self.cfg.rule_root + 2 * self.cfg.rule_dfrom;
-            n = n.min(if deep || early { 1 } else { self.disc_left as usize + 1 });
+            n = n.min(if deep || early { 1 } else { self.lds_width(&moves[..n]) });
         }
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
@@ -2071,7 +2075,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = moves[i].1;
                     }
-                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { self.lds_cost(&moves[..n], i) } else { 0 };
                     self.disc_left -= d;
                     let r = self.search(&child);
                     self.disc_left += d;
@@ -2132,7 +2136,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = cell;
                     }
-                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { self.lds_cost(&moves[..n], i) } else { 0 };
                     self.disc_left -= d;
                     let r = self.search(&child);
                     self.disc_left += d;
@@ -2214,6 +2218,27 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
     /// Iterative widening at attacker nodes: every unresolved move is searched
     /// with a node budget; budgets grow 4x per round. The first proven win is
     /// taken; work of aborted probes is kept in the transposition table.
+    /// Discrepancies spent by taking child i (idea 45: its rank; idea 49:
+    /// the earlier children with a clearly higher score).
+    fn lds_cost(&self, moves: &[(u32, u8)], i: usize) -> u32 {
+        match self.cfg.rule_gap {
+            u32::MAX => i as u32,
+            g => moves[..i].iter().filter(|m| m.0 as u64 * 100 > moves[i].0 as u64 * (100 + g as u64)).count() as u32,
+        }
+    }
+
+    /// Number of leading children the discrepancies left allow.
+    fn lds_width(&self, moves: &[(u32, u8)]) -> usize {
+        if self.cfg.rule_gap == u32::MAX {
+            return self.disc_left as usize + 1;
+        }
+        let mut k = 1;
+        while k < moves.len() && self.lds_cost(moves, k) <= self.disc_left {
+            k += 1;
+        }
+        k
+    }
+
     fn expand_probing(&mut self, pos: &Pos, moves: &[(u32, u8)]) -> bool {
         let mut lost = [false; 16];
         let mut budget = self.cfg.probe_budget.max(16);
