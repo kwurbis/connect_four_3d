@@ -23,14 +23,15 @@ that are not trivial (≥ 1,000 solver nodes), from `posgen`. Raw data:
 | stones | positions | X's winning stone (with the best delaying defence) |
 |---|---|---|
 | 20 | 6 | 29; ≤ 59, ≤ 59, ≤ 61, ≤ 61, ≤ 63 (upper bounds) |
-| 26 | 3 (of 6) | 41; 59; ≤ 61 (upper bound) |
+| 26 | 6 | 41; ≤ 53, ≤ 55, 59, ≤ 59, ≤ 61 (≤: upper bounds) |
 | 32 | 6 | 37; 59, 59, 59, 59, 61 |
 | 38 | 6 | 59, 59, 59, 61, 61, 63 |
 
 ## Findings
 
-* With the best defence, X's forced win nearly always comes with one of X's
-  last three stones (59, 61, 63): the zugzwang ending. O can delay until the
+* With the best defence, X's forced win mostly comes with one of X's last
+  three stones (59, 61, 63), sometimes a little earlier (53–55): the
+  zugzwang ending. O can delay until the
   other columns are full and it must play below an X threat.
 * Early wins (stone 29, 37, 41) exist only in positions where O has already
   made a tactical mistake: a double threat X can force directly.

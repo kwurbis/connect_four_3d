@@ -31,3 +31,4 @@
 0fc3484b79ae97bc2c56 stones 20 bound 61 upper-bound nodes 1319128981
 0fc3484b79a9299316b33e66fd stones 26 bound 54 upper-bound nodes 813536606
 0fc3484b79a19faa566475088b stones 26 bound 51 upper-bound nodes 425020809
+0fc3484b79aecd80348b92d519 stones 26 bound 57 upper-bound nodes 899517829
