@@ -103,3 +103,41 @@ solver's own ordering is much better than either fixed rule.
 **Verdict:** the restriction does lower the spread (by ~25 %), as hoped,
 but in the real solver it does not pay for itself on average. Kept as an
 option; not for the jobs.
+
+## Mixing restricted and free moves (more variants)
+
+New restriction modes for the restricted first attempt (`--rule-first`):
+5 / 6 / 7 keep only the solver's own best 1 / 2 / 3 attacker moves (its
+usual move ordering), `--rule-period p` restricts every p-th attacker move
+(1 = every one), `--rule-min n` only from n stones on. Same 9 positions × 3
+seeds (`run-real3.sh`, raw data `real-solver-variants.txt`):
+
+| variant (restricted attempt, then the normal probe) | work geo-mean | work total | spread |
+|---|---|---|---|
+| off | 1.00x | 1.00x | 2.7x |
+| **top2-all**: every X move, solver's best 2 | **0.82x** | 0.95x | 1.9x |
+| top2-half: every second X move, best 2 | 0.98x | 0.84x | 2.0x |
+| top1-half: every second X move, best 1 | 0.98x | 0.87x | 1.9x |
+| top1-all: every X move, best 1 | 1.00x | 0.93x | 3.0x |
+| follow-up rule, every second X move, from 30 stones | 1.10x | 1.02x | 2.0x |
+| follow-up rule, every third X move | 1.19x | 1.20x | 2.2x |
+
+The solver's own best moves restrict better than any fixed rule. Budgets of
+⅛, ¼ and ½ of the probe gave *identical* runs: the solver checks its node
+limit only every 1,024 nodes, so any limit below that is effectively 1,024.
+
+**Validation on 15 independent positions** (random no-blunder games after
+`0fc3484b7` to 16–20 stones, X wins, `examples/posgen.rs`,
+`validation-positions.txt`, `real-solver-validation.txt`), 3 seeds:
+top2-all costs 0.87x (geometric mean; 0.69x in total), better on 7 of 15
+positions, range 0.23x–1.53x; the spread over seeds is *not* lower there
+(3.7x vs 3.9x).
+
+Over all 24 positions: **top2-all 0.85x** (better on 14 of 24). A
+2-core portfolio (both settings in parallel, first result wins) would take
+0.73x of the wall time, but costs 1.45x the core time.
+
+**Verdict:** a modest, real but noisy gain of ~15 % on average; the hoped-for
+variance reduction did not hold up on independent positions. Worth turning
+on for new jobs (`--rule-first 6 --rule-period 1 --rule-budget8 2`), not
+worth restarting running ones.
