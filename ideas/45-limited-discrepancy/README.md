@@ -176,6 +176,20 @@ As the third member of a race it does as well as a third LDS seed:
 
 (Relative to the mean of the three plain runs, like the table above.)
 
+**How far does racing scale?** Treating the 17 settings with a total
+below 0.8x (LDS variants, idea 44 mixes, narrow) × 3 seeds as one pool,
+and drawing k members per position at random (200 draws):
+
+| members k | 1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 |
+|---|---|---|---|---|---|---|---|---|
+| wall time, total | 0.75x | 0.51x | 0.45x | 0.42x | 0.37x | 0.36x | 0.33x | 0.32x |
+| wall time, geo-mean | 0.63x | 0.40x | 0.33x | 0.30x | 0.26x | 0.24x | 0.22x | 0.21x |
+| core time, total | 0.75x | 1.02x | 1.36x | 1.66x | 2.24x | 2.84x | 3.94x | 5.09x |
+
+Most of the gain comes with 2–4 members; beyond that the wall time
+flattens near 0.3x while the core time grows linearly. With 32 cores and
+10 open replies, 3 members per reply is the sensible split.
+
 
 ### Round 6: where should the discrepancies go?
 
