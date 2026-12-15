@@ -77,9 +77,20 @@ for r in 5 6 7 8 a b c d e f; do echo "r$r 0fc3484b7$r $O" >> ~/c43d-ckpt/queue.
 results/line/resume.sh          # starts the scheduler (runs the queue) and the watcher (commits results)
 ```
 
-With spare cores, also queue a second seed per reply; costs vary 4–44x with
-the seed, and the first run to finish stops its sibling:
-`echo "r5.s3 0fc3484b75 $O --seed 3" >> ~/c43d-ckpt/queue.txt` (and so on).
+With more cores than open replies, queue root-split members after the main
+jobs: each proves one of X's next-best moves after a reply alone, and the
+first proof stops the others (idea 50: the main run plus X's moves 2 and 3
+finish in about 0.7x the time of the main run alone, three seeds racing in
+0.8x; seeds other than 0 are 1.4–1.9x slower on average). They start as
+cores free up:
+
+```sh
+cargo build --release --example rootorder
+for r in 5 6 7 8 b c d e f; do        # 7a has a forced X move: nothing to split
+  cols=$(./target/release/examples/rootorder 0fc3484b7$r | cut -d' ' -f2)
+  for c in ${cols:1:1} ${cols:2:1}; do echo "r$r.m$c 0fc3484b7$r$c $O" >> ~/c43d-ckpt/queue.txt; done
+done
+```
 
 ## 4. While it runs
 
