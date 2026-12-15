@@ -1,0 +1,61 @@
+# Idea 45 — Limited discrepancy search for X's moves
+
+Follow-up to idea 44 (mixing restricted and free X moves). Idea 44 fixed
+*where* X may choose freely (every move, every second move, …). Limited
+discrepancy search (Harvey & Ginsberg, IJCAI 1995) fixes only *how often*:
+X plays the solver's first move, and taking the i-th move in the solver's
+order costs i "discrepancies", at most D per path. The search itself
+decides where the deviations pay off.
+
+## Why this should work
+
+From the per-move proof costs of idea 21 (rank in the solver's move order):
+
+| positions | a winning move among the best 1 / 2 / 3 | the cheapest winning move among the best 1 / 2 / 3 |
+|---|---|---|
+| hard (16, 18–30 stones) | 69 % / 88 % / 94 % | 12 % / 31 % / 50 % |
+| from the proof of `79a2` (122) | 95 % / 100 % / 100 % | 1 % / 3 % / 11 % |
+
+Finding *a* winning move is easy: the solver's first move nearly always
+wins. Deviations are needed only at a few critical X decisions.
+
+## Implementation
+
+`--rule-first 8 --rule-disc D`: before every depth-first probe, a
+restricted attempt (budget `--rule-budget8`/8 of a probe) in which X's
+children are cut to the first `left + 1` and child i spends i of the
+`left` discrepancies (`Solver::disc_left`, `src/solver.rs`). As in idea
+44, only a proved win is used, failures are never stored, and otherwise
+the normal probe runs. Sound for the same reason: restricting the attacker
+only loses proofs. Node counts with the option off are unchanged.
+
+## Results (24 positions × 3 seeds, like idea 44 round 3)
+
+Raw data: `results.txt`; positions: `positions.txt`; runner: `run.sh`.
+
+| restricted attempt | geo-mean | better on | total | 8 largest (geo, better) | spread (off: 3.3x) |
+|---|---|---|---|---|---|
+| best 2 at every X move (idea 44) | 0.85x | 14/24 | 0.84x | 0.80x, 6/8 | 3.0x |
+| LDS, D = 1 | 0.82x | 16/24 | 0.74x | 0.80x, 5/8 | 3.3x |
+| LDS, D = 1, budget ×2 | 0.80x | 18/24 | 0.72x | 0.79x, 6/8 | 3.1x |
+| **LDS, D = 2** | **0.74x** | 14/24 | **0.68x** | 0.76x, 7/8 | 3.4x |
+| LDS, D = 2, budget ×2 | 0.69x | 15/24 | 0.77x | 0.71x, 7/8 | 3.7x |
+| LDS, D = 3 | 0.86x | 12/24 | 0.71x | 0.79x, 5/8 | 2.8x |
+| LDS, D = 4 | 0.89x | 14/24 | 0.83x | 0.80x, 6/8 | 3.0x |
+
+About 13–15 % of the restricted attempts prove their probe. Running the
+plain solver and LDS D = 2 side by side (2 cores, first result wins) would
+cost 0.63x of the plain total.
+
+## Findings
+
+* **D = 2 is the sweet spot**: 26 % less work on average, 32 % in total,
+  and better on 7 of the 8 largest positions. More discrepancies widen the
+  attempt until it rarely finishes within its budget.
+* Letting the search choose *where* to deviate beats every fixed pattern
+  of idea 44 (best 0.85x there).
+* The spread over seeds does not drop. The gain is in work, not in
+  stability: the variance comes from df-pn above the probes.
+* Not yet tested on the 10-stone proof jobs of idea 11.
+
+Recommended for new jobs: `--rule-first 8 --rule-disc 2`.
