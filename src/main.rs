@@ -432,6 +432,7 @@ fn dfpn(a: &Args) {
         d.probe_min = a.get("probe-min", 0);
         d.seed = a.get("seed", 0);
         d.noise_pct = a.get("noise-pct", 50);
+        d.tie_mode = a.get("tie-mode", 0);
         d.probe_policy = a.flag("probe-policy");
         d.allis = a.flag("dfpn-allis");
         d.deep_d = a.get("deep", 0);

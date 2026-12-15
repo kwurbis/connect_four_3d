@@ -390,6 +390,10 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     /// [1 − noise_pct/100, 1 + noise_pct/100); 0 keeps the scores and only
     /// breaks ties at random (default 50)
     pub noise_pct: u64,
+    /// order among equal scores: 0 = lower cell first (default), 1 = higher
+    /// cell first, 2 = lower height first, random column (needs a seed and
+    /// noise_pct 0; plain noise_pct 0 breaks all ties at random)
+    pub tie_mode: u8,
     /// optional record of every position settled by a probe or by search:
     /// `x o moves result work` (hex stones, result 1 = attacker wins)
     pub dump: Option<std::io::BufWriter<std::fs::File>>,
@@ -402,7 +406,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_killer: false, rule_def: false, rule_stats: [0; 3], xcls: [[0; 3]; 4], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0, noise_pct: 50 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_killer: false, rule_def: false, rule_stats: [0; 3], xcls: [[0; 3]; 4], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0, noise_pct: 50, tie_mode: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -498,7 +502,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
             let mut sc = if self.cfg.policy && pos.side() == self.cfg.attacker { crate::solver::policy_key(pos, cell, playable) } else { move_score(pos, cell, playable) };
-            let mut tie = cell as u64;
+            let mut tie = if self.tie_mode == 1 { 63 - cell as u64 } else { cell as u64 };
             if self.seed != 0 {
                 let mut h = pos.stones[0].wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pos.stones[1].wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (cell as u64) << 56 ^ self.seed;
                 h ^= h >> 31;
@@ -509,7 +513,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 let p = self.noise_pct.min(100);
                 sc = (sc as u64 * (1024 * (100 - p) + 2 * p * (h & 1023)) / 102400) as u32;
                 if p == 0 {
-                    tie = h >> 10;
+                    tie = if self.tie_mode == 2 { (cell as u64 / 16) << 48 | h >> 16 } else { h >> 10 };
                 }
             }
             moves.push((sc, tie, cell));
