@@ -74,6 +74,32 @@ same set as idea 45). All runs use LDS (`--rule-first 8 --rule-disc 2
    are diverse *and* keep the good order. The 4th seed added almost nothing
    (race 0–2: 0.49, race 0–3: 0.48).
 
+## Other kinds of diversity
+
+Instead of noisy seeds, a portfolio can mix *different settings*, all at seed
+0 (the variants of ideas 45, 48 and 49 that were run on all 24 positions,
+`portfolios.txt`). Averaged over all choices of partner settings (no
+cherry-picking):
+
+| Members | Cores | All 24: geo / total | 8 largest: geo / total |
+|---|---|---|---|
+| dds3 seed 0 | 1 | 0.61 / 0.74 | 0.57 / 0.73 |
+| + 1 other setting | 2 | 0.48 / 0.70 | 0.54 / 0.70 |
+| + X move 2 | 2 | 0.47 / 0.61 | 0.44 / 0.62 |
+| + 2 other settings | 3 | 0.44 / 0.68 | 0.52 / 0.68 |
+| + X moves 2, 3 | 3 | 0.43 / 0.54 | 0.38 / 0.54 |
+| + X move 2 + 1 other setting | 3 | 0.38 / 0.58 | 0.42 / 0.60 |
+| race seeds 0–3 | 4 | 0.48 / 0.57 | 0.45 / 0.57 |
+| + X moves 2–4 | 4 | 0.42 / 0.54 | 0.38 / 0.54 |
+| + X move 2 + 2 other settings | 4 | 0.35 / 0.56 | 0.40 / 0.58 |
+
+Different settings help the small and middle positions (best geo mean),
+split members help the large ones (best totals, best on the 8 largest). The
+proof jobs are far larger than any test position, so split members come
+first. Several single settings are better than dds3 *at seed 0* in the geo
+mean (dds5 with alt-killer 0.47, dds3 with alt-killer 0.49), but worse in
+the total and over seeds 1–2 (idea 45 chose dds3 on all three seeds).
+
 ## What it means for the proof jobs
 
 * **Racing costs core time.** "Seed 0 + moves 2, 3" needs 3 × 0.43 = 1.3
@@ -117,3 +143,5 @@ Orders at the open replies (`rootorder`, X to move):
 * `results.txt`: 96 split runs (position, move, result, nodes, cap).
 * `root-order.txt`: X's moves in order with their scores.
 * `examples/rootorder.rs`: prints the order.
+* `portfolios.py`, `portfolios.txt`: portfolios of seeds, settings and split
+  members (reads the scratch result files of ideas 45, 48, 49 and this one).
