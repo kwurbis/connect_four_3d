@@ -1,0 +1,15 @@
+0fc3484b763eeea8a1 Some(true) 17.75s dfpn nodes 10649 dfs nodes 11031178 total 11041827
+  X children in probes, quiet, first: 781817 tried, 295845 won (37.8 %), 6723532 nodes (9 per try)
+  X children in probes, quiet, later: 2031878 tried, 237288 won (11.7 %), 26381181 nodes (13 per try)
+  X children in probes, forcing, first: 622784 tried, 113831 won (18.3 %), 5305512 nodes (9 per try)
+  X children in probes, forcing, later: 528154 tried, 55760 won (10.6 %), 6248710 nodes (12 per try)
+0fc3484b79a1 Some(true) 17.51s dfpn nodes 8135 dfs nodes 9720369 total 9728504
+  X children in probes, quiet, first: 994614 tried, 503694 won (50.6 %), 11063767 nodes (11 per try)
+  X children in probes, quiet, later: 1544163 tried, 171482 won (11.1 %), 20442746 nodes (13 per try)
+  X children in probes, forcing, first: 497237 tried, 186541 won (37.5 %), 4866358 nodes (10 per try)
+  X children in probes, forcing, later: 367579 tried, 42360 won (11.5 %), 3976597 nodes (11 per try)
+0fc3484b79a3 Some(true) 17.68s dfpn nodes 9125 dfs nodes 11058268 total 11067393
+  X children in probes, quiet, first: 1165417 tried, 540119 won (46.3 %), 14057951 nodes (12 per try)
+  X children in probes, quiet, later: 1884187 tried, 192335 won (10.2 %), 24517730 nodes (13 per try)
+  X children in probes, forcing, first: 648981 tried, 269097 won (41.5 %), 5856532 nodes (9 per try)
+  X children in probes, forcing, later: 434716 tried, 44287 won (10.2 %), 4501261 nodes (10 per try)

@@ -1,0 +1,113 @@
+# K pos | root_wins/moves | d | tree: min order vcf rand max narrow fast zlaw | dag: same | solved_nodes secs
+36 03fc0ca500a694758baa955cc9682684412f | d 4 | solved_nodes 4414238 7.9
+36 0349c8f95aba764aa992ed78b265f377448d | d 3 | solved_nodes 2676159 4.5
+36 03c7848bf565edc688402ae19fa5569bcc99 | d 2 | solved_nodes 11564 0.0
+36 341c02fcb75aa4d9544cc9559a0f0013e7ba | d 3 | solved_nodes 203062 0.2
+36 c09399d121efa68b7660a117aa8b88d2300d | d 8 | solved_nodes 2504369 3.9
+36 c0f3ded0dd5219ca6008baef5aa5ff916326 | d 2 | solved_nodes 212 0.0
+36 0349c8fab1de926657a9b8588abbf01d55ff | d 3 | solved_nodes 18524645 40.5
+36 03f65adc919952e255d1a666dd0f00119aea | d 10 | solved_nodes 6180887 4.7
+36 c30f07b784a900c7756d1bcc482e481a9211 | d 8 | solved_nodes 3619334 3.2
+36 c0f3def216a695ffaa509746600599b8d18b | d 4 | solved_nodes 443305 0.3
+36 c03f6965a1d52e5966799d1f2a0322aff717 | d 2 | solved_nodes 1652546 1.3
+36 0c3e12f6a5547b6674501a77112ac2283833 | d 3 | solved_nodes 6161894 6.1
+36 0f1c1de3116b7ba2455bb5d66aa34f72ec77 | d 2 | solved_nodes 15450289 19.3
+36 c30fc7b7077b84cca9956963f1d3365ad184 | d 2 | solved_nodes 102 0.0
+# 36 0c13569d1efa269ad599115da665de2eef03 aborted after 20000001 nodes
+36 c0f3edc12595a6cc8b9963e5574336a2aa8b | d 4 | solved_nodes 5228024 5.0
+36 03fc5aa6991d0e2396c6633a5f0055112298 | d 11 | solved_nodes 9750906 11.9
+36 c03f6965a1d566e295593c33aae2eed9a122 | d 11 | solved_nodes 4904288 4.4
+36 03cf07b58466a900e2a1d2aa5f65998b4c88 | d 6 | solved_nodes 1520198 1.2
+36 03cf484f448b7ff9ab650c00c85c85aa6739 | d 7 | solved_nodes 1621 0.0
+36 0c3f120ede00591ee6aa32699226ad6a11d9 | d 2 | solved_nodes 3790597 3.7
+36 3c0d7fed21a6295ddeacf6052231966cc933 | d 2 | solved_nodes 43 0.0
+# 36 30cf69c9cc65ad199d2e662ed5155eef0322 aborted after 20000001 nodes
+# 36 c03069e005fd152a7b8af1ffa9d23558b7ec aborted after 20000001 nodes
+36 c03f69393395ad1d2e615eaeea66f0500978 | d 2 | solved_nodes 2243221 1.9
+36 0f3f12c684657ff65ae3521227118e884e0c | d 3 | solved_nodes 1159226 0.9
+# 36 06f65ac2ed48466b935a4455a38e29c0cc9b aborted after 20000001 nodes
+36 034caf47bde9620900c99516aa625f445ff3 | d 2 | solved_nodes 740978 0.4
+36 3c0f125ed95a6b8a55746b9aabb91d3c1120 | d 3 | solved_nodes 191820 0.1
+36 3060c9700f45a1d52e5af46a6644913c3377 | d 2 | solved_nodes 66407 0.0
+36 f0c1de3169b76694c3ccd110ef76e004b443 | d 2 | solved_nodes 184216 0.1
+# 36 f350d12c6847ea6b9166a1125030059cb847 aborted after 20000001 nodes
+36 c03f6965a1d5e250aa66700f9ff93c2edea5 | d 2 | solved_nodes 78 0.0
+36 06f65aca84366e217b2aab0bb3008f75884c | d 2 | solved_nodes 6172 0.0
+36 0f3e4cd246a6440a6e2eed003733cd26acc7 | d 2 | solved_nodes 67336 0.0
+# 36 03c3f3305a48de19b26797b7721220115da8 aborted after 20000001 nodes
+36 f03cf487ff94944655d1ab99576778c36865 | d 2 | solved_nodes 3303685 2.8
+36 30c5696afb8d15955a663ca0f9ff3328b9bb | d 2 | solved_nodes 1185477 0.8
+36 c060396af009b766eda9915ab8ebb1eed883 | d 4 | solved_nodes 2521946 2.2
+36 cf0307b58466a900e2a1d2aa9226f55f8b88 | d 2 | solved_nodes 1018820 0.7
+36 03c348f3395ab276edb669c2599ae5eea220 | d 2 | solved_nodes 1489902 1.1
+36 f0c3ded216a6dd95b8b6647abbfa92ecff51 | d 2 | solved_nodes 179 0.0
+36 f1c0ed317b69546118a266aa95e2c304ccee | d 2 | solved_nodes 2545784 2.1
+36 f0c3def6ffc127ccedde6de4515755011774 | d 2 | solved_nodes 3515913 3.0
+36 034c5f67bded5ddea298551fcff246aa4408 | d 3 | solved_nodes 180 0.0
+36 03cfc7b7077f484844cc3ff88332002ed6a6 | d 4 | solved_nodes 474790 0.3
+36 0f2b137c0968aed9546996001123aeaa5f74 | d 2 | solved_nodes 877213 0.7
+36 03fc5a5692e6551d621aeaa349c9df112833 | d 13 | solved_nodes 2269267 1.9
+36 c03f9695a47599b856d0baf66a374233bbda | d 7 | solved_nodes 1572868 1.1
+36 c380812f8865ae9b7e9a99a2665ac35105d6 | d 2 | solved_nodes 264402 0.2
+# 36 c1f0ed30695009b7a2a6aa23cdcc699dd722 aborted after 20000001 nodes
+36 0f3c0de5219900a6b8647695a1d55118aa2e | d 10 | solved_nodes 11685383 16.4
+36 03cf849397ba99a652e3371db8577b1dab55 | d 2 | solved_nodes 80500 0.0
+36 03cf8497ba96569962e25ae22aa31dd101cf | d 2 | solved_nodes 155174 0.1
+36 03c357fade9193326984175d55077f00fcef | d 3 | solved_nodes 47578 0.0
+# 36 034c59674fbde72a44a3afb33ff5bb056779 aborted after 20000001 nodes
+36 0c3c21fcc57b59d8ade6edee6578802a2216 | d 6 | solved_nodes 8864471 12.6
+36 c1f0ed3196e116b76455a8eeb479dc3f33bb | d 2 | solved_nodes 8701169 11.1
+36 30fcb7f848bc37ff07788433bb004cc42929 | d 3 | solved_nodes 441482 0.2
+# 36 c1f0ed31b76951102a6009a99d55d32e66d5 aborted after 20000001 nodes
+36 03c748f7de5a19b2665776d51993c33bfedd | d 3 | solved_nodes 3697 0.0
+# 36 03cf849fab731b73395d7748affd5a551dd9 aborted after 20000001 nodes
+# 36 c063e21f6b7a5466d98a99a0c3ccd215fedd aborted after 20000001 nodes
+# 36 034c5696fa1d595563ce233d1a11d90aae22 aborted after 20000001 nodes
+36 0c3e12f6a557466502af4a00c22dc447c5e9 | d 5 | solved_nodes 3305786 3.8
+36 0f3d21c59664755621221d9dd93c337f8774 | d 2 | solved_nodes 2002504 2.5
+36 306c7845fb656629ae51d8aae29889c37104 | d 2 | solved_nodes 3723338 4.8
+36 03cf484b79a95644899a56c06355a33a0062 | d 2 | solved_nodes 2706173 2.6
+36 03c348f339de5aba76229e66a059d755b7dd | d 7 | solved_nodes 739741 0.7
+# 36 3c0f0ded21a600acaa6ddefcc9555fee6199 aborted after 20000001 nodes
+36 03cf4857b85b159d18899f0ff0037337bc7b | d 10 | solved_nodes 287149 0.2
+36 03c3f33ca548de4e448eec8c5fdadda0222b | d 3 | solved_nodes 513803 0.5
+36 c142085a6739b95a559aa8b8869c304261c3 | d 3 | solved_nodes 17569844 29.8
+# per win depth d: winning X positions, geometric mean of policy tree / min tree
+# d count order vcf rand narrow fast zlaw
+# DAG (distinct positions) per win depth, sampled, geometric mean vs the min-tree strategy: n order vcf narrow fast
+# move ordering per win depth: positions, first winning move at rank 0, <= 1, <= 3, mean rank, share of winning moves
+# the same without forced blocks (at least two candidate moves)
+# LDS proofs from the root: allocation, D, roots, share with a proof, geometric mean size / smallest proof
+# score-gap discrepancy cost: scheme (rank or P %), d group, positions, winner at cost 0, at cost <= 1, mean moves at cost 0, at cost <= 1
+#Q rank d2-3 11808788 0.679 0.911 1.00 2.00
+#Q rank d4+ 3131617 0.578 0.812 1.00 2.00
+#Q P0 d2-3 11808788 0.744 0.939 1.38 2.46
+#Q P0 d4+ 3131617 0.644 0.857 1.30 2.49
+#Q P10 d2-3 11808788 0.794 0.948 1.86 2.79
+#Q P10 d4+ 3131617 0.681 0.870 1.64 2.67
+#Q P25 d2-3 11808788 0.807 0.949 1.92 2.81
+#Q P25 d4+ 3131617 0.684 0.870 1.66 2.67
+#Q P50 d2-3 11808788 0.808 0.949 1.93 2.81
+#Q P50 d4+ 3131617 0.684 0.870 1.66 2.67
+#Q class d2-3 11808788 0.869 0.985 1.96 3.75
+#Q class d4+ 3131617 0.811 0.957 1.98 3.83
+#Q classP0 d2-3 11808788 0.910 0.992 2.63 4.45
+#Q classP0 d4+ 3131617 0.863 0.972 2.54 4.51
+# top move forcing or quiet: class, d group, positions, first wins, share of all where the first loses and the best of the other class wins
+#C quiet d2-3 1248576 0.726 0.211 other-class-exists 0.993 other-best-wins 0.624
+#C quiet d4+ 883452 0.700 0.111 other-class-exists 0.950 other-best-wins 0.326
+#C forcing d2-3 10560212 0.673 0.188 other-class-exists 0.959 other-best-wins 0.571
+#C forcing d4+ 2248165 0.531 0.280 other-class-exists 0.995 other-best-wins 0.617
+# no forced win within 4 threats: d group, positions, top forcing; per order (rank, quiet-first, interleaved): first wins, winner in first 2, mean rank of the first winner
+#V d2-3 1265363 0.646 | rank 0.538 0.774 0.79 | quiet-first 0.830 0.964 0.24 | interleaved 0.830 0.893 0.30
+#V d4+ 3057328 0.714 | rank 0.575 0.809 0.77 | quiet-first 0.644 0.854 0.68 | interleaved 0.644 0.814 0.68
+# top-two score gap: bucket, d group, positions, first move wins, a move tied with the first wins
+#B tie d2-3 3272573 0.721 0.955
+#B tie d4+ 697862 0.596 0.891
+#B le10 d2-3 3221621 0.763 0.763
+#B le10 d4+ 668751 0.741 0.741
+#B le30 d2-3 97907 0.722 0.722
+#B le30 d4+ 11134 0.615 0.615
+#B gt30 d2-3 5216687 0.599 0.599
+#B gt30 d4+ 1753870 0.509 0.509
+# search nodes per root win depth, geometric mean vs move-score order: roots narrow W50 W200
