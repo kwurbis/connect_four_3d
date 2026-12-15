@@ -80,12 +80,18 @@ wins it is mixed (40 stones 65 → 63 %, 36 stones 58 → 64 %).
 | forcing, later child | 0.4–0.5 M | 10–12 % | 10–12 |
 
 `--interleave 1` (quiet before forcing, alternating), seed 0 of the 24
-test positions of idea 44 (11 so far, running): **1.65x** work on average
-(total 1.28x), better on 3 of 11, from 0.37x to 6.25x. The model's better
-first guess does not carry over to the real search. Possible reasons, not
-yet tested: the probes stop at 1024 nodes, and a proof that starts with a
-quiet move is wider (O keeps all replies), so it fits the budget less
-often; and most probe nodes lie far from the 36–40 stones of the model.
+test positions of idea 44 (`real-solver-interleave.txt`): **1.89x** work
+on average (total 2.44x), better on 4 of 24. Quiet moves strictly first
+(`--interleave 2`, 7 positions): 1.78x, better on 1 of 7. The model's
+better first guess does not carry over to the real search.
+
+Where the extra work goes, on `…763eeea8a1` (4.6x, `probe-classes-interleave.txt`):
+the cost per tried child stays at 4–13 nodes, but df-pn needs 3.7x more
+of its own nodes (39,863 against 10,649) and the probes try 4.6x more X
+children. The probes fail more often, so df-pn has to expand more. The
+quiet first child wins as often as before (38 %), but the children after
+it win less often (quiet 5 % instead of 12 %). Most probe nodes also lie
+far from the 36–40 stones of the model.
 
 `--rule-gap 0` (LDS D = 2 in the first 3 X moves, ties free): running.
 
@@ -94,6 +100,6 @@ often; and most probe nodes lie far from the 36–40 stones of the model.
 * **The ordering errs at ties and at large leads** (forcing moves); only
   small leads are fairly reliable.
 * **Freeing ties buys nothing over rank at equal width** in the model.
-* **Quiet-first is a better first guess in the model but 1.65x worse in
+* **Quiet-first is a better first guess in the model but 1.9x worse in
   the real solver.** Accuracy of the first move is not the cost of the
   search.

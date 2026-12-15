@@ -1,0 +1,5 @@
+0fc3484b763eeea8a1 Some(true) 18.77s dfpn nodes 39863 dfs nodes 50764450 total 50804313
+  X children in probes, quiet, first: 6472641 tried, 2436329 won (37.6 %), 64777925 nodes (10 per try)
+  X children in probes, quiet, later: 7141535 tried, 385870 won (5.4 %), 95680560 nodes (13 per try)
+  X children in probes, forcing, first: 308359 tried, 47536 won (15.4 %), 1159165 nodes (4 per try)
+  X children in probes, forcing, later: 4483615 tried, 642006 won (14.3 %), 53150463 nodes (12 per try)
