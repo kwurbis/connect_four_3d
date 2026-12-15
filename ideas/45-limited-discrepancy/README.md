@@ -102,3 +102,21 @@ the X-win proofs. Raw data: `results-defender.txt`; three runs hit the
 Per position (D = 1): 0.29x to 1.13x; the largest (`79ac`) 0.49x. Here one
 discrepancy is best, and the spread over seeds drops a little. This is the
 direction a draw for X needs.
+
+### Round 3: three-way combinations (attacker, 24 × 3 runs)
+
+| LDS D = 2 with | geo-mean | better on | total | 8 largest (geo, better) | spread (off: 3.3x) |
+|---|---|---|---|---|---|
+| discrepancies in the first 3 X moves | 0.75x | 15/24 | **0.62x** | 0.66x, 7/8 | 2.9x |
+| … first 4 X moves | 0.59x | 17/24 | 0.65x | 0.68x, 7/8 | 3.5x |
+| … first 5 X moves | 0.59x | 16/24 | 0.65x | **0.64x**, 6/8 | 3.7x |
+| first 3 + attempt-only killer | 0.54x | **18/24** | 0.72x | 0.67x, 7/8 | 3.6x |
+| first 5 + attempt-only killer | **0.53x** | 17/24 | 0.72x | 0.64x, 6/8 | 3.3x |
+
+The killer order helps the small and medium positions (geo-mean) but not
+the totals, which the largest positions dominate. The depth bound K = 3–5
+makes little difference. Plateau: about 0.55–0.6x on average and
+0.62–0.65x in total, roughly halving the work of idea 44's best mix.
+
+**Recommended for new X-win jobs:** `--rule-first 8 --rule-disc 2
+--rule-ddepth 3` (best total, lowest spread).
