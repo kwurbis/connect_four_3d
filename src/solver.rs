@@ -1552,6 +1552,11 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 }
             }
         }
+        // restricted attempts (idea 44) honour small node limits exactly
+        // (the check above runs only every 1,024 nodes)
+        if self.cfg.node_limit != 0 && self.stats.nodes > self.cfg.node_limit && matches!(self.cfg.rule_half, 1 | 2 | 5 | 6 | 7) {
+            self.aborted = true;
+        }
         if self.aborted {
             return false;
         }

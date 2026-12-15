@@ -440,6 +440,7 @@ fn dfpn(a: &Args) {
         d.rule_order = a.get("rule-order", 0);
         d.rule_period = a.get("rule-period", 2);
         d.rule_min = a.get("rule-min", 0);
+        d.rule_ladder = a.flag("rule-ladder");
         d.checkpoint = a.opts.get("checkpoint").cloned();
         // --hints FILE --hint-cols COLS: X's proof moves of a sibling
         if let Some(path) = a.opts.get("hints") {
@@ -501,7 +502,7 @@ fn dfpn(a: &Args) {
         let t = Instant::now();
         let r = d.solve(&pos);
         println!("{m} {:?} {:.2}s dfpn nodes {} dfs nodes {} total {}", r, t.elapsed().as_secs_f64(), d.nodes, d.dfs_nodes, d.nodes + d.dfs_nodes);
-        if d.rule_first > 0 {
+        if d.rule_first > 0 || d.rule_ladder {
             println!("  rule-first probes: {} tried, {} proved, {} nodes", d.rule_stats[0], d.rule_stats[1], d.rule_stats[2]);
         }
         if d.dual > 0 {
