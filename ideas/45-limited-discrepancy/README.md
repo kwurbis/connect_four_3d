@@ -120,3 +120,20 @@ makes little difference. Plateau: about 0.55–0.6x on average and
 
 **Recommended for new X-win jobs:** `--rule-first 8 --rule-disc 2
 --rule-ddepth 3` (best total, lowest spread).
+
+### Round 4: defender-side combinations (12 × 3 runs)
+
+| defender LDS | geo-mean | better on | total |
+|---|---|---|---|
+| **D = 1** | **0.69x** | 8/12 | **0.72x** |
+| D = 1 + attempt-only killer | 0.70x | 8/12 | 0.84x |
+| D = 2, discrepancies in the first 3 moves | 0.78x | 9/12 | 0.78x |
+| D = 1, discrepancies in the first 3 moves | 0.83x | 8/12 | 0.85x |
+| D = 2 | 0.75x | 10/12 | 0.86x |
+
+Unlike the attacker side, nothing beats plain D = 1. A holding move for X
+deep inside the attempt is often not the solver's first choice, so the
+depth bound cuts useful deviations.
+
+**Recommended for "O cannot win" jobs:** `--attacker 1 --rule-first 8
+--rule-disc 1 --rule-def`.
