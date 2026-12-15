@@ -48,9 +48,13 @@ same set as idea 45). All runs use LDS (`--rule-first 8 --rule-disc 2
 
 1. **The best move is often not the cheapest to prove.** Of X's top 4
    moves, move 1 won within the cap in 21 of 24 positions, move 2 in 14,
-   move 3 in 15, move 4 in 10. The cheapest proof came from move 1 in only
-   3 positions, from move 2 in 10 (often an exact transposition of move 1:
-   two threats that force the same O blocks), from move 3 in 9.
+   move 3 in 15, move 4 in 10. Counting costs within 5 % as equal (and
+   crediting the higher-ranked move), the cheapest proof came from move 1
+   in 10 positions, move 2 in 8, move 3 in 4, move 4 in 1, none in 1.
+   Equal costs are common: the top moves are nearly all threats (score
+   ≥ 1000), and two threats that force the same O blocks reach the same
+   position in either order (e.g. `…79a1`, `…79ad`, `…79af`: moves 1 and 3
+   cost the same to within 0.5 %).
 2. **Proving one move alone can be much cheaper than the full run, even for
    move 1.** `…79a4`: move 1 alone 3.1·10⁷ nodes, full run 1.1·10⁸. The full
    run spends effort on the other moves while move 1's proof numbers are
