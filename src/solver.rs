@@ -191,6 +191,9 @@ pub struct Config {
     /// idea 45 (mode 8, limited discrepancy search): attacker child i costs
     /// i discrepancies; at most this many per path
     pub rule_disc: u32,
+    /// idea 45: discrepancies only within this many attacker moves of the
+    /// attempt's root (depth-bounded discrepancy search), 0 = anywhere
+    pub rule_ddepth: u32,
     pub rule_root: u32,
     /// restrict every `rule_period`-th attacker move (1 = every one, 2 =
     /// every second, ...), only at positions with at least `rule_min` stones.
@@ -201,7 +204,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
     }
 }
 
@@ -1828,7 +1831,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         }
         // idea 45: limited discrepancy search over the solver's own order
         if self.cfg.rule_half == 8 && me == a && pos.moves >= self.cfg.rule_min {
-            n = n.min(self.disc_left as usize + 1);
+            let deep = self.cfg.rule_ddepth > 0 && pos.moves >= self.cfg.rule_root + 2 * self.cfg.rule_ddepth;
+            n = n.min(if deep { 1 } else { self.disc_left as usize + 1 });
         }
         // idea 44: every second attacker move is fixed by the rule
         if matches!(self.cfg.rule_half, 1..=7) && me == a && n > 1 && pos.moves >= self.cfg.rule_root && pos.moves >= self.cfg.rule_min {

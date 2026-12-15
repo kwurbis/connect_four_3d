@@ -322,6 +322,8 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     pub rule_min: u32,
     pub rule_ladder: bool,
     pub rule_disc: u32,
+    pub rule_ddepth: u32,
+    pub rule_killer: bool,
     /// restricted probes tried / proved / their nodes
     pub rule_stats: [u64; 3],
     /// garbage collection at checkpoints: when more than `gc_above` of the
@@ -391,7 +393,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_stats: [0; 3], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_ddepth: 0, rule_killer: false, rule_stats: [0; 3], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -797,8 +799,20 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
             let mut rule_n = 0;
             let mut r = None;
             // --rule-ladder: restricted attempts with the best 1, then 2 moves
-            let ladder: &[u8] = if self.rule_ladder { &[5, 6] } else if self.rule_first > 0 { std::slice::from_ref(&self.rule_first) } else { &[] };
-            for &mode in ladder {
+            // with --rule-first 8: iterative LDS, D = 0, 1, …, rule_disc,
+            // each rung with an equal share of the attempt budget
+            let lds_ladder = self.rule_ladder && self.rule_first == 8;
+            let rungs: Vec<(u8, u32)> = if lds_ladder {
+                (0..=self.rule_disc).map(|d| (8, d)).collect()
+            } else if self.rule_ladder {
+                vec![(5, 0), (6, 0)]
+            } else if self.rule_first > 0 {
+                vec![(self.rule_first, self.rule_disc)]
+            } else {
+                Vec::new()
+            };
+            let share = if lds_ladder { rungs.len() as u64 } else { 1 };
+            for &(mode, disc) in &rungs {
                 if r.is_some() {
                     break;
                 }
@@ -807,15 +821,17 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 rc.rule_root = pos.moves;
                 rc.rule_period = self.rule_period;
                 rc.rule_min = self.rule_min;
-                rc.rule_disc = self.rule_disc;
-                rc.node_limit = (cfg.node_limit * self.rule_budget8 / 8).max(16);
+                rc.rule_disc = disc;
+                rc.rule_ddepth = self.rule_ddepth;
+                rc.killer |= self.rule_killer;
+                rc.node_limit = (cfg.node_limit * self.rule_budget8 / 8 / share).max(16);
                 let mut rs = Solver::new(self.dfs_tt, rc);
                 rs.deadline = self.deadline;
                 let rr = rs.solve(pos);
                 rule_n += rs.stats.nodes;
                 self.rule_stats[0] += 1;
-                self.rule_stats[2] += rule_n;
-                self.dfs_nodes += rule_n;
+                self.rule_stats[2] += rs.stats.nodes;
+                self.dfs_nodes += rs.stats.nodes;
                 if rr == Some(true) {
                     self.rule_stats[1] += 1;
                     r = rr;
