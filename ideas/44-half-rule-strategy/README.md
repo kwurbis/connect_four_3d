@@ -141,3 +141,27 @@ Over all 24 positions: **top2-all 0.85x** (better on 14 of 24). A
 variance reduction did not hold up on independent positions. Worth turning
 on for new jobs (`--rule-first 6 --rule-period 1 --rule-budget8 2`), not
 worth restarting running ones.
+
+### Round 3: budget and a ladder (24 positions × 3 seeds)
+
+Restricted attempts now honour their node limit exactly (before, any limit
+below 1,024 acted as 1,024). `--rule-ladder` tries the best 1, then the best
+2 moves, then the free probe. Raw data: `real-solver-round3.txt`.
+
+| restricted attempt | geo-mean | better on | total | spread (off: 3.3x) |
+|---|---|---|---|---|
+| best 2, 128 nodes | 0.93x | 10/24 | 0.79x | 2.8x |
+| best 2, 512 nodes | 0.89x | 13/24 | 0.80x | 2.8x |
+| best 2, ~1,024 nodes (round 2) | **0.85x** | 14/24 | 0.84x | 3.0x |
+| best 2, 2,048 nodes | 0.87x | 12/24 | **0.73x** | 2.8x |
+| ladder best 1 → best 2, 256 nodes each | 0.92x | 13/24 | 0.83x | 2.8x |
+
+On the 8 largest positions (≥ 5·10⁷ nodes) the ~1,024-node variant gives
+0.80x (better on 6 of 8, range 0.23x–1.32x).
+
+**Overall verdict on mixing restricted and free moves:** the gain plateaus
+at ~12–15 % less work on average (20–27 % in total work, which is dominated
+by the large positions), and the spread over seeds drops only ~10–15 %.
+Recommended setting for new jobs: `--rule-first 6 --rule-period 1
+--rule-budget8 8` (best 2 moves at every attacker move, one probe budget).
+It does not change the growth of the proof per move.
