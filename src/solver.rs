@@ -219,11 +219,17 @@ pub struct Config {
     /// for use with vcf_or: forcing wins are found by the forcing search
     /// before the ordering is used. 0 = off
     pub interleave: u32,
+    /// idea 51: at nodes with at most this many free cells, refute the
+    /// attacker when `win_distance` exceeds them (0 = off)
+    pub windist: u32,
+    /// idea 51: weight each line in the move score by how many plies it is
+    /// still from completion (0 = plain `move_score`)
+    pub dist_order: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0, windist: 0, dist_order: 0 }
     }
 }
 
@@ -253,6 +259,9 @@ pub struct Stats {
     pub static_nodes: u64,
     pub allis_hits: u64,
     pub etc_hits: u64,
+    /// idea 51: probe leaves refuted by the win-distance bound, and the free
+    /// cells there
+    pub windist_hits: u64,
     /// nodes per number of stones on the board
     pub by_moves: [u64; 65],
     /// expanded attacker / defender nodes per number of stones
@@ -1689,6 +1698,17 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 cand &= !passes | (passes & passes.wrapping_neg());
             }
         }
+        // 5b. idea 51: a live line is left, but none the attacker could still
+        // complete in the free cells that remain (not in pattern-recording
+        // mode: the bound reads column heights, not just one side.s stones,
+        // so it has no witness set of the usual shape)
+        if self.cfg.windist > 0 && !px {
+            let free = 64 - pos.moves;
+            if free <= self.cfg.windist && win_distance(pos, a) > free {
+                self.stats.windist_hits += 1;
+                return false;
+            }
+        }
         // 5. attacker has no line left
         if !has_line(pos.stones[a] | !pos.occ()) {
             if px {
@@ -1822,6 +1842,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let start = self.stats.nodes;
 
         // move ordering
+        let hts = if self.cfg.dist_order > 0 { heights(pos.occ()) } else { [0; 16] };
         let mut moves = [(0u32, 0u8); 16];
         let mut n = 0;
         let mut c = cand;
@@ -1832,6 +1853,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 policy_key(pos, cell, playable)
             } else if self.cfg.parity_order {
                 move_score_parity(pos, cell, playable)
+            } else if self.cfg.dist_order > 0 {
+                move_score_dist(pos, cell, playable, &hts, self.cfg.dist_order)
             } else {
                 move_score(pos, cell, playable)
             };
@@ -2713,4 +2736,160 @@ fn static_rule_is_sound() {
     }
     eprintln!("static rule fired (strict / half-static; false, true): {fired:?}; {values} values compared");
     assert!(fired[0][0] > 100 && fired[0][1] > 100, "{fired:?}");
+}
+
+/// Idea 51: a lower bound on how many more stones must be placed before `a`
+/// can complete a line, `u32::MAX` if `a` has no line free of the opponent's
+/// stones. Two sound reasons a line takes time:
+///
+/// * **gravity**: every cell below a line cell must be filled first, by
+///   either player (`fill`);
+/// * **alternation**: of the next `d` stones only every second one is `a`'s,
+///   so `a` needs `d >= 2k - 1` plies for its `k` missing line cells (`2k` if
+///   the opponent moves now), and `d` has the parity of `a`'s own plies.
+///
+/// Every line is either vertical (4 cells in one column) or has its 4 cells
+/// in 4 distinct columns, so `fill` costs 4 lookups per line.
+/// Column heights of `occ` (gravity: a column is filled bottom-up).
+#[inline]
+pub fn heights(occ: u64) -> [u32; 16] {
+    let mut h = [0u32; 16];
+    for (c, hc) in h.iter_mut().enumerate() {
+        *hc = (occ & (COLUMN << c)).count_ones();
+    }
+    h
+}
+
+const COLUMN: u64 = 0x0001_0001_0001_0001;
+
+/// Plies until the owner of `own` can complete line `l`, assuming it is live
+/// (`l & opp == 0`); `odd` iff the owner moves now. See `win_distance`.
+#[inline]
+pub fn line_distance(l: u64, own: u64, h: &[u32; 16], odd: bool) -> u32 {
+    let k = 4 - (l & own).count_ones();
+    if k == 0 {
+        return 0;
+    }
+    let mut fill = 0;
+    let mut m = l;
+    while m != 0 {
+        let cell = m.trailing_zeros() as usize;
+        m &= m - 1;
+        let (c, z) = (cell & 15, cell >> 4);
+        // a vertical line has 4 cells in one column: only its top cell counts
+        if m & (COLUMN << c) != 0 {
+            continue;
+        }
+        fill += (z as u32 + 1).saturating_sub(h[c]);
+    }
+    // round `fill` up to the owner's ply parity, and at least 2k - 1 (or 2k)
+    (fill + u32::from(fill % 2 != u32::from(odd))).max(2 * k - u32::from(odd))
+}
+
+pub fn win_distance(pos: &Pos, a: usize) -> u32 {
+    let own = pos.stones[a];
+    let opp = pos.stones[a ^ 1];
+    let h = heights(own | opp);
+    let odd = pos.side() == a;
+    let mut best = u32::MAX;
+    for &l in &geo().lines {
+        if l & opp == 0 {
+            best = best.min(line_distance(l, own, &h, odd));
+            if best <= 1 {
+                break;
+            }
+        }
+    }
+    best
+}
+
+/// Idea 51: `move_score` weighted by how far each line still is from being
+/// completable. The base weights are unchanged; a line `d` plies away is
+/// scaled by `16 / (16 + p * d)`, so with `p = 0` this is exactly
+/// `move_score`. Gravity makes `d` large for lines whose support is still
+/// missing, which the plain score cannot see.
+pub fn move_score_dist(pos: &Pos, cell: usize, playable: u64, h: &[u32; 16], p: u32) -> u32 {
+    let g = geo();
+    let me = pos.side();
+    let own = pos.stones[me];
+    let opp = pos.stones[me ^ 1];
+    let after = (playable & !bit(cell)) | (bit(cell) << 16);
+    let mut hc = *h;
+    hc[cell & 15] += 1;
+    let mut score = 0;
+    for &l in &g.cell_lines[cell][..g.cell_nlines[cell] as usize] {
+        if l & opp != 0 {
+            continue;
+        }
+        let base = match (l & own).count_ones() {
+            0 => 1,
+            1 => 10,
+            _ => {
+                let rest = l & !own & !bit(cell);
+                if rest & after != 0 { 1000 } else { 100 }
+            }
+        };
+        // after the move it is the opponent's turn, so the mover's own plies
+        // are the even ones
+        let d = line_distance(l, own | bit(cell), &hc, false);
+        score += base * 256 / (16 + p * d);
+    }
+    score
+}
+
+#[cfg(test)]
+mod windist_tests {
+    use super::*;
+    use crate::positions::random_position;
+
+    /// Shortest number of plies after which `a` has a line, over *all* play by
+    /// both sides (the opponent cooperates): the quantity `win_distance` must
+    /// not overestimate. `None` if there is none within `depth`.
+    fn shortest(pos: &Pos, a: usize, depth: u32) -> Option<u32> {
+        if has_line(pos.stones[a]) {
+            return Some(0);
+        }
+        if depth == 0 {
+            return None;
+        }
+        let mut m = pos.playable();
+        let mut best = None;
+        while m != 0 {
+            let cell = m.trailing_zeros() as usize;
+            m &= m - 1;
+            if let Some(d) = shortest(&pos.play(cell), a, depth - 1) {
+                best = Some(best.map_or(d + 1, |b: u32| b.min(d + 1)));
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn win_distance_is_a_lower_bound() {
+        let mut rng = crate::rng::Rng::new(7);
+        let depth = 5;
+        let (mut tight, mut loose, mut checked) = (0, 0, 0);
+        let mut gap = [0u32; 8];
+        for i in 0..4000 {
+            let pos = random_position(&mut rng, 40 + i % 20);
+            for a in 0..2 {
+                if has_line(pos.stones[0]) || has_line(pos.stones[1]) {
+                    continue;
+                }
+                let b = win_distance(&pos, a);
+                if let Some(t) = shortest(&pos, a, depth) {
+                    assert!(b <= t, "bound {b} > shortest {t} for attacker {a} in {pos:?}");
+                    checked += 1;
+                    gap[((t - b) as usize).min(7)] += 1;
+                    if b == t {
+                        tight += 1;
+                    } else {
+                        loose += 1;
+                    }
+                }
+            }
+        }
+        println!("checked {checked} reachable wins: {tight} exact, {loose} below the truth; gap histogram {gap:?}");
+        assert!(checked > 100, "too few positions with a win within {depth} plies");
+    }
 }
