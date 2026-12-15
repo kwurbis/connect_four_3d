@@ -511,6 +511,12 @@ fn dfpn(a: &Args) {
         if d.rule_first > 0 || d.rule_ladder {
             println!("  rule-first probes: {} tried, {} proved, {} nodes", d.rule_stats[0], d.rule_stats[1], d.rule_stats[2]);
         }
+        if a.flag("xcls") {
+            for (c, name) in ["quiet, first", "quiet, later", "forcing, first", "forcing, later"].iter().enumerate() {
+                let x = d.xcls[c];
+                println!("  X children in probes, {name}: {} tried, {} won ({:.1} %), {} nodes ({:.0} per try)", x[0], x[1], 100.0 * x[1] as f64 / x[0].max(1) as f64, x[2], x[2] as f64 / x[0].max(1) as f64);
+            }
+        }
         if d.dual > 0 {
             eprintln!("  dual probes {} solved {} nodes {}", d.dual_stats[0], d.dual_stats[1], d.dual_stats[2]);
         }

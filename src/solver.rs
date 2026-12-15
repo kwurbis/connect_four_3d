@@ -266,6 +266,9 @@ pub struct Stats {
     pub vcf: [u64; 3],
     /// pattern table: hits, stores, stones kept and stones of the colour at rule results
     pub pat: [u64; 4],
+    /// idea 49: attacker children searched, by class (quiet first child,
+    /// quiet later child, forcing first, forcing later): tries, wins, nodes
+    pub xcls: [[u64; 3]; 4],
 }
 
 pub struct Solver<'a, T: Table + ?Sized> {
@@ -2077,8 +2080,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     }
                     let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { self.lds_cost(&moves[..n], i) } else { 0 };
                     self.disc_left -= d;
+                    let n0 = self.stats.nodes;
                     let r = self.search(&child);
                     self.disc_left += d;
+                    if want && !self.aborted {
+                        let c = 2 * (child.threats[a] & child.playable() != 0) as usize + (i > 0) as usize;
+                        self.stats.xcls[c][0] += 1;
+                        self.stats.xcls[c][1] += r as u64;
+                        self.stats.xcls[c][2] += self.stats.nodes - n0;
+                    }
                     if r && sib_on && self.last_seq.n > 0 {
                         sib = self.last_seq;
                     }
@@ -2138,8 +2148,15 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     }
                     let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { self.lds_cost(&moves[..n], i) } else { 0 };
                     self.disc_left -= d;
+                    let n0 = self.stats.nodes;
                     let r = self.search(&child);
                     self.disc_left += d;
+                    if want && !self.aborted {
+                        let c = 2 * (child.threats[a] & child.playable() != 0) as usize + (i > 0) as usize;
+                        self.stats.xcls[c][0] += 1;
+                        self.stats.xcls[c][1] += r as u64;
+                        self.stats.xcls[c][2] += self.stats.nodes - n0;
+                    }
                     if r && sib_on && self.last_seq.n > 0 {
                         sib = self.last_seq;
                     }
