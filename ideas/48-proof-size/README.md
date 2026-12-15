@@ -77,25 +77,30 @@ with d ≥ 8, grouped by d, order's proof tree is 3.4–9.6x the smallest (DAG
 
 ## How often does the ordering's first move win?
 
-`#P` / `#F` lines (`raw-v4-k40.txt`: 30 roots at 40 stones, every winning X
-position inside the solved trees; `#F` leaves out positions with a forced
-block):
+`#F` lines of `raw-v4-k40.txt` and `raw-v4-k36.txt` (30 roots each; every
+winning X position inside the solved trees that has a real choice, i.e. no
+forced block). "First" = the ordering's first move wins; "share" = winning
+moves / all candidate moves:
 
-| d | positions with a choice | first move wins | a winner in the first 2 | in the first 4 | share of winning moves |
-|---|---|---|---|---|---|
-| 2 | 894,102 | 75 % | 96 % | 99.7 % | 65 % |
-| 3 | 327,442 | 69 % | 91 % | 99.8 % | 69 % |
-| 5 | 185,130 | 67 % | 86 % | 98 % | 65 % |
-| 7 | 29,926 | 67 % | 86 % | 96 % | 61 % |
-| 9 | 1,371 | 80 % | 95 % | 97 % | 67 % |
+| d | 40 stones: first | share | a winner in the first 2 | 36 stones: first | share | a winner in the first 2 |
+|---|---|---|---|---|---|---|
+| 2 | 75 % | 65 % | 96 % | 71 % | 66 % | 93 % |
+| 3 | 69 % | 69 % | 91 % | 64 % | 57 % | 88 % |
+| 5 | 67 % | 65 % | 86 % | 63 % | 48 % | 80 % |
+| 7 | 67 % | 61 % | 86 % | 68 % | 44 % | 81 % |
+| 9 | 80 % | 67 % | 95 % | 70 % | 41 % | 80 % |
+| 11 | | | | 77 % | 35 % | 82 % |
 
-Near the end about two thirds of X's moves win, and the ordering's first
-move wins hardly more often than a random move. Finding *a* winning move is
-easy here; the moves differ in proof size (above). A plain depth-first search
-with the move-score order and an exact table spends only 1.2–2.4x the nodes
-of its own proof's DAG (`#S` roots of `raw-v3.txt`), against 20–200x for the
-real solver (idea 15), whose extra work goes into X alternatives at proof
-nodes.
+Close to the end most X moves win and the ordering is hardly better than a
+random move. Further from the end (36 stones, longer wins) fewer moves win
+(35–48 %) while the first move still wins about 70 % of the time: there the
+ordering has real skill. This matches idea 20 (about 85 % of X's *safe*
+moves win at 29–41 stones) and idea 21 (in hard positions at 20–30 stones
+only 28 % win, often just one).
+
+A plain depth-first search with the move-score order and an exact table
+spends only 1.2–2.4x the nodes of its own proof's DAG (`#S` roots of
+`raw-v3.txt`), against 20–200x for the real solver (idea 15).
 
 ## Real solver: proof-size ordering in the probes (`--narrow W`)
 
