@@ -603,6 +603,67 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         }
     }
 
+    /// Idea 48: the work on X's alternatives at proof OR nodes, split by the
+    /// alternative's own table status: [proven, disproven, open]. The open
+    /// ones are returned with their move strings for a later check.
+    pub fn alt_classify(&mut self, pos: &Pos, path: &str) -> ([u64; 3], Vec<(String, u64)>) {
+        let mut seen = std::collections::HashSet::new();
+        let mut cls = [0u64; 3];
+        let mut open = Vec::new();
+        self.alt_walk(pos, &mut path.to_string(), &mut seen, &mut cls, &mut open);
+        (cls, open)
+    }
+
+    fn alt_walk(&mut self, pos: &Pos, path: &mut String, seen: &mut std::collections::HashSet<u128>, cls: &mut [u64; 3], open: &mut Vec<(String, u64)>) {
+        let key = self.key(pos);
+        if !seen.insert(key) {
+            return;
+        }
+        let moves = match self.evaluate(pos, true) {
+            Static::Value(_) => return,
+            Static::Moves(m) => m,
+        };
+        let or = pos.side() == self.cfg.attacker;
+        let children: Vec<Pos> = moves.iter().map(|&c| pos.play(c)).collect();
+        let proven: Vec<bool> = children.iter().map(|c| self.tt.get(self.key(c)).is_some_and(|v| v.0 == 0)).collect();
+        let expanded = if or { proven.iter().any(|&p| p) } else { proven.iter().all(|&p| p) };
+        if !expanded {
+            return;
+        }
+        let col = |c: usize| std::char::from_digit((c % 16) as u32, 16).unwrap();
+        if or {
+            let i = proven.iter().position(|&p| p).unwrap();
+            for (j, c) in children.iter().enumerate() {
+                if j == i {
+                    continue;
+                }
+                let ck = self.key(c);
+                let w = self.tt.work(ck);
+                if w == 0 {
+                    continue;
+                }
+                let wk = 1u64 << w.min(40);
+                match self.tt.get(ck) {
+                    Some((0, _)) => cls[0] += wk,
+                    Some((_, 0)) => cls[1] += wk,
+                    _ => {
+                        cls[2] += wk;
+                        open.push((format!("{path}{}", col(moves[j])), wk));
+                    }
+                }
+            }
+            path.push(col(moves[i]));
+            self.alt_walk(&children[i], path, seen, cls, open);
+            path.pop();
+        } else {
+            for (c, &m) in children.iter().zip(&moves) {
+                path.push(col(m));
+                self.alt_walk(c, path, seen, cls, open);
+                path.pop();
+            }
+        }
+    }
+
     /// Writes this run's settled entries and reads the other runs' ones.
     pub fn exchange(&mut self) {
         if let Some(path) = &self.share_out {

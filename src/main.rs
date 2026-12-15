@@ -566,6 +566,18 @@ fn dfpn(a: &Args) {
             }
             println!("  work on unused X alternatives at proof nodes: ~{} ({:.1}%), proof move rank histogram {:?}", d.alt_work, 100.0 * d.alt_work as f64 / (d.nodes + d.dfs_nodes) as f64, d.rank_hist);
         }
+        if a.flag("alt-class") && r == Some(true) {
+            // idea 48: are the X alternatives the search worked on winning
+            // moves it gave up (proven), losing moves (disproven) or open?
+            let (cls, mut open) = d.alt_classify(&pos, m);
+            let tot = (d.nodes + d.dfs_nodes) as f64;
+            println!("  X alternatives at proof nodes: proven ~{} ({:.1}%), disproven ~{} ({:.1}%), open ~{} ({:.1}%) of all work", cls[0], 100.0 * cls[0] as f64 / tot, cls[1], 100.0 * cls[1] as f64 / tot, cls[2], 100.0 * cls[2] as f64 / tot);
+            if let Some(path) = a.opts.get("alt-out") {
+                open.sort_by(|x, y| y.1.cmp(&x.1));
+                let s: String = open.iter().map(|(p, w)| format!("{p} {w}\n")).collect();
+                std::fs::write(path, s).unwrap();
+            }
+        }
         if a.flag("hist") {
             for (s, h) in d.hist.iter().enumerate().filter(|(_, h)| h[0] > 0) {
                 println!("  stones {s:2}: probes {:9} solved {:5.1}% nodes {:12} ({:.1}%)", h[0], 100.0 * h[1] as f64 / h[0] as f64, h[2], 100.0 * h[2] as f64 / d.dfs_nodes as f64);
