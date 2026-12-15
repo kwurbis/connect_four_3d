@@ -55,6 +55,13 @@ same set as idea 45). All runs use LDS (`--rule-first 8 --rule-disc 2
    ≥ 1000), and two threats that force the same O blocks reach the same
    position in either order (e.g. `…79a1`, `…79ad`, `…79af`: moves 1 and 3
    cost the same to within 0.5 %).
+   *Can duplicate members be spotted in advance?* `rootorder` now also
+   marks moves that commute with an earlier one (both single threats; either
+   order with its forced block gives the same position, `commute.txt`).
+   Nearly all top threats commute, and among commuting pairs where both
+   members won, 11 had equal costs (within 5 %) and 14 did not (up to
+   1,600×). Commuting does not predict a duplicate proof, so it is no
+   filter for members.
 2. **Proving one move alone can be much cheaper than the full run, even for
    move 1.** `…79a4`: move 1 alone 3.1·10⁷ nodes, full run 1.1·10⁸. The full
    run spends effort on the other moves while move 1's proof numbers are
