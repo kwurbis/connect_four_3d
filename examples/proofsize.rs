@@ -200,6 +200,61 @@ impl Ctx {
         }
     }
 
+    /// Smallest proof tree in which X follows the move ordering with at most
+    /// `dl` discrepancies per line (the move at rank i costs i), deviating
+    /// only where `free` allows: mode 0 anywhere, 1 in the first `t` X moves
+    /// from the root, 2 from the `t`-th X move on (None: no such proof).
+    fn lds(&self, p: &Pos, dl: u32, root: u32, mode: u8, t: u32, lm: &mut HashMap<(Key, u32), Option<u64>>) -> Option<u64> {
+        let key = (canon(p), dl);
+        if let Some(&v) = lm.get(&key) {
+            return v;
+        }
+        let v = if p.side() == 0 {
+            if Self::x_leaf(p) {
+                Some(1)
+            } else if !self.win(p) {
+                None
+            } else {
+                let xd = (p.moves - root) / 2;
+                let free = match mode {
+                    0 => true,
+                    1 => xd < t,
+                    _ => xd >= t,
+                };
+                let mut best: Option<u64> = None;
+                for (i, c) in cands(p).into_iter().enumerate() {
+                    let cost = i as u32;
+                    if cost > 0 && (!free || cost > dl) {
+                        break;
+                    }
+                    if let Some(x) = self.lds(&p.play(c), dl - cost, root, mode, t, lm) {
+                        best = Some(best.map_or(x, |b| b.min(x)));
+                    }
+                }
+                best.map(|b| b.saturating_add(1))
+            }
+        } else if !self.win(p) {
+            // checked first: O may have an immediate win next to X's threats
+            None
+        } else if Self::o_leaf(p) {
+            Some(1)
+        } else {
+            let mut sum = Some(1u64);
+            for c in cands(p) {
+                match self.lds(&p.play(c), dl, root, mode, t, lm) {
+                    Some(x) => sum = sum.map(|s| s.saturating_add(x)),
+                    None => {
+                        sum = None;
+                        break;
+                    }
+                }
+            }
+            sum
+        };
+        lm.insert(key, v);
+        v
+    }
+
     /// proof tree size when X follows the policy
     fn tpol(&self, p: &Pos, pol: u8, t: &mut HashMap<Key, u64>) -> u64 {
         let key = canon(p);
@@ -340,6 +395,9 @@ fn main() {
     // per win depth: positions, first winning move at rank 0 / rank <= 1 / rank <= 3,
     // sum of ranks, sum of (winning moves / candidates)
     let mut ragg: Vec<[f64; 6]> = vec![[0.0; 6]; 40];
+    // LDS proofs from the root: per (allocation, D) roots, proofs found, sum ln(size / min)
+    const LMODES: [(u8, u32, &str); 5] = [(0, 0, "anywhere"), (1, 2, "first 2 X moves"), (1, 4, "first 4 X moves"), (2, 2, "from X move 3 on"), (2, 4, "from X move 5 on")];
+    let mut lagg = [[[0f64; 3]; 4]; 5];
     // the same over positions with a real choice (no forced block)
     let mut fagg: Vec<[f64; 6]> = vec![[0.0; 6]; 40];
     let mut found = 0;
@@ -448,6 +506,22 @@ fn main() {
                 row[pi] += (tv as f64 / m.tmin as f64).ln();
             }
         }
+        // idea 47: which allocation of free and rule-bound X moves still proves the root?
+        for (mi, &(mode, t, _)) in LMODES.iter().enumerate() {
+            for dmax in 0..4u32 {
+                let mut lm = HashMap::new();
+                let r = cx.lds(&p, dmax, p.moves, mode, t, &mut lm);
+                let a = &mut lagg[mi][dmax as usize];
+                a[0] += 1.0;
+                if let Some(v) = r {
+                    a[1] += 1.0;
+                    a[2] += (v as f64 / e.tmin as f64).ln();
+                    if v < e.tmin {
+                        println!("# check failed: LDS proof {v} smaller than the smallest proof {} at {s}", e.tmin);
+                    }
+                }
+            }
+        }
         // search cost of a plain depth-first search under four X orders
         let mut sn = [0u64; 4];
         for o in 0..4u8 {
@@ -490,6 +564,16 @@ fn main() {
     for (d, r) in fagg.iter().enumerate() {
         if r[0] > 0.0 {
             println!("#F {d} {} {:.3} {:.3} {:.3} {:.2} {:.3}", r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0], r[5] / r[0]);
+        }
+    }
+    println!("# LDS proofs from the root: allocation, D, roots, share with a proof, geometric mean size / smallest proof");
+    for (mi, m) in LMODES.iter().enumerate() {
+        for d in 0..4 {
+            let a = lagg[mi][d];
+            if a[0] > 0.0 {
+                let g = if a[1] > 0.0 { (a[2] / a[1]).exp() } else { f64::NAN };
+                println!("#L {} D={d} {} {:.3} {:.2}", m.2.replace(' ', "_"), a[0], a[1] / a[0], g);
+            }
         }
     }
     println!("# search nodes per root win depth, geometric mean vs move-score order: roots narrow W50 W200");

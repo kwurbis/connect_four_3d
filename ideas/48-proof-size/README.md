@@ -102,6 +102,28 @@ A plain depth-first search with the move-score order and an exact table
 spends only 1.2–2.4x the nodes of its own proof's DAG (`#S` roots of
 `raw-v3.txt`), against 20–200x for the real solver (idea 15).
 
+## Where does the real solver's extra work go? (`--alt-class`)
+
+`dfpn --proof-size --alt-class --alt-out FILE` walks the finished proof and
+splits the stored work of X's unused alternatives at proof nodes by their
+own table entry: proven, disproven, or left open. The open ones with the
+most work were then solved alone (budget 4·10⁷ nodes, `alt-class.txt`):
+
+| position | all work | alternatives proven | disproven | left open | open work checked | open: win | lose | unresolved |
+|---|---|---|---|---|---|---|---|---|
+| `0fc3484b79a1` | 9.7 M | 3 % | 6 % | 128 % | 85 % (10 moves) | 35 % | 19 % | 31 % |
+| `0fc3484b79a3` | 11.5 M | 0.2 % | 21 % | 118 % | 83 % (40 moves) | 49 % | 12 % | 21 % |
+
+(Work is stored as powers of two, so the shares add up to more than 100 %.)
+
+The extra work is spent on X moves the search starts and then leaves open.
+About half of it lies in moves that win; solved alone they cost 0.1–36 M
+nodes (median 2.9 M), as much as a large part of the whole run. A fifth is
+in losing moves, a quarter in moves that 4·10⁷ nodes could not settle. This
+confirms idea 20 from the other side: the waste is hedging between winning
+moves of very different cost (committing harder made it worse there), plus
+the search for a winning move where few exist.
+
 ## Real solver: proof-size ordering in the probes (`--narrow W`)
 
 The probes order X's moves by move score. `--narrow W` adds W × (16 − O's
