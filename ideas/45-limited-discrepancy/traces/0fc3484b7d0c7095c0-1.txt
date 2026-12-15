@@ -1,0 +1,7 @@
+  [dfpn] root pn 14 dn 1342, 8192 calls, 14659903 probe nodes, probes solved 977/7637
+         replies won/lost/all 1:0/0/15 2:0/0/15 6:0/0/15 a:0/0/15 e:0/0/15 3:0/0/15 5:12/0/15 8:0/0/15 9:0/0/15 b:0/0/15 d:0/0/15 f:0/0/15 4:0/0/15 7:0/0/15 c:0/0/14
+  [dfpn] root pn 15 dn 2329, 16384 calls, 29293131 probe nodes, probes solved 1674/15016
+         replies won/lost/all 1:0/0/15 2:0/0/15 6:0/0/15 a:0/0/15 e:0/0/15 3:1/0/15 5:12/0/15 8:0/0/15 9:11/0/15 b:0/0/15 d:0/0/15 f:1/0/15 4:0/0/15 7:0/0/15 c:0/0/14
+  [dfpn] root pn 34 dn 3252, 24576 calls, 42626670 probe nodes, probes solved 3212/22579
+         replies won/lost/all 1:0/0/15 2:0/0/15 6:11/0/15 a:1/0/15 e:0/0/15 3:1/0/15 5:12/0/15 8:0/0/15 9:11/0/15 b:0/0/15 d:0/0/15 f:1/0/15 4:0/0/15 7:0/0/15 c:0/0/14
+0fc3484b7d0c7095c0 Some(true) 21.84s dfpn nodes 29588 dfs nodes 47194748 total 47224336

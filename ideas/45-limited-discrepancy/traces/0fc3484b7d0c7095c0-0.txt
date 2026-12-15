@@ -1,0 +1,5 @@
+  [dfpn] root pn 14 dn 1320, 8192 calls, 14285213 probe nodes, probes solved 1157/7658
+         replies won/lost/all 1:0/0/15 2:0/0/15 6:0/0/15 a:0/0/15 e:0/0/15 3:0/0/15 5:11/0/15 8:0/0/15 9:0/0/15 b:0/0/15 d:0/0/15 f:0/0/15 4:0/0/15 7:0/0/15 c:0/0/14
+  [dfpn] root pn 14 dn 1320, 16384 calls, 24207024 probe nodes, probes solved 4433/15196
+         replies won/lost/all 1:0/0/15 2:0/0/15 6:0/0/15 a:0/0/15 e:0/0/15 3:0/0/15 5:12/0/15 8:0/0/15 9:0/0/15 b:0/0/15 d:0/0/15 f:0/0/15 4:0/0/15 7:0/0/15 c:0/0/14
+0fc3484b7d0c7095c0 Some(true) 16.81s dfpn nodes 24120 dfs nodes 33722760 total 33746880

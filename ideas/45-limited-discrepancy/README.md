@@ -190,6 +190,24 @@ Most of the gain comes with 2–4 members; beyond that the wall time
 flattens near 0.3x while the core time grows linearly. With 32 cores and
 10 open replies, 3 members per reply is the sensible split.
 
+**Can a race stop early?** If the fast member showed itself after a small
+part of its work, one could start several members, keep the most
+promising and stop the rest, for almost the wall time of a race at
+little more core time. Test: the 8 largest test positions × 3 seeds of
+LDS (D = 2, first 3 X moves) with the root's numbers every 5 s
+(`run-trace.sh`, `traces/`, `traces/progress.py`). Within a position the
+runs differ by 1.4–34x (`…7ed324dbb0`: 4.1·10⁶ against 8.6·10⁷ and
+1.4·10⁸ nodes; `…7f20e225c157`: 7.5·10⁷ against 3.8 and 4.2·10⁸).
+
+No root signal tells them apart. The root's proof and disproof numbers
+change only when df-pn returns to the root, which happens rarely: they
+stay fixed for most of a run (for example 47/120 for the fast and 46/94,
+47/94 for the slow runs of `…7f20e225c157`). The share of O replies
+proved below the best X move climbs early to the same 13 of 16 in every
+run, then stays there until the last hard replies fall. Picking a member
+early by these numbers is a guess; a race has to run its members to the
+end.
+
 
 ### Round 6: where should the discrepancies go?
 

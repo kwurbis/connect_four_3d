@@ -93,13 +93,16 @@ quiet first child wins as often as before (38 %), but the children after
 it win less often (quiet 5 % instead of 12 %). Most probe nodes also lie
 far from the 36–40 stones of the model.
 
-`--rule-gap 0` (LDS D = 2 in the first 3 X moves, ties free): running.
+`--rule-gap 0` (LDS D = 2 in the first 3 X moves, ties free), seed 0 of
+the 24 positions (`real-solver-gap.txt`): 1.02x against the same LDS by
+rank (total 1.05x, better on 9 of 24). As the model said, no gain.
 
 ## Findings so far
 
 * **The ordering errs at ties and at large leads** (forcing moves); only
   small leads are fairly reliable.
-* **Freeing ties buys nothing over rank at equal width** in the model.
+* **Freeing ties buys nothing over rank at equal width** in the model, and
+  nothing in the real solver (1.02x).
 * **Quiet-first is a better first guess in the model but 1.9x worse in
   the real solver.** Accuracy of the first move is not the cost of the
   search.
