@@ -441,6 +441,7 @@ fn dfpn(a: &Args) {
         d.rule_period = a.get("rule-period", 2);
         d.rule_disc = a.get("rule-disc", 0);
         d.rule_ddepth = a.get("rule-ddepth", 0);
+        d.rule_dfrom = a.get("rule-dfrom", 0);
         d.rule_killer = a.flag("rule-killer");
         d.rule_def = a.flag("rule-def");
         d.rule_min = a.get("rule-min", 0);

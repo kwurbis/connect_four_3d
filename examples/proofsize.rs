@@ -337,6 +337,11 @@ fn main() {
     let mut sagg: Vec<[f64; 4]> = vec![[0.0; 4]; 40];
     // per win depth: sampled positions, sums of ln(policy DAG / min-policy DAG) for order, vcf, narrow, fast
     let mut dagg: Vec<[f64; 5]> = vec![[0.0; 5]; 40];
+    // per win depth: positions, first winning move at rank 0 / rank <= 1 / rank <= 3,
+    // sum of ranks, sum of (winning moves / candidates)
+    let mut ragg: Vec<[f64; 6]> = vec![[0.0; 6]; 40];
+    // the same over positions with a real choice (no forced block)
+    let mut fagg: Vec<[f64; 6]> = vec![[0.0; 6]; 40];
     let mut found = 0;
     let mut tries = 0;
     while found < n && tries < 2000 * n {
@@ -421,6 +426,21 @@ fn main() {
                 continue;
             }
             let m = cx.memo[&key];
+            let cs = cands(&q);
+            let wins: Vec<bool> = cs.iter().map(|&c| cx.win(&q.play(c))).collect();
+            let rank = wins.iter().position(|&w| w).unwrap();
+            for (agg2, on) in [(&mut ragg, true), (&mut fagg, cs.len() > 1)] {
+                if !on {
+                    continue;
+                }
+                let rr = &mut agg2[m.d as usize];
+                rr[0] += 1.0;
+                rr[1] += (rank == 0) as u8 as f64;
+                rr[2] += (rank <= 1) as u8 as f64;
+                rr[3] += (rank <= 3) as u8 as f64;
+                rr[4] += rank as f64;
+                rr[5] += wins.iter().filter(|&&w| w).count() as f64 / cs.len() as f64;
+            }
             let row = &mut agg[m.d as usize];
             row[0] += 1.0;
             for pi in [1usize, 2, 3, 5, 6, 7] {
@@ -458,6 +478,18 @@ fn main() {
     for (d, r) in dagg.iter().enumerate() {
         if r[0] > 0.0 {
             println!("#G {d} {} {:.2} {:.2} {:.2} {:.2}", r[0], (r[1] / r[0]).exp(), (r[2] / r[0]).exp(), (r[3] / r[0]).exp(), (r[4] / r[0]).exp());
+        }
+    }
+    println!("# move ordering per win depth: positions, first winning move at rank 0, <= 1, <= 3, mean rank, share of winning moves");
+    for (d, r) in ragg.iter().enumerate() {
+        if r[0] > 0.0 {
+            println!("#P {d} {} {:.3} {:.3} {:.3} {:.2} {:.3}", r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0], r[5] / r[0]);
+        }
+    }
+    println!("# the same without forced blocks (at least two candidate moves)");
+    for (d, r) in fagg.iter().enumerate() {
+        if r[0] > 0.0 {
+            println!("#F {d} {} {:.3} {:.3} {:.3} {:.2} {:.3}", r[0], r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0], r[5] / r[0]);
         }
     }
     println!("# search nodes per root win depth, geometric mean vs move-score order: roots narrow W50 W200");
