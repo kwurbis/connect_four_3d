@@ -86,3 +86,19 @@ spend budget.
 accepts only defender wins: a disproof attempt, e.g. "O cannot win" with
 `--attacker 1` (the draw direction). The restriction sits after the
 null-move pruning, whose attacker wins would otherwise rest on cut moves.
+
+### Defender-side LDS on "O cannot win" (12 positions × 3 seeds)
+
+Same positions as above (first 12 of `positions.txt`), now with
+`--attacker 1`: every one is a disproof ("O cannot win"), 4–10x larger than
+the X-win proofs. Raw data: `results-defender.txt`; three runs hit the
+20-minute limit and count as 6·10⁹ nodes.
+
+| defender LDS | geo-mean | better on | total | spread (off: 2.9x) |
+|---|---|---|---|---|
+| **D = 1** | **0.69x** | 8/12 | **0.72x** | 2.4x |
+| D = 2 | 0.75x | 10/12 | 0.86x | 2.6x |
+
+Per position (D = 1): 0.29x to 1.13x; the largest (`79ac`) 0.49x. Here one
+discrepancy is best, and the spread over seeds drops a little. This is the
+direction a draw for X needs.
