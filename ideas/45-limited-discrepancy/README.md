@@ -227,7 +227,10 @@ the attempt on):
 | D = 2, first 3 X moves (`--rule-ddepth 3`) | **0.75x** | **0.62x** | 46/72 | 0.71x, 0.54x | 0.78x, 0.74x |
 | D = 2, from X move 3 on (`--rule-dfrom 2`) | 0.81x | 0.66x | 38/72 | 0.72x, 0.60x | 0.87x, 0.75x |
 
+| D = 2, first 3 X moves, narrow tie-break (`--narrow 2`) | 0.79x | 0.66x | 43/72 | 0.70x, 0.54x | 0.84x, 0.83x |
+
 The late allocation works in the real solver too, but less reliably. It
 works at all because the attempts start at every probe: X move 3 of one
 attempt is X move 1 of an attempt further down. Both settings gain most on
-the largest positions (8 largest: 0.66x and 0.70x).
+the largest positions (8 largest: 0.66x and 0.70x). The narrow tie-break
+of idea 48 does not add to LDS: equal on the 79a family, worse elsewhere.

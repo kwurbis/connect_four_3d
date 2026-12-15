@@ -139,12 +139,13 @@ option. Raw data for W = 2 and 10: `real-solver-narrow.txt`.
 | 1000 | 7 | 3.07x | 3/7 | 6.89x | | |
 | 200 (narrow dominates) | 7 | 1.95x | 3/7 | 2.19x | | |
 | 10 (tie-break), seed 0 | 24 | 1.04x | 13/24 | 0.89x | 0.70x, 0.68x, 8/9 | 1.32x, 1.36x, 5/15 |
-| **2 (tie-break)**, 3 seeds | 71 | 0.90x | 40/71 | 0.69x | **0.70x, 0.56x, 21/26** | 1.05x, 0.86x, 19/45 |
+| **2 (tie-break)**, 3 seeds | 72 | 0.93x | 40/72 | 1.40x | **0.77x**, 1.78x, 21/27 | 1.05x, 0.86x, 19/45 |
 
-(W = 1000/200 count a run stopped at the node limit as 3·10⁹ nodes; one W = 2
-run hit a wall-clock limit under load and is left out.) By size of the
-position (off, geometric mean over seeds), W = 2 gives 1.07x on the 8
-smallest, 0.84x on the middle 8 and 0.79x on the 8 largest.
+(W = 1000/200 count a run stopped at the node limit as 3·10⁹ nodes.) The
+W = 2 total is spoiled by one run: `…79ac` seed 2 took 5.2·10⁹ nodes, 8.7x
+the plain run (without it: total 0.69x, 79a family 0.56x). The tie-break
+helps most runs below `0fc3484b79a` but adds a heavy tail. Combined with
+LDS it adds nothing (idea 45, round 6).
 
 Strong narrow ordering puts forcing moves first, and most of them do not
 win: the search pays more for refuting them than it saves on smaller
