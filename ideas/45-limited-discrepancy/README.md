@@ -59,3 +59,30 @@ cost 0.63x of the plain total.
 * Not yet tested on the 10-stone proof jobs of idea 11.
 
 Recommended for new jobs: `--rule-first 8 --rule-disc 2`.
+
+## Round 2: LDS combined with other ideas (D = 2, same 24 × 3 runs)
+
+New options: `--rule-ladder` with `--rule-first 8` runs iterative LDS
+(D = 0, 1, 2, each with a third of the attempt budget);
+`--rule-ddepth K` allows discrepancies only within the first K X moves of
+the attempt (depth-bounded discrepancy search, Walsh 1997);
+`--rule-killer` uses killer ordering inside the attempt only (in the main
+search it costs +16 %, idea 11). The ladder of idea 44 counted the first
+rung's nodes twice; fixed.
+
+| LDS D = 2 combined with | geo-mean | better on | total | 8 largest (geo, better) | spread (off: 3.3x) |
+|---|---|---|---|---|---|
+| nothing | 0.74x | 14/24 | 0.68x | 0.76x, 7/8 | 3.4x |
+| iterative LDS | 0.85x | 14/24 | 0.64x | 0.68x, 7/8 | 3.3x |
+| discrepancies in the first 3 X moves | 0.75x | 15/24 | **0.62x** | 0.66x, 7/8 | 2.9x |
+| discrepancies in the first 5 X moves | **0.59x** | 16/24 | 0.65x | **0.64x**, 6/8 | 3.7x |
+| killer order inside the attempt | 0.67x | 16/24 | 0.63x | 0.78x, 6/8 | 3.2x |
+
+The critical X decisions lie near the top of an attempt; deeper down the
+solver's first move nearly always suffices, and deviations there only
+spend budget.
+
+`--rule-def` applies the same restriction to the defender instead and
+accepts only defender wins: a disproof attempt, e.g. "O cannot win" with
+`--attacker 1` (the draw direction). The restriction sits after the
+null-move pruning, whose attacker wins would otherwise rest on cut moves.
