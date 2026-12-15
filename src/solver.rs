@@ -194,6 +194,9 @@ pub struct Config {
     /// idea 45: discrepancies only within this many attacker moves of the
     /// attempt's root (depth-bounded discrepancy search), 0 = anywhere
     pub rule_ddepth: u32,
+    /// idea 45: restrict the defender instead (disproof attempts, e.g. a draw
+    /// for X against attacker O); only defender wins are then valid
+    pub rule_def: bool,
     pub rule_root: u32,
     /// restrict every `rule_period`-th attacker move (1 = every one, 2 =
     /// every second, ...), only at positions with at least `rule_min` stones.
@@ -204,7 +207,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_root: 0, rule_period: 2, rule_min: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0 }
     }
 }
 
@@ -1830,7 +1833,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             n = n.min(self.cfg.defender_limit as usize);
         }
         // idea 45: limited discrepancy search over the solver's own order
-        if self.cfg.rule_half == 8 && me == a && pos.moves >= self.cfg.rule_min {
+        if self.cfg.rule_half == 8 && !self.cfg.rule_def && me == a && pos.moves >= self.cfg.rule_min {
             let deep = self.cfg.rule_ddepth > 0 && pos.moves >= self.cfg.rule_root + 2 * self.cfg.rule_ddepth;
             n = n.min(if deep { 1 } else { self.disc_left as usize + 1 });
         }
@@ -1927,6 +1930,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             self.unknown = true;
             return false;
         }
+        // idea 45, defender side: placed after the null-move pruning above,
+        // whose attacker wins would otherwise rest on the cut moves
+        if self.cfg.rule_half == 8 && self.cfg.rule_def && me != a && pos.moves >= self.cfg.rule_min {
+            let deep = self.cfg.rule_ddepth > 0 && pos.moves >= self.cfg.rule_root + 2 * self.cfg.rule_ddepth;
+            n = n.min(if deep { 1 } else { self.disc_left as usize + 1 });
+        }
         let want = me == a; // attacker to move: OR node; defender: AND node
         // Enhanced transposition cutoff: a child already known to give the
         // cut decides this node without searching.
@@ -1997,7 +2006,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = moves[i].1;
                     }
-                    let d = if want && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { i as u32 } else { 0 };
                     self.disc_left -= d;
                     let r = self.search(&child);
                     self.disc_left += d;
@@ -2058,7 +2067,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     if !want {
                         self.last_def = cell;
                     }
-                    let d = if want && self.cfg.rule_half == 8 { i as u32 } else { 0 };
+                    let d = if want != self.cfg.rule_def && self.cfg.rule_half == 8 { i as u32 } else { 0 };
                     self.disc_left -= d;
                     let r = self.search(&child);
                     self.disc_left += d;
@@ -2117,7 +2126,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             }
         }
         // with the rule (idea 44) a failure is no disproof: keep only wins
-        if use_tt && (result || !restricted) {
+        if use_tt && (result != self.cfg.rule_def || !restricted) {
             let work = 64 - (self.stats.nodes - start).leading_zeros();
             self.tt.put(key, result, work);
         }

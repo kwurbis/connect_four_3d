@@ -442,6 +442,7 @@ fn dfpn(a: &Args) {
         d.rule_disc = a.get("rule-disc", 0);
         d.rule_ddepth = a.get("rule-ddepth", 0);
         d.rule_killer = a.flag("rule-killer");
+        d.rule_def = a.flag("rule-def");
         d.rule_min = a.get("rule-min", 0);
         d.rule_ladder = a.flag("rule-ladder");
         d.checkpoint = a.opts.get("checkpoint").cloned();
