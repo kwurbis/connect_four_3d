@@ -2,3 +2,6 @@ target/
 __pycache__/
 ideas/27-game-family/out/
 ideas/28-family-tempo-rules/out/
+
+# editor swap files
+.*.sw[a-p]

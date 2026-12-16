@@ -396,6 +396,12 @@ pub struct Dfpn<'a, T: Table + ?Sized> {
     /// cell first, 2 = lower height first, random column (needs a seed and
     /// noise_pct 0; plain noise_pct 0 breaks all ties at random)
     pub tie_mode: u8,
+    /// idea 51: weight df-pn's own move ordering by line distance, like
+    /// `Config::dist_order` does for the probes (0 = off)
+    pub pn_dist: u32,
+    /// idea 51: initial proof number at attacker nodes = 1 + w * (own plies
+    /// the nearest line still needs - 1), instead of a flat 1 (0 = off)
+    pub pn_init_dist: u32,
     /// optional record of every position settled by a probe or by search:
     /// `x o moves result work` (hex stones, result 1 = attacker wins)
     pub dump: Option<std::io::BufWriter<std::fs::File>>,
@@ -408,7 +414,7 @@ enum Static {
 
 impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     pub fn new(cfg: Config, pn_bytes: usize, dfs_tt: &'a T) -> Self {
-        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, windist_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_killer: false, rule_def: false, rule_stats: [0; 3], xcls: [[0; 3]; 4], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0, noise_pct: 50, tie_mode: 0 }
+        Dfpn { tt: PnTable::new(pn_bytes), cfg, nodes: 0, eps: 0.25, eps_or: -1.0, dfs_from: 65, dfs_tt, dfs_nodes: 0, vcf: [0; 3], zlaw: 0, probe_depth: 0, ptt: None, pat: [0; 4], pat_hits: 0, windist_hits: 0, node_limit: 0, probe: 0, deadline: None, stopped: false, mobility: false, report: 0, last_report: None, root_key: 0, root_children: Vec::new(), root_grand: Vec::new(), live: [(0, 0, 0, 0, 0); 12], alt_work: 0, rank_hist: [0; 16], proof_moves: Vec::new(), hints: std::collections::HashMap::new(), hint_mask: 0, hint_factor: 4, hint_hits: 0, allis: false, gc_above: 0.0, gc_target: 0.65, plain: false, deep_d: 0, root_moves: 0, probe_def8: 8, rule_first: 0, rule_budget8: 8, rule_order: 0, rule_period: 2, rule_min: 0, rule_ladder: false, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_killer: false, rule_def: false, rule_stats: [0; 3], xcls: [[0; 3]; 4], allis_hits: 0, probe_policy: false, dfs_hints: None, dfs_record: None, fuzzy: Vec::new(), hint_dist: 0, checkpoint: None, checkpoint_secs: 1800, last_checkpoint: None, share_out: None, share_in: Vec::new(), share_min_work: 14, share_seen: std::collections::HashMap::new(), shared_in: 0, depth: 0, root_numbers: (1, 1), probes: 0, probe_hits: 0, weak: false, dual: 0, dual_tt: None, dual_stats: [0; 3], probe_levels: 1, probe_min: 0, hist: vec![[0; 3]; 65], rule_hist: vec![[0; 3]; 65], node_hist: vec![0; 65], dump: None, heur: None, seed: 0, noise_pct: 50, tie_mode: 0, pn_dist: 0, pn_init_dist: 0 }
     }
 
     /// Table key of a position: `pkey`, or with `plain` the exact plain key
@@ -507,12 +513,19 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     }
 
     fn order(&self, pos: &Pos, cand: u64, playable: u64) -> Vec<usize> {
+        let hts = if self.pn_dist > 0 { crate::solver::heights(pos.occ()) } else { [0; 16] };
         let mut moves: Vec<(u32, u64, usize)> = Vec::new();
         let mut c = cand;
         while c != 0 {
             let cell = c.trailing_zeros() as usize;
             c &= c - 1;
-            let mut sc = if self.cfg.policy && pos.side() == self.cfg.attacker { crate::solver::policy_key(pos, cell, playable) } else { move_score(pos, cell, playable) };
+            let mut sc = if self.cfg.policy && pos.side() == self.cfg.attacker {
+                crate::solver::policy_key(pos, cell, playable)
+            } else if self.pn_dist > 0 {
+                crate::solver::move_score_dist(pos, cell, playable, &hts, self.pn_dist)
+            } else {
+                move_score(pos, cell, playable)
+            };
             let mut tie = if self.tie_mode == 1 { 63 - cell as u64 } else { cell as u64 };
             if self.seed != 0 {
                 let mut h = pos.stones[0].wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pos.stones[1].wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (cell as u64) << 56 ^ self.seed;
@@ -572,7 +585,19 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
         let playable = pos.playable();
         let forced = pos.threats[opp] & playable;
         let n = if forced != 0 { 1 } else { (playable & !(pos.threats[opp] >> 16)).count_ones().max(1) };
-        if me == self.cfg.attacker { (1, n) } else { (n, 1) }
+        if me == self.cfg.attacker {
+            // a node whose nearest line is still several of the attacker's own
+            // moves away is harder to prove than one with a line next door
+            let p = if self.pn_init_dist > 0 {
+                let d = crate::solver::win_distance(pos, self.cfg.attacker);
+                1 + self.pn_init_dist * (d.min(17).div_ceil(2) - 1)
+            } else {
+                1
+            };
+            (p, n)
+        } else {
+            (n, 1)
+        }
     }
 
     /// Size of the proof stored in the table below a proven `pos`:

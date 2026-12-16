@@ -79,7 +79,8 @@ the move; `P = 0` is exactly `move_score`.
 Alone it is a wash: better on most positions, worse in total, because it
 loses badly on a few (`…7a9d23cb80a8` 2.9×, `…75119c02fd` 1.4×) while
 winning big on others (`…79ab` 0.36×, `…79a9` 0.39×, `…7d0c7095c0` 0.43×).
-Wall time per node is 6–10 % worse.
+Wall time per node is 2–3 % worse (measured sequentially on an idle machine;
+the ordering replaces `move_score`, which already walks the same lines).
 
 **Why it pays anyway.** Its wins are on *different* positions than a second
 seed's: the correlation of log(nodes / nodes at seed 0) between
@@ -119,9 +120,8 @@ heuristic makes an equally good run that differs for a reason.
 * 24 positions of 12 stones, 10⁵–3·10⁸ nodes; the open replies are ~10⁴×
   larger. `P` was picked on the same 24 positions, but `P = 2` and `P = 4`
   behave alike, so the choice is not delicate.
-* The portfolio rows mix two machines: the distance runs are from a 20-thread
-  i9-13900H, the seed references from the container of ideas 45/50. Node
-  counts are machine-independent (verified: with `--dist-order 0` all 24
-  positions reproduce the recorded seed-0 counts exactly), wall times are not.
+* All portfolio rows are measured on one machine (20-thread i9-13900H). Node
+  counts are machine-independent: seeds 0, 1 and 2 each reproduce the
+  container references of idea 45 on all 24 positions exactly.
 * `--dist-order` changes only the probe (depth-first) ordering, not df-pn's
   own ordering at the root. The df-pn ordering is a separate experiment.
