@@ -317,6 +317,12 @@ pub struct NormTT {
     /// (no normalisation). Plain and tempo keys can share one table: equal
     /// keys of the two kinds imply identical positions.
     pub plain_from: u32,
+    /// idea 59: do not store results whose work exponent is below this, i.e.
+    /// positions settled in fewer than `2^min_work` nodes. They are nearly
+    /// free to recompute, and every store costs a write into a cold cache
+    /// line and can evict a valuable entry (idea 58: the table store is 48 %
+    /// of `search_body`). 0 stores everything, as before.
+    pub min_work: u32,
 }
 
 // entry layout: [tag: 128-bits-of-index ... low part] | valid | result | work(6)
@@ -332,7 +338,7 @@ impl NormTT {
         crate::tt::advise_huge_pages(&v[..]);
         let off = if (v.as_ptr() as usize) % 32 == 0 { 0 } else { 1 };
         assert!(bits >= META_BITS, "table too small");
-        NormTT { data: v, off, bits, mode, sym_max: 24, plain_from: 65 }
+        NormTT { data: v, off, bits, mode, sym_max: 24, plain_from: 65, min_work: 0 }
     }
 
     /// Writes the table contents to `path` (atomically: temp file + rename).
@@ -435,6 +441,9 @@ impl Table for NormTT {
     /// TWOBIG replacement.
     #[inline(always)]
     fn put(&self, key: u128, result: bool, work: u32) {
+        if work < self.min_work {
+            return;
+        }
         let (i, t) = self.slot(key);
         let e = t | if result { 0x40 } else { 0 } | work.min(63) as u128;
         let old = self.load(i, 0);

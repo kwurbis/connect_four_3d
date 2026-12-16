@@ -359,6 +359,7 @@ fn dfpn(a: &Args) {
     let plain = a.flag("plain");
     let mode = if plain { KeyMode::Plain } else { KeyMode::Tempo };
     let mut shared_tt = NormTT::new(if keep { a.get::<usize>("tt-mb", 1024) << 20 } else { 1 << 16 }, mode);
+    shared_tt.min_work = a.get("tt-min-work", 0);
     if plain {
         shared_tt.sym_max = 0;
     }
@@ -378,6 +379,7 @@ fn dfpn(a: &Args) {
             &shared_tt
         } else {
             own_tt = NormTT::new(table_bytes(a, "tt", 1024), mode);
+            own_tt.min_work = a.get("tt-min-work", 0);
             if plain {
                 own_tt.sym_max = 0;
             }

@@ -67,6 +67,45 @@ compute-bound workload would get from 6 P-cores plus 8 E-cores. This is why
 the smaller tables of idea 43 matter twice: they cut the per-job memory from
 ~2.6 GB to ~0.7 GB, so sixteen jobs fit in 15 GB at all.
 
+## Attacking the 48 % store directly: it does not work
+
+If a table store is half the search, the obvious move is to store less.
+`--tt-min-work W` makes `NormTT::put` skip results whose work exponent is
+below `W`, i.e. positions settled in fewer than 2^W nodes — nearly free to
+recompute, and each store costs a write into a cold line and can evict
+something valuable. This is the standard depth-preferred replacement idea.
+
+On `…79ac` it looked excellent: **0.81× the time and 0.82× the nodes** at
+W = 4, fewer nodes because the cheap entries stop evicting expensive ones.
+On eight positions it is a clear loss (`store-filter.txt`, W = 4 against
+W = 0, seed 0):
+
+| position | nodes | time |
+|---|---|---|
+| `…7f20e225c157` | 3.10× | 3.06× |
+| `…79a4` | 1.54× | 1.49× |
+| `…75119c02fd` | 1.40× | 1.37× |
+| `…7d0c7095c0` | 1.30× | 1.21× |
+| `…7a9d23cb80a8` | 1.13× | 1.11× |
+| `…79a7` | 1.09× | 1.06× |
+| `…777756c85ceb` | 1.06× | 1.03× |
+| `…79ac` | **0.82×** | **0.81×** |
+| **total** | **1.29×** | **1.26×** |
+
+Seven of eight are worse. The cheap entries are worth storing after all:
+they are re-hit often enough that recomputing them costs more than the store.
+W = 5 and W = 6 are worse still, W = 1 changes nothing (no entry has work 0).
+The flag stays in, default 0, because it costs nothing when off and the one
+position it helps is instructive.
+
+This was very nearly published as a 1.2× win off a single position — the same
+trap as ideas 48 and 51, caught this time before writing it down rather than
+after (idea 52's reading guide).
+
+So the 48 % store is not reducible by filtering. What is left is reducing the
+*number* of lookups per node or the *entry size*, both of which change the
+search rather than tune it.
+
 ## What this says about solving the 8-stone position here
 
 **54.6 M nodes/s aggregate is 1.96·10¹¹ nodes/hour, or 4.7·10¹² nodes/day.**
