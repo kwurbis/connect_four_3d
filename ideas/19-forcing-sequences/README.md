@@ -77,25 +77,33 @@ the other job flags fixed and only the forcing options varied
 (`proof-regime.txt`, `proof-regime.py`), against the job setting
 `--vcf-or 4 --vcf-sib`:
 
-| | runs | nodes: geo | total | better on |
-|---|---|---|---|---|
-| no forcing options at all | 23 | **2.42** | **2.39** | 2 of 23 |
-| `--vcf-or 4 --vcf-sib` (jobs) | 24 | 1.00 | 1.00 | — |
-| `--vcf-or 8 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 |
-| `--vcf-or 12 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 |
+| | runs | nodes: geo | total | better on | ns/node |
+|---|---|---|---|---|---|
+| no forcing options at all | 24 | **2.65** | **7.95** | 2 of 24 | 316 |
+| `--vcf-or 4 --vcf-sib` (jobs) | 24 | 1.00 | 1.00 | — | 441 |
+| `--vcf-or 8 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 | 482 |
+| `--vcf-or 12 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 | 482 |
+| + `--vcf 4` (must-play) | 24 | 0.989 | 0.978 | 18 of 24 | 452 |
+| + `--vcf 8` | 24 | 0.992 | 0.990 | 17 of 24 | 454 |
 
-**The forcing options are worth 2.4× here**, against 1.24× on the endgame
-benchmark — they matter about twice as much in the regime the proof jobs
-actually run in, and they are the largest single factor measured anywhere in
-this repository. (`…79ac` is missing from the first row: without them it had
-not finished after 2·10⁹ nodes, roughly 7× its cost with them, so the true
-ratio is higher than 2.42.) Per position the loss without them runs to 5.7×
-(`…79ab`) and 3.1× (`…7f20e225c157`).
+**The forcing options are worth 2.65× on the median and 7.9× in total**,
+against 1.24× on the endgame benchmark. They matter far more in the regime
+the proof jobs actually run in, and they are by far the largest single factor
+measured anywhere in this repository. Even the per-node cost they add (441 ns
+against 316 ns, +40 %) is repaid several times over.
+
+Their value is itself heavy-tailed, and the tail is the interesting part.
+`…79ac` costs 6.51·10⁹ nodes without them against 3.07·10⁸ with — **21×** —
+which alone sets the 7.9× total; the next largest are 3.1× and 2.2×, and two
+positions are faster without them. `…79ac` is the position where idea 53
+found the corridor ending in a *refuted* X move: the forcing search is what
+lets the solver abandon it quickly, and without it the search flounders
+there. The 21× is the same phenomenon idea 53 measured, seen from the cost
+side.
 
 **Going deeper than 4 does not pay.** Depth 8 improves the median by 17.5 %
 and leaves the total at 1.002 — the familiar split of idea 52 — while costing
-9 % more per node (482 ns against 441 ns), so in wall time it is a small
-loss. The jobs should stay at `--vcf-or 4`.
+9 % more per node (482 against 441 ns), so in wall time it is a small loss.
 
 **Depth 8 is nearly the ceiling.** Depths 8 and 12 give identical node counts
 on 18 of 24 positions and differ by fewer than 300 nodes out of 10⁸ on the
@@ -103,6 +111,11 @@ other six, so forcing sequences longer than 8 plies are essentially never
 found at 12 stones. That matches idea 53's measurement from the other
 direction: the corridor each proof opens with is 3–4 X moves, i.e. 6–8 plies.
 The forcing search and the corridor are the same object seen twice.
+
+**Must-play pruning adds nothing here.** `--vcf 4` on top of the job setting
+saves 2.2 % of nodes and costs 2.5 % per node, so it is a wash — unlike on
+the endgame benchmark, where `--vcf 4` alone gave 0.804. The jobs should
+stay at `--vcf-or 4 --vcf-sib` with no `--vcf`.
 
 ## Measurements under df-pn
 
