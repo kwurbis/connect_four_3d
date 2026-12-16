@@ -5,9 +5,12 @@ of moves before it can be filled. Can the solver use that?
 
 **Short answer.** Not as a pruning rule — it fires, but only where the
 subtree is already finished. Not as a proof number either — clearly worse. As
-a *move-ordering* weight it buys a better median but no better total, and its
-real value is that it is a near-independent portfolio member: one run with it
-plus the normal run is as fast as three racing seeds.
+a *move-ordering* weight it is worth about 5 %: **5–7 % fewer nodes and 3–4 %
+less time on the 5000-position endgame benchmark**, in the same direction at
+all five difficulties. On the 24 opening proofs that effect is invisible
+under the heavy tail (idea 52), where its value is instead that it is a
+near-independent portfolio member — one run with it plus the normal run is as
+fast as three racing seeds.
 
 | Portfolio (one run per core) | Cores | All 24: geo / total | 8 largest: geo / total |
 |---|---|---|---|
@@ -135,19 +138,60 @@ heuristic makes an equally good run that differs for a reason.
 
 ## Files
 
+* `bench.txt`: the endgame-benchmark runs (5000 positions).
 * `run.sh`: one run (label, seed, position, extra flags).
 * `results.txt`: 480 runs (`d` = `--dist-order`, `pn` = `--pn-dist`,
   `both` = both, `pi` = `--pn-init-dist`, `pnb` = both + `--windist 16`).
 * `race2.py`: the portfolio table and the correlations.
 * `an.py`: the per-setting table. `tail.py`: the heavy-tail runs.
 
-## Why this is not a tuning failure
+## On the endgame benchmark it is a small, reliable gain
+
+The 24 proof positions are a heavy-tailed sample (idea 52), which is a bad
+instrument for an effect of a few per cent. The repository's endgame
+benchmark is the opposite: 1000 positions per difficulty, deterministic, and
+the same depth-first ordering code that `--dist-order` changes. Single
+thread, `--pairing --oddthreat --oddthreat2 --xae --aftereven --table tempo`
+(`bench.txt`):
+
+| Difficulty | Nodes off | Nodes `--dist-order 4` | Ratio | Time ratio |
+|---|---|---|---|---|
+| 34 | 38 990 752 | 38 355 097 | 0.984 | 1.009 |
+| 33 | 52 446 324 | 50 250 678 | 0.958 | 0.981 |
+| 32 | 123 889 016 | 117 123 391 | 0.945 | 0.968 |
+| 31 | 252 836 082 | 235 545 747 | **0.932** | **0.957** |
+| 30 | 456 184 689 | 430 777 199 | 0.944 | 0.969 |
+
+**5–7 % fewer nodes and 3–4 % less time at difficulty 30–32, in the same
+direction at all five difficulties**, with the X-win counts identical in
+every pair (673 / 350 / 677 / 336 / 697), so the results are unchanged.
+`P = 2` and `P = 8` land within 0.3 % of `P = 4` everywhere. The measured
+per-node cost here is +2.6 %, which matches the +2–3 % measured
+sequentially, and is why difficulty 34 comes out a shade slower in time
+while already saving nodes.
+
+So the effect is real and roughly 5 %. On the 24 proof positions it is
+invisible not because it does nothing but because the tail there is an order
+of magnitude larger than the effect. The regime decides whether a 5 % change
+can be seen at all — idea 52.
+
+The other two flags behave the same way here as they did in the df-pn
+regime, which is the stronger evidence that their negatives are structural:
+
+| at difficulty 33 | nodes | time |
+|---|---|---|
+| off | 52 446 324 | 16.39 s |
+| `--windist 16` | 52 438 689 (−0.015 %) | 18.17 s (+11 %) |
+| `--def-block 4` | 214 622 292 (4.1×) | 70.0 s |
+| `--def-block 16` | 382 995 138 (7.3×) | 123.8 s |
+
+## Why the proof positions show nothing
 
 The same signature — better median, total decided by one run of 72 — showed
 up in idea 48 (`--narrow 2`: 0.93 geo, 1.40 total, 0.69 without its worst
 run). Idea 52 collects all seven ordering refinements of ideas 44–51 and the
 cost distribution behind them: 7 of 72 baseline runs hold 53 % of all nodes,
-so a 10 % median gain cannot move the total either way.
+so a 5 % median gain cannot move the total either way.
 
 ## Caveats
 

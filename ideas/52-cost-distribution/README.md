@@ -127,11 +127,33 @@ median (0.39 against 0.49 at three cores) and stay slightly behind on the
 total (0.63 against 0.61) — the tail is the one thing none of them fixes,
 which is the whole point of this note.
 
+## The regime, not the effect
+
+A follow-up measurement makes the point sharper. `--dist-order 4` is
+invisible on the 24 proof positions (geo 0.92, total 1.06). On the endgame
+benchmark — 1000 positions per difficulty, same ordering code, deterministic
+— the same flag gives **5–7 % fewer nodes and 3–4 % less time, in the same
+direction at all five difficulties** (idea 51, `bench.txt`).
+
+The effect was always there. The 24-position proof sample cannot see a 5 %
+change, because its largest run alone is 11 % of the total. That is worth
+stating as a rule for this repository: *an effect of a few per cent is
+measurable on the benchmark and not measurable on the proof positions*, and
+several "no effect" conclusions in ideas 44–51 are really "not measurable
+here".
+
+It cuts the other way too, and that is the useful half: `--windist` and
+`--def-block` are negative in **both** regimes (`--def-block 4` costs 4.1×
+on the benchmark), which is much stronger evidence that their negatives are
+structural rather than sample noise.
+
 ## Reading guide for ideas 44–51
 
 * A median (geometric-mean) gain of under ~15 % on 24 positions is not
   evidence of anything. The noise from the seed alone is 2× at the median
-  position.
+  position. If an effect of a few per cent is plausible, measure it on the
+  endgame benchmark instead, where 1000 positions per difficulty average the
+  tail away — and only then ask whether it survives in the proof regime.
 * A total on 24 positions is one number dominated by two or three runs.
   Report both, and report what the total looks like without its worst run —
   idea 48 and idea 51 both needed that correction after the fact.

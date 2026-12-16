@@ -1,0 +1,13 @@
+# endgame benchmark, this machine (i9-13900H, single thread), 1000 positions per difficulty
+# flags: --pairing --oddthreat --oddthreat2 --xae --aftereven --table tempo
+# difficulty, nodes(off), s(off), ns/node(off), nodes(--dist-order 4), s, ns/node
+34 38990752 12.116 310.7 38355097 12.226 318.8
+33 52446324 16.390 312.5 50250678 16.082 320.0
+32 123889016 37.999 306.7 117123391 36.787 314.1
+# --dist-order 2 and 8 are within 0.3 % of 4 at every difficulty
+# --windist 16 at difficulty 33: 52438689 nodes, 18.173 s, 346.6 ns/node
+# --def-block 4  at difficulty 33/32: 214622292 / 361989376 nodes
+# --def-block 16 at difficulty 33/32: 382995138 / 728231774 nodes
+31 252836082 78.337 309.8 235545747 74.987 318.4
+30 456184689 139.892 306.7 430777199 135.610 314.8
+# x_wins identical in every pair (673/350/677/336/697): the results are unchanged
