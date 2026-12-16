@@ -70,6 +70,40 @@ against 3.95× and 1.42× for the rules-and-tempo-table configuration the
 README documented, with identical X-win counts at every difficulty (see the
 table in the top-level README).
 
+## How much it is worth in the proof regime, and how deep to go
+
+The 24 proof positions of ideas 45–53 (12 stones, LDS `dds3`, seed 0), with
+the other job flags fixed and only the forcing options varied
+(`proof-regime.txt`, `proof-regime.py`), against the job setting
+`--vcf-or 4 --vcf-sib`:
+
+| | runs | nodes: geo | total | better on |
+|---|---|---|---|---|
+| no forcing options at all | 23 | **2.42** | **2.39** | 2 of 23 |
+| `--vcf-or 4 --vcf-sib` (jobs) | 24 | 1.00 | 1.00 | — |
+| `--vcf-or 8 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 |
+| `--vcf-or 12 --vcf-sib` | 24 | 0.825 | 1.002 | 19 of 24 |
+
+**The forcing options are worth 2.4× here**, against 1.24× on the endgame
+benchmark — they matter about twice as much in the regime the proof jobs
+actually run in, and they are the largest single factor measured anywhere in
+this repository. (`…79ac` is missing from the first row: without them it had
+not finished after 2·10⁹ nodes, roughly 7× its cost with them, so the true
+ratio is higher than 2.42.) Per position the loss without them runs to 5.7×
+(`…79ab`) and 3.1× (`…7f20e225c157`).
+
+**Going deeper than 4 does not pay.** Depth 8 improves the median by 17.5 %
+and leaves the total at 1.002 — the familiar split of idea 52 — while costing
+9 % more per node (482 ns against 441 ns), so in wall time it is a small
+loss. The jobs should stay at `--vcf-or 4`.
+
+**Depth 8 is nearly the ceiling.** Depths 8 and 12 give identical node counts
+on 18 of 24 positions and differ by fewer than 300 nodes out of 10⁸ on the
+other six, so forcing sequences longer than 8 plies are essentially never
+found at 12 stones. That matches idea 53's measurement from the other
+direction: the corridor each proof opens with is 3–4 X moves, i.e. 6–8 plies.
+The forcing search and the corridor are the same object seen twice.
+
 ## Measurements under df-pn
 
 `bench.sh` (df-pn with probes 1024 and full rules; geometric means of
