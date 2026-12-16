@@ -116,11 +116,23 @@ done
 
 ## 5. What to expect
 
-Proven replies cost 1.8–5.9·10¹¹ nodes each (Intel/AMD, about 2.5·10⁶ nodes
-per second per core: 1–3 core-days), but the costs are heavy-tailed: four
-replies passed 7·10¹¹ nodes without finishing. The checkpoints of those runs
-were lost when the cloud container was replaced, so they start over. On a
-laptop with 4–8 cores, expect weeks to a few months for all ten.
+Proven replies cost 1.8–5.9·10¹¹ nodes each, but the costs are heavy-tailed:
+four replies (`75`–`78`) passed 7·10¹¹ nodes without finishing, and their
+checkpoints were lost when the cloud container was replaced, so they start
+over. The six never attempted (`7a`–`7f`) were not picked for difficulty, so
+the proven range is the best guide for them.
+
+Speed per core: about 2.5·10⁶ nodes/s was measured on a 2.3 GHz cloud Xeon;
+a 2026 desktop core with the BMI2 build (idea 56) does about 6·10⁶, and
+because the search is memory-bound rather than compute-bound (idea 58),
+concurrent jobs scale well — 16 at once on a 20-thread machine deliver about
+8.8× one job, 5.5·10⁷ nodes/s in total.
+
+So on a 20-thread machine with enough RAM for ten concurrent proofs, the
+total of 7·10¹²–2.6·10¹³ nodes is **a few days if no reply is a far
+outlier**. On 4–8 cores, expect weeks. Either way one reply behaving like
+`0fc3484b79a8` did at 12 stones (a factor of 25 000 between the easiest and
+hardest reply there) decides the schedule on its own.
 
 Apple Silicon and other ARM CPUs build and run (portable fallbacks for the
 x86 bit instructions and the lock-free table stores), but their speed has

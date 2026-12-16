@@ -109,23 +109,40 @@ search rather than tune it.
 ## What this says about solving the 8-stone position here
 
 **54.6 M nodes/s aggregate is 1.96·10¹¹ nodes/hour, or 4.7·10¹² nodes/day.**
-The 8-stone position needs the ten open replies at `0fc3484b7`; the six proven
-ones cost 0.5–5.9·10¹¹ nodes each, and `75`–`78` each reached ~1.6·10¹²
-without finishing.
+Single-job speed is 6.2·10⁶ nodes/s, against the 2.5·10⁶ per core that
+`RUNNING.md` quotes from the cloud machine — 2.5× from the BMI2 fix and the
+faster CPU together.
 
-| per open reply | total | wall time on this machine |
+What the 8-stone position needs is the ten open replies at `0fc3484b7`. The
+recorded costs:
+
+| | nodes |
+|---|---|
+| the six proven replies | 0.5, 1.8, 2.7, 3.0, 4.3, 5.9 ·10¹¹ (median ~2.8·10¹¹) |
+| `75`–`78`, stalled | each passed **7·10¹¹** without finishing |
+| `7a`–`7f` | never attempted |
+
+The four stalled ones are therefore at least 1.2× the hardest proven reply,
+with no known ceiling. The six untried ones were not selected for difficulty,
+so the proven distribution is the best guide for them.
+
+| | estimate | at 4.7·10¹² nodes/day |
 |---|---|---|
-| 5·10¹² | 5·10¹³ | **~11 days** |
-| 2·10¹³ | 2·10¹⁴ | ~6 weeks |
-| 10¹⁴ | 10¹⁵ | ~7 months |
+| six untried at ~3·10¹¹ each | ~2·10¹² | half a day |
+| four stalled at 1.2–6·10¹² each | 5–24·10¹² | 1–5 days |
+| **total** | **7·10¹²–2.6·10¹³** | **1.5–5.5 days** |
 
-Against the estimate made before this session's fixes (~2·10¹² nodes/day,
-"3 weeks to 1.5 years"), the combination of idea 56 (2×), the discrepancy
-search now actually enabled in `job.sh` (~1.6×) and idea 43's tables (1.11×
-plus the concurrency they unlock) moves the first row from "about a month" to
-**under two weeks**. The heavy tail is unchanged and still decides it: one
-reply behaving like `…79ac` without forcing sequences (21×, idea 19) would
-dominate the whole run.
+**The tail is the whole risk, and it is not small.** At 12 stones the same
+position's replies spanned 1.4·10⁶ to 3.5·10¹⁰ — a factor of 25 000 — and
+`…a8` only fell to a dedicated run on one X move after ~1.5·10¹¹ wasted on
+whole-position attempts. One of the ten behaving that way turns days into
+months. The estimate above is what it costs if none of them does.
+
+*Correction.* Earlier notes in this session put the stalled replies at
+~1.6·10¹² each and the total at 5·10¹³, giving "about eleven days". That
+figure came from a session summary, not from the repository; `RUNNING.md`
+records 7·10¹¹. The corrected lower bound is days rather than weeks, and the
+upper end is still open.
 
 ## Files
 
