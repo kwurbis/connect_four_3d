@@ -78,9 +78,54 @@ log(nodes / baseline nodes) across the 24 positions:
 
 A member that *reasons differently* is less correlated with the first than a
 second seed is, and buys more. Randomization produces a member that is both
-worse on its own (seeds 1–2 are 1.4–1.9× slower than seed 0) and more
+worse on its own (seeds 1-2 are 1.4-1.9x slower than seed 0) and more
 correlated. Three seeds on three cores (0.49 / 0.61) are matched by seed 0
 plus one distance run on two cores (0.50 / 0.64).
+
+### A third kind of member: the discrepancy depth
+
+`--rule-ddepth D` (idea 45) allows the restricted attempt to deviate only
+within the first D X moves. Sweeping D = 2..6 over the 24 positions at seed 0
+(`ddepth-sweep.txt`, `ddepth.py`) gives the same median/total split again
+(relative to D = 3, the setting the jobs use):
+
+| D | geo | total | fastest on |
+|---|---|---|---|
+| 2 | 1.13 | 1.80 | 10 of 24 |
+| 3 | 1.00 | 1.00 | 7 |
+| 4 | 0.88 | 1.17 | 4 |
+| 5 | 0.84 | 1.21 | 2 |
+| 6 | 0.97 | 1.20 | 1 |
+
+Half the positions do not care at all (every D within 10 %), and a few care
+enormously: `…7a9ea0ae` is **130x** slower at D = 3 than at D = 4,
+`…7a9e7494` is 56x slower at D = 6 than at D = 2. An oracle picking D per
+position would give **0.68 geo / 0.91 total** — but nothing predicts it (see
+idea 53 for a hypothesis that failed), so that headroom is only reachable by
+racing.
+
+Racing it works, and the correlations say why (`race.py`):
+
+| Member added to the seed-0 run | Correlation with a second seed | 2 cores: geo / total |
+|---|---|---|
+| another seed | +0.52 | 0.57 / 0.69 |
+| `--dist-order 4` (idea 51) | +0.13 | 0.50 / 0.64 |
+| `--rule-ddepth 5` | +0.13 | **0.45** / 0.71 |
+| `--rule-ddepth 4` | +0.09 | 0.46 / 0.71 |
+| `--rule-ddepth 2` | −0.09 | — |
+
+| Portfolio | Cores | geo | total |
+|---|---|---|---|
+| seeds 0, 1, 2 | 3 | 0.49 | **0.61** |
+| ddepth 5 + `--dist-order 4` | 3 | **0.39** | 0.63 |
+| ddepth 4, 5 + `--dist-order 4` | 4 | 0.385 | 0.63 |
+| all of ddepth 2–6 | 5 | 0.41 | 0.67 |
+
+Every *structural* member sits at |correlation| ≤ 0.13 against a seed, while
+two seeds sit at +0.52 with each other. Structural members win clearly on the
+median (0.39 against 0.49 at three cores) and stay slightly behind on the
+total (0.63 against 0.61) — the tail is the one thing none of them fixes,
+which is the whole point of this note.
 
 ## Reading guide for ideas 44–51
 
@@ -108,6 +153,8 @@ that touches it.
 
 * `dist.py`: the distribution and tail statistics (reads
   `ideas/51-win-distance/results.txt`).
+* `ddepth-sweep.txt`, `ddepth.py`: the D = 2..6 sweep and the per-position
+  oracle. `race.py`: the portfolio and correlation tables.
 * Raw runs: `ideas/45-limited-discrepancy/results.txt`,
   `ideas/48-proof-size/real-solver-narrow.txt`,
   `ideas/49-move-classes/real-solver-interleave.txt`,

@@ -97,6 +97,21 @@ them cannot save work — it only costs the extra scoring and disturbs the
 table. The ordering matters only at the few AND nodes that refute, and those
 are a small part of the tree. `--def-block` is off by default.
 
+## A prediction that failed
+
+If the corridor is what the discrepancy bound protects, then each position
+should be fastest at `--rule-ddepth` equal to *its own* corridor length — a
+3-move corridor wants D = 3, a 4-move corridor wants D = 4. It does not:
+**6 of 24 positions match, against 4.8 expected by chance**, and setting
+D per position from the measured corridor length (geo 0.98, total 1.07) is
+no better than the fixed D = 3. The sweep is in
+`ideas/52-cost-distribution/ddepth-sweep.txt`.
+
+So the corridor explains why reordering *within* a node is a no-op, but it
+does not explain how far the search should be allowed to leave the corridor.
+An oracle over D is worth 0.68 geo, and this was the obvious candidate
+predictor for it.
+
 ## What this says to try next
 
 The corridor is chosen by "play a threat", and ideas 48 and 49 already showed
