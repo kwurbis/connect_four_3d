@@ -229,11 +229,16 @@ pub struct Config {
     /// worth to the attacker, so that a reply which blocks the attacker's
     /// cheapest line is tried early (0 = off)
     pub def_block: u32,
+    /// idea 56: apply the costly ordering terms (`dist_order`, `narrow`)
+    /// only in the first this many plies below the root, where the order
+    /// still matters; deeper nodes keep the plain `move_score`
+    /// (`u32::MAX` = everywhere)
+    pub order_plies: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0, windist: 0, dist_order: 0, def_block: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0, windist: 0, dist_order: 0, def_block: 0, order_plies: u32::MAX }
     }
 }
 
@@ -293,6 +298,8 @@ pub struct Solver<'a, T: Table + ?Sized> {
     pub shared: Option<&'a Shared>,
     /// ABDADA deferral is applied to nodes with fewer stones than this.
     pub busy_moves: u32,
+    /// stones at the root of the current `solve` (for `Config::order_plies`)
+    pub root_moves: u32,
     /// Node count at which the innermost probing window aborts.
     local_limit: u64,
     local_abort: bool,
@@ -1529,7 +1536,7 @@ fn zip_general(pos: &Pos, attacker: usize, occ: u64, odd: u64, even: u64, guard:
 
 impl<'a, T: Table + ?Sized> Solver<'a, T> {
     pub fn new(tt: &'a T, cfg: Config) -> Self {
-        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false, zst: crate::zstatic::Static::new(), last_def: 255, disc_left: 0 }
+        Solver { tt, cfg, stats: Stats::default(), deadline: None, aborted: false, shared: None, busy_moves: 0, root_moves: 0, local_limit: u64::MAX, local_abort: false, samples: Vec::new(), sample_moves: 0, killer: [255; 64], hints: None, record: None, pending_key: None, last_seq: Seq::default(), ptt: None, expl: 0, unknown: false, zst: crate::zstatic::Static::new(), last_def: 255, disc_left: 0 }
     }
 
     /// Does `cfg.attacker` win `pos` with best play? `None` if aborted.
@@ -1540,6 +1547,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             return Some(last == self.cfg.attacker);
         }
         self.unknown = false;
+        self.root_moves = pos.moves;
         self.disc_left = self.cfg.rule_disc;
         let r = self.search(pos);
         if self.aborted || std::mem::take(&mut self.unknown) { None } else { Some(r) }
@@ -1846,7 +1854,8 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let start = self.stats.nodes;
 
         // move ordering
-        let hts = if self.cfg.dist_order > 0 || self.cfg.def_block > 0 { heights(pos.occ()) } else { [0; 16] };
+        let rich = pos.moves < self.root_moves.saturating_add(self.cfg.order_plies);
+        let hts = if rich && (self.cfg.dist_order > 0 || self.cfg.def_block > 0) { heights(pos.occ()) } else { [0; 16] };
         let mut moves = [(0u32, 0u8); 16];
         let mut n = 0;
         let mut c = cand;
@@ -1857,12 +1866,12 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                 policy_key(pos, cell, playable)
             } else if self.cfg.parity_order {
                 move_score_parity(pos, cell, playable)
-            } else if self.cfg.dist_order > 0 {
+            } else if self.cfg.dist_order > 0 && rich {
                 move_score_dist(pos, cell, playable, &hts, self.cfg.dist_order)
             } else {
                 move_score(pos, cell, playable)
             };
-            if self.cfg.def_block > 0 && me != a {
+            if self.cfg.def_block > 0 && rich && me != a {
                 s += cell_value(pos, cell, playable, &hts, self.cfg.dist_order, a) * self.cfg.def_block / 16;
             }
             if self.cfg.zlaw_order > 0 && pos.moves >= self.cfg.zlaw_min {
@@ -1870,7 +1879,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
                     s += self.cfg.zlaw_order;
                 }
             }
-            if self.cfg.narrow > 0 && me == a {
+            if self.cfg.narrow > 0 && rich && me == a {
                 s += self.cfg.narrow * (16 - defender_replies(&pos.play(cell), a));
             }
             // insertion sort, best first

@@ -138,7 +138,11 @@ heuristic makes an equally good run that differs for a reason.
 
 ## Files
 
-* `bench.txt`: the endgame-benchmark runs (5000 positions).
+* `bench.txt`: the first endgame-benchmark runs (5000 positions).
+* `bench-sweep.txt`: the difficulty-33 sweep over `--narrow`, `--dist-order`,
+  their combinations and the `--order-plies` gate.
+* `bench-full.txt`: the full-range comparison of
+  `--dist-order 4 --narrow 4`.
 * `run.sh`: one run (label, seed, position, extra flags).
 * `results.txt`: 480 runs (`d` = `--dist-order`, `pn` = `--pn-dist`,
   `both` = both, `pi` = `--pn-init-dist`, `pnb` = both + `--windist 16`).
@@ -184,6 +188,67 @@ regime, which is the stronger evidence that their negatives are structural:
 | `--windist 16` | 52 438 689 (−0.015 %) | 18.17 s (+11 %) |
 | `--def-block 4` | 214 622 292 (4.1×) | 70.0 s |
 | `--def-block 16` | 382 995 138 (7.3×) | 123.8 s |
+
+## Combined with `--narrow`: 7 % fewer nodes on the benchmark
+
+The benchmark instrument also changes the verdict on idea 48's `--narrow W`
+(prefer the attacker move that leaves O the fewest replies), which the proof
+positions called unreliable (0.93 geo but 1.40 total, spoiled by one run).
+At difficulty 33, against 52 446 324 nodes with everything off
+(`bench-sweep.txt`):
+
+| Flag | Nodes | Ratio |
+|---|---|---|
+| `--narrow 1` | 51 171 064 | 0.976 |
+| `--narrow 2` | 50 631 194 | 0.965 |
+| `--narrow 4` | 49 733 986 | 0.948 |
+| `--narrow 10` | 51 184 301 | 0.976 |
+| `--dist-order 4` | 50 250 678 | 0.958 |
+| **`--dist-order 4 --narrow 4`** | **48 819 277** | **0.931** |
+| `--parity` | 52 492 066 | 1.001 |
+| `--killer` | 67 559 638 | 1.288 |
+| `--interleave 1` | 666 932 908 | 12.7× |
+
+The two combine almost multiplicatively (0.958 × 0.948 = 0.908 predicted,
+0.931 measured), so they are largely independent effects. The combination
+plateaus: every pair with `dist-order` in 2–8 and `narrow` in 2–8 lands
+between 0.931 and 0.937, so the parameters are not tuned to the sample.
+
+Over the whole range, 1000 positions per difficulty (`bench-full.txt`):
+
+| Difficulty | Nodes off | Nodes `-dist-order 4 --narrow 4` | Ratio | Time ratio | X wins |
+|---|---|---|---|---|---|
+| 34 | 38 990 752 | 37 516 605 | 0.962 | 1.016 | 673 = 673 |
+| 33 | 52 446 324 | 48 819 277 | 0.931 | 0.988 | 350 = 350 |
+| 32 | 123 889 016 | 111 772 019 | **0.902** | **0.956** | 677 = 677 |
+| 31 | 252 836 082 | 232 573 696 | 0.920 | 0.978 | 336 = 336 |
+| 30 | 456 184 689 | 426 037 659 | 0.934 | 0.991 | 697 = 697 |
+| **all** | **924 346 863** | **856 719 256** | **0.927** | **0.983** | identical |
+
+**7.3 % fewer nodes, 1.7 % less time**, results identical at every
+difficulty. The gap between the two ratios is the cost of the ordering
+itself: about 5 % more per node, which eats most of the gain. In time the
+combination is therefore worth having at difficulty 30–32 (up to −4.4 %) and
+not at 34.
+
+### The cost cannot be gated away
+
+`--order-plies K` applies the two costly terms only in the first K plies
+below the root and leaves deeper nodes on the plain `move_score`. It
+recovers the per-node cost and loses the gain with it:
+
+| | Nodes | ns/node |
+|---|---|---|
+| no gate | 0.931 | 348 |
+| `--order-plies 10` | 0.974 | 330 |
+| `--order-plies 6` | 0.985 | 328 |
+| `--order-plies 4` | 0.996 | 329 |
+| off | 1.000 | 328 |
+
+So the improvement does not come from better decisions near the root, where
+ordering is usually assumed to matter. It accumulates at depth, which is also
+why it survives averaging over 1000 positions and why it cannot be bought
+cheaply.
 
 ## Why the proof positions show nothing
 

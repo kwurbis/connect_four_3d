@@ -147,6 +147,14 @@ the plain run (without it: total 0.69x, 79a family 0.56x). The tie-break
 helps most runs below `0fc3484b79a` but adds a heavy tail. Combined with
 LDS it adds nothing (idea 45, round 6).
 
+**Re-measured on the endgame benchmark (idea 51).** The verdict above comes
+from 24 proof positions, which cannot resolve an effect of a few per cent
+(idea 52). On 1000 benchmark positions per difficulty `--narrow 4` gives
+0.948 of the nodes at difficulty 33, and together with idea 51's
+`--dist-order 4` it gives 0.931 — the two are nearly independent. So a weak
+narrow term *is* a real improvement; it was the instrument, not the idea,
+that said otherwise. Strong narrow ordering (W = 200, 1000) remains bad.
+
 Strong narrow ordering puts forcing moves first, and most of them do not
 win: the search pays more for refuting them than it saves on smaller
 proofs. The plain search of `proofsize.rs` (`#S` lines, few roots) shows

@@ -45,7 +45,9 @@ the option off:
 | `--interleave 1` (quiet before forcing) | 49 | 1.89 | 2.44 | uniformly worse |
 | `--pn-init-dist 1` (distance as proof number) | 51 | 1.45 | 2.06 | uniformly worse |
 
-**Seven refinements, no reliable total gain.** Four of them improve the
+**Seven refinements, no reliable total gain *in this sample*.** Two of them
+(`--narrow`, `--dist-order`) turned out to be real ~5 % gains when measured
+on the benchmark instead — see "The regime, not the effect" below. Four of them improve the
 median by 7–9 %; in every one of those four the total is decided by a single
 run of 72, and removing that run brings the total to 0.97–1.04 — i.e. to
 nothing. The two that are uniformly worse are uniformly worse for a reason
@@ -134,6 +136,12 @@ invisible on the 24 proof positions (geo 0.92, total 1.06). On the endgame
 benchmark — 1000 positions per difficulty, same ordering code, deterministic
 — the same flag gives **5–7 % fewer nodes and 3–4 % less time, in the same
 direction at all five difficulties** (idea 51, `bench.txt`).
+
+The same happened to idea 48's `--narrow W`, called unreliable on the proof
+positions (0.93 geo, 1.40 total): on the benchmark `--narrow 4` gives 0.948,
+and combined with `--dist-order 4` the two give **0.927 of the nodes over
+5000 positions**, with identical results. Two of the seven "neutral"
+refinements were real gains that this sample could not resolve.
 
 The effect was always there. The 24-position proof sample cannot see a 5 %
 change, because its largest run alone is 11 % of the total. That is worth
