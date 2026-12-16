@@ -34,7 +34,43 @@ depth-first search (`src/solver.rs`).
   without them. At 44+ stones also against a plain search without any
   rules. No mismatch.
 
-## Measurements
+## On the endgame benchmark (December 16)
+
+The measurements below are all under df-pn with probes. The options were
+never measured on the endgame benchmark, which is what the README compares
+against Romen's solver — so the headline table understated the solver by
+leaving them out. At difficulty 33 (1000 positions), against 52 446 324
+nodes and 17.25 s with all rules and the tempo table
+(`bench-config.txt`):
+
+| added flag | nodes | ratio | time ratio |
+|---|---|---|---|
+| `--vcf-or 4` | 42 199 807 | 0.805 | 0.866 |
+| `--vcf 4` (null move) | 42 183 845 | 0.804 | 0.906 |
+| `--vcf-or 4 --vcf-sib` | 41 112 360 | 0.784 | 0.858 |
+| `--vcf-or 4 --vcf-sib --twothreats` | 40 272 213 | 0.768 | 0.817 |
+| the same plus `--dist-order 4 --narrow 4` | 38 453 283 | **0.733** | 0.818 |
+| `--vcf-sib` alone | 52 446 324 | 1.000 | — |
+| `--twothreats` alone | 51 320 312 | 0.979 | — |
+| `--claimeven` alone | 52 446 324 | 1.000 | — |
+| `--etc 64` | 40 410 147 | 0.771 | 1.81 (773 ns/node) |
+
+`--vcf-or` is the single largest ordering-or-pruning gain measured anywhere
+in this repository: **20 % fewer nodes and 13 % less time on its own**.
+`--vcf-sib` does nothing by itself (it needs a forcing refutation to replay,
+which only `--vcf-or` produces) and adds 2 % on top of it. `--vcf-or` in
+2–8 is flat, so the depth is not tuned to the sample. `--etc 64` saves as
+many nodes as the forcing options but costs 2.4× per node, so it loses in
+time.
+
+Over the whole difficulty range the configuration
+`--vcf-or 4 --vcf-sib --twothreats --dist-order 4 --narrow 4` gives
+**5.31× fewer nodes and 1.63× less time than Romen's configuration**,
+against 3.95× and 1.42× for the rules-and-tempo-table configuration the
+README documented, with identical X-win counts at every difficulty (see the
+table in the top-level README).
+
+## Measurements under df-pn
 
 `bench.sh` (df-pn with probes 1024 and full rules; geometric means of
 the speedup; the four proof jobs were running alongside, so times carry
