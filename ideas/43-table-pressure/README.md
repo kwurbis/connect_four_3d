@@ -61,3 +61,44 @@ buys nothing, however many nodes the whole proof has.
   jobs' 1.5 GB df-pn table is too small is not settled by these small
   problems; it could be checked on the 32-core PC by giving one job 4–8x
   more df-pn table and comparing progress with a twin job.
+
+## December 16: the job tables are too big, and that costs time as well as RAM
+
+The measurements above were about how *small* the tables can get before the
+search suffers. The opposite question was never asked: the proof jobs run
+`--pn-mb 1536 --tt-mb 768`, and that turns out to be worse than a much smaller
+setting on both counts (`job-table-sizes.txt`, BMI2 build, six positions of
+6·10⁷–3·10⁸ nodes, seed 0, four runs in parallel):
+
+| | nodes | time | better on |
+|---|---|---|---|
+| `--pn-mb 1536 --tt-mb 768` (jobs) | 846.9 M | 168.9 s | — |
+| `--pn-mb 512 --tt-mb 64` | 820.8 M (0.97×) | **149.6 s (0.885×)** | 4 of 6 |
+
+The node count is essentially unchanged, so the **11.5 % is cache and TLB
+behaviour**: a smaller working set means fewer misses per node. A single-run
+sweep on `…79ac` isolates it — the probe table is what matters, and 768 MB is
+far past the point of diminishing returns:
+
+| pn / tt (MB) | time | nodes |
+|---|---|---|
+| 1536 / 768 | 55.30 s | 301.6 M |
+| 1536 / 64 | **45.02 s** | 274.4 M |
+| 512 / 64 | **44.85 s** | 274.4 M |
+| 256 / 32 | 48.88 s | 303.8 M |
+| 128 / 16 | 64.42 s | 416.1 M |
+
+Going from 768 MB to 64 MB of probe table is worth 19 % of the time *and* 9 %
+of the nodes; shrinking the df-pn table from 1536 to 512 MB costs nothing.
+Below that (256/32) it turns and 128/16 is clearly bad, so 512/64 sits at the
+bottom of the curve rather than on a cliff edge.
+
+**The practical consequence is RAM, not speed.** RSS after 25 s on `…79ac`
+was 0.80 GB against 0.32 GB, both still growing toward the configured size.
+`RUNNING.md` budgeted 2.6 GB per proof and told the reader to run
+`min(cores − 1, (RAM − 1 GB) / 2.6 GB)` jobs; at 512/64 the budget is about
+0.7 GB, so on a 16 GB machine the core count becomes the binding constraint
+instead of memory. On the 20-thread / 15 GB machine used here that is the
+difference between ~5 concurrent proofs and all ten open replies at once,
+with cores left for root-split members.
+

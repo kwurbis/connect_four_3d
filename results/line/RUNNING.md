@@ -63,16 +63,22 @@ RUSTFLAGS="-C target-cpu=native -C target-feature=-bmi2" cargo build --release
 
 ## 2. Choose the number of parallel proofs
 
-One proof needs about 2.6 GB of RAM with the table sizes below. Use
-`min(physical cores − 1, (RAM available to Linux − 1 GB) / 2.6 GB)`: a 16 GB laptop runs 4,
-a 32 GB laptop with 8 cores runs 7–8.
+One proof needs about 0.7 GB of RAM with the table sizes below, so the core
+count is usually the limit: use `min(physical cores − 1, (RAM available to
+Linux − 1 GB) / 0.7 GB)`. A 16 GB laptop with 8 cores runs 7, a 20-thread
+machine runs all ten open replies at once.
+
+(The tables were 1536/768 MB until December 16, i.e. about 2.6 GB per proof.
+Idea 43 measured that the smaller tables below are also **11 % faster** — a
+smaller working set means fewer cache and TLB misses per node — so this is
+not a memory-for-speed trade.)
 
 ## 3. Start
 
 ```sh
 mkdir -p ~/c43d-ckpt
 echo 4 > ~/c43d-ckpt/slots      # the number from step 2; can be changed any time
-O="--pn-mb 1536 --tt-mb 768 --eps 2.0 --mobility --vcf-or 4 --vcf-sib"   # job.sh adds the rules and the discrepancy search
+O="--pn-mb 512 --tt-mb 64 --eps 2.0 --mobility --vcf-or 4 --vcf-sib"   # job.sh adds the rules and the discrepancy search
 for r in 5 6 7 8 a b c d e f; do echo "r$r 0fc3484b7$r $O" >> ~/c43d-ckpt/queue.txt; done
 results/line/resume.sh          # starts the scheduler (runs the queue) and the watcher (commits results)
 ```

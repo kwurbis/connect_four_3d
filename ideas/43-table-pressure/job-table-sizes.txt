@@ -1,0 +1,18 @@
+0fc3484b79a7 small 167235981 28.88
+0fc3484b79a7 job 160257948 30.24
+0fc3484b79ac small 274419791 49.42
+0fc3484b75119c02fd small 138606723 25.64
+0fc3484b79ac job 301552406 58.99
+0fc3484b75119c02fd job 152357917 30.81
+0fc3484b7f20e225c157 job 61867588 12.31
+0fc3484b7f20e225c157 small 74135516 13.37
+0fc3484b7a9d23cb80a8 job 70647052 15.40
+0fc3484b79a4 job 100247234 21.19
+0fc3484b79a4 small 106620189 20.56
+0fc3484b7a9d23cb80a8 small 59722065 11.71
+# position label nodes seconds;  job = --pn-mb 1536 --tt-mb 768, small = --pn-mb 512 --tt-mb 64
+# four runs in parallel, so times share the same load. Single-run sweep on 0fc3484b79ac:
+#   pn 1536 tt 768: 55.30s 301552406    pn 1536 tt 64: 45.02s 274413448
+#   pn  512 tt  64: 44.85s 274419791    pn  256 tt 32: 48.88s 303767590
+#   pn  128 tt  16: 64.42s 416064059
+# RSS after 25 s on 0fc3484b79ac: 0.80 GB (job) vs 0.32 GB (small)

@@ -1,0 +1,9 @@
+# PGO, rustc 1.95.0 / LLVM 21.1.8, positions not in the training set, 3 repeats
+0fc3484b777756c85ceb  base 2.84 2.80 2.70 s   pgo 2.98 2.90 2.89 s   nodes 17082333 both
+0fc3484b79a9          base 1.72 1.68 1.69 s   pgo 1.86 1.88 2.14 s   nodes 10797708 both
+bench d32             base 18.123 17.701 s    pgo 19.535 20.124 s    nodes 95917445 both
+                      base 186.2 ns/node      pgo 200.1 ns/node
+
+# perf profile after the BMI2 fix (job config, 0fc3484b777756c85ceb)
+60.57% search_body / 9.92% find_forcing / 6.21% move_score / 5.70% lines_within
+3.31% key_sym / 2.45% odd_threat2_wins / 1.94% pairing_ae_refutes / 1.79% zip_feasible
