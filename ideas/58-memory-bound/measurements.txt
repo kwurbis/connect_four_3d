@@ -1,0 +1,25 @@
+# perf annotate, search_body, job config on 0fc3484b777756c85ceb (share within the function)
+48.40  mov    %r9,(%r10)              store into the table
+20.76  mov    (%r8,%r10,1),%r12       load from the table
+17.79  mov    (%r8,%r10,1),%r12       (same instruction, second sample bucket)
+ 8.64  cmp    $0x4,%esi
+ 7.50  vpsrlvq %ymm13,%ymm3,%ymm4     AVX2 line kernel
+ 7.40  mulx   %r9,%rdx,%rdi           table hash
+ 4.13  prefetcht0 (%rdx,%rax,1)
+ 2.22  prefetcht0 (%rdx,%rax,1)
+
+# by source line, whole run
+29.52 sse2.rs:1384 (in search_body)   12.66 sse2.rs:1320 (in search_body)
+ 5.28 bmi2.rs:69 (lines_within)       5.09 solver.rs:980 (aftereven_refuted)
+
+# knobs (seconds, identical node counts)
+position              default  no-prefetch  PN_POLICY=1
+0fc3484b777756c85ceb  2.60     2.65         2.59
+0fc3484b79a3          1.85     1.87         1.87
+
+# parallel scaling, 40 M nodes per job, pn 512 / tt 64
+jobs wall_s  aggregate_Mnps  per_job_Mnps
+1    6.44    6.21            6.21
+5    7.14   28.02            5.60
+10   9.79   40.86            4.09
+16  11.73   54.57            3.41
