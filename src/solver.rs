@@ -225,11 +225,15 @@ pub struct Config {
     /// idea 51: weight each line in the move score by how many plies it is
     /// still from completion (0 = plain `move_score`)
     pub dist_order: u32,
+    /// idea 53: at defender nodes add this many 16ths of what the cell is
+    /// worth to the attacker, so that a reply which blocks the attacker's
+    /// cheapest line is tried early (0 = off)
+    pub def_block: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0, windist: 0, dist_order: 0 }
+        Config { attacker: 0, claimeven: false, pairing: false, oddthreat: false, parity_order: false, pairing2: 0, aftereven: false, es: false, maker_breaker: false, oddthreat2: false, xae: false, pass_prune: false, twothreats: false, probe_moves: 0, probe_budget: 4096, allis_max_moves: 0, etc_max_moves: 0, rules_max_moves: 64, rules_min_moves: 0, policy: false, defender_limit: 0, prefetch: false, killer: false, node_limit: 0, tt_max_moves: 64, vcf: 0, vcf_min: 0, vcf_or: 0, vcf_sib: false, pat_leaves: false, pat_rules_all: false, pat_max: 64, depth_limit: 0, zlaw_order: 0, zlaw_min: 0, pairs_o: false, allis_o_max: 0, late_allis: 0, static_min: 0, static_budget: 2000, static_strict: true, rule_half: 0, rule_disc: 0, rule_ddepth: 0, rule_dfrom: 0, rule_gap: u32::MAX, rule_def: false, rule_root: 0, rule_period: 2, rule_min: 0, narrow: 0, interleave: 0, windist: 0, dist_order: 0, def_block: 0 }
     }
 }
 
@@ -1842,7 +1846,7 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
         let start = self.stats.nodes;
 
         // move ordering
-        let hts = if self.cfg.dist_order > 0 { heights(pos.occ()) } else { [0; 16] };
+        let hts = if self.cfg.dist_order > 0 || self.cfg.def_block > 0 { heights(pos.occ()) } else { [0; 16] };
         let mut moves = [(0u32, 0u8); 16];
         let mut n = 0;
         let mut c = cand;
@@ -1858,6 +1862,9 @@ impl<'a, T: Table + ?Sized> Solver<'a, T> {
             } else {
                 move_score(pos, cell, playable)
             };
+            if self.cfg.def_block > 0 && me != a {
+                s += cell_value(pos, cell, playable, &hts, self.cfg.dist_order, a) * self.cfg.def_block / 16;
+            }
             if self.cfg.zlaw_order > 0 && pos.moves >= self.cfg.zlaw_min {
                 if crate::zlaw::predict_x_wins(&pos.play(cell)) == Some(me == 0) {
                     s += self.cfg.zlaw_order;
@@ -2809,10 +2816,22 @@ pub fn win_distance(pos: &Pos, a: usize) -> u32 {
 /// `move_score`. Gravity makes `d` large for lines whose support is still
 /// missing, which the plain score cannot see.
 pub fn move_score_dist(pos: &Pos, cell: usize, playable: u64, h: &[u32; 16], p: u32) -> u32 {
+    cell_value(pos, cell, playable, h, p, pos.side())
+}
+
+/// Idea 53: what `cell` is worth *to `side`*, whoever is to move: the lines
+/// through it that hold no stone of the other player, weighted as in
+/// `move_score` and scaled by `256 / (16 + p * d)` with `d` the line's
+/// distance (idea 51) after the cell is taken. With `side == pos.side()` and
+/// `p == 0` this is exactly `move_score`.
+///
+/// For a *defender* move the interesting value is the attacker's: the plain
+/// `move_score` ranks the defender's replies by how well they build the
+/// defender's own lines and has no blocking term at all.
+pub fn cell_value(pos: &Pos, cell: usize, playable: u64, h: &[u32; 16], p: u32, side: usize) -> u32 {
     let g = geo();
-    let me = pos.side();
-    let own = pos.stones[me];
-    let opp = pos.stones[me ^ 1];
+    let own = pos.stones[side];
+    let opp = pos.stones[side ^ 1];
     let after = (playable & !bit(cell)) | (bit(cell) << 16);
     let mut hc = *h;
     hc[cell & 15] += 1;
@@ -2829,10 +2848,13 @@ pub fn move_score_dist(pos: &Pos, cell: usize, playable: u64, h: &[u32; 16], p: 
                 if rest & after != 0 { 1000 } else { 100 }
             }
         };
-        // after the move it is the opponent's turn, so the mover's own plies
-        // are the even ones
-        let d = line_distance(l, own | bit(cell), &hc, false);
-        score += base * 256 / (16 + p * d);
+        if p == 0 {
+            score += base * 16;
+        } else {
+            // the cell counts as `side`'s, and after it the other player moves
+            let d = line_distance(l, own | bit(cell), &hc, false);
+            score += base * 256 / (16 + p * d);
+        }
     }
     score
 }

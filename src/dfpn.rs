@@ -513,7 +513,7 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
     }
 
     fn order(&self, pos: &Pos, cand: u64, playable: u64) -> Vec<usize> {
-        let hts = if self.pn_dist > 0 { crate::solver::heights(pos.occ()) } else { [0; 16] };
+        let hts = if self.pn_dist > 0 || self.cfg.def_block > 0 { crate::solver::heights(pos.occ()) } else { [0; 16] };
         let mut moves: Vec<(u32, u64, usize)> = Vec::new();
         let mut c = cand;
         while c != 0 {
@@ -539,6 +539,9 @@ impl<'a, T: Table + ?Sized> Dfpn<'a, T> {
                 if p == 0 {
                     tie = if self.tie_mode == 2 { (cell as u64 / 16) << 48 | h >> 16 } else { h >> 10 };
                 }
+            }
+            if self.cfg.def_block > 0 && pos.side() != self.cfg.attacker {
+                sc += crate::solver::cell_value(pos, cell, playable, &hts, self.pn_dist, self.cfg.attacker) * self.cfg.def_block / 16;
             }
             moves.push((sc, tie, cell));
         }
