@@ -58,7 +58,10 @@ cost 0.63x of the plain total.
   stability: the variance comes from df-pn above the probes.
 * Not yet tested on the 10-stone proof jobs of idea 11.
 
-Recommended for new jobs: `--rule-first 8 --rule-disc 2`.
+Recommended for new jobs: `--rule-first 8 --rule-disc 2`, and after round 6
+also `--rule-ddepth 3`. **Enabled in `results/line/job.sh` on 16 December**
+— until then the recommendation had never reached the job scripts and every
+proof job ran without it (idea 54).
 
 ## Round 2: LDS combined with other ideas (D = 2, same 24 × 3 runs)
 

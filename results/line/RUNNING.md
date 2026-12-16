@@ -72,7 +72,7 @@ a 32 GB laptop with 8 cores runs 7–8.
 ```sh
 mkdir -p ~/c43d-ckpt
 echo 4 > ~/c43d-ckpt/slots      # the number from step 2; can be changed any time
-O="--pn-mb 1536 --tt-mb 768 --eps 2.0 --mobility --vcf-or 4 --vcf-sib"
+O="--pn-mb 1536 --tt-mb 768 --eps 2.0 --mobility --vcf-or 4 --vcf-sib"   # job.sh adds the rules and the discrepancy search
 for r in 5 6 7 8 a b c d e f; do echo "r$r 0fc3484b7$r $O" >> ~/c43d-ckpt/queue.txt; done
 results/line/resume.sh          # starts the scheduler (runs the queue) and the watcher (commits results)
 ```
