@@ -1,0 +1,10 @@
+# BMI2 on/off, i9-13900H, identical node counts in every pair.
+# proof regime (job configuration, seed 0):
+0fc3484b79a3           12047429 nodes   3.86 s (no bmi2)  1.85 s (bmi2)  2.09x
+0fc3484b777756c85ceb   17082333 nodes   5.54 s (no bmi2)  2.60 s (bmi2)  2.13x
+# endgame benchmark, 1000 positions per difficulty, fastest configuration:
+# difficulty nodes  s(no bmi2)  s(bmi2)  speedup  ns/node no-bmi2 -> bmi2
+34  30515854  11.237  5.676  1.98x  368.2 -> 186.0
+33  38453283  14.289  7.152  2.00x  371.6 -> 186.0
+32  89318101  32.575 16.386  1.99x  364.7 -> 183.5
+31 185837213  68.690 34.168  2.01x  369.6 -> 183.9

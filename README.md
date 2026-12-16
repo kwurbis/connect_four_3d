@@ -77,30 +77,35 @@ Parallel search: ABDADA with a shared table, 4 threads 3.3x faster on the
 hard suite.
 
 **Benchmark, December 16** (1000 positions per difficulty, i9-13900H,
-single thread; the three configurations ran concurrently, so their times
-share the same load; raw data in
-[`ideas/19-forcing-sequences/bench-config.txt`](ideas/19-forcing-sequences/bench-config.txt)).
-X-win counts are identical in all three at every difficulty, so the results
-are unchanged.
+single thread; the configurations ran concurrently, so their times share the
+same load; raw data in
+[`ideas/19-forcing-sequences/bench-config.txt`](ideas/19-forcing-sequences/bench-config.txt)
+and [`ideas/56-bmi2/`](ideas/56-bmi2/)). X-win counts are identical in every
+column at every difficulty, so the results are unchanged.
 
-| difficulty | Romen's configuration | all rules + tempo table | + forcing sequences and ordering |
+| difficulty | Romen's configuration | all rules + tempo table | + forcing sequences |
 |---|---|---|---|
-| 34 | 139.6 M nodes, 16.1 s | 39.0 M, 12.4 s | **30.5 M, 11.1 s** |
-| 33 | 213.6 M, 25.0 s | 52.4 M, 16.5 s | **38.5 M, 14.1 s** |
-| 32 | 503.8 M, 58.9 s | 123.9 M, 39.9 s | **89.3 M, 33.5 s** |
-| 31 | 906.4 M, 106.9 s | 252.8 M, 82.6 s | **185.8 M, 71.1 s** |
-| 30 | 1885.3 M, 214.5 s | 456.2 M, 145.8 s | **342.4 M, 128.9 s** |
-| all | 3648.7 M, 421.4 s | 924.3 M (3.95x), 297.2 s (1.42x) | **686.5 M (5.31x), 258.7 s (1.63x)** |
-| time per node | 114–118 ns | 315–327 ns | 364–383 ns |
+| 34 | 139.6 M nodes, 16.2 s | 39.0 M, 5.6 s | **31.0 M, 5.3 s** |
+| 33 | 213.6 M, 25.1 s | 52.4 M, 7.6 s | **40.3 M, 6.9 s** |
+| 32 | 503.8 M, 59.4 s | 123.9 M, 17.6 s | **95.9 M, 16.5 s** |
+| 31 | 906.4 M, 104.6 s | 252.8 M, 36.1 s | **196.0 M, 33.7 s** |
+| 30 | 1885.3 M, 212.6 s | 456.2 M, 64.9 s | **353.5 M, 60.6 s** |
+| all | 3648.7 M, 417.9 s | 924.3 M (3.95x), 131.8 s (3.17x) | **716.7 M (5.09x), 123.0 s (3.40x)** |
+| time per node | 113–118 ns | 142–145 ns | 170–172 ns |
 
-The third column adds `--vcf-or 4 --vcf-sib` (idea 19, which the proof jobs
-already use but which was never part of this table), `--twothreats`, and
-`--dist-order 4 --narrow 4` (ideas 51 and 48). **5.3x fewer nodes and 1.6x
-less time than Romen's configuration**, against 4.0x and 1.4x for the
-configuration documented above. Note that the time advantage is smaller here
-than in the October measurement below: Romen's configuration uses small
-tables and runs at 114 ns per node on this CPU, so the node saving buys less
-time than it did on the machine measured in October.
+The third column adds `--twothreats --vcf-or 4 --vcf-sib` (idea 19), which
+the proof jobs already use but which was never part of this table:
+**5.1x fewer nodes and 3.4x less time than Romen's configuration.**
+
+Adding the ordering terms `--dist-order 4 --narrow 4` (ideas 51 and 48) takes
+the nodes further down to 686.5 M (5.31x) but the time back up to 130.6 s,
+because they cost about a third more per node — they pay in the proof regime,
+not here (idea 54).
+
+These numbers require a build **with** BMI2. A build carrying
+`-C target-feature=-bmi2` (correct only on AMD Zen 1 / Zen 2) runs the table
+version of the column key and is 2x slower with identical node counts; the
+binary now warns about this at startup (idea 56).
 
 **October 18 measurement (same binary, different machine, 300 and 100
 positions, measured while four proof jobs used the other cores):**

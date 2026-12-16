@@ -45,7 +45,25 @@ impl Args {
     }
 }
 
+/// The column key uses `pdep`/`pext` when the build has BMI2 and a lookup
+/// table otherwise, which costs about 2x in total run time. The table build is
+/// only wanted on Zen 1 / Zen 2, where those instructions are microcoded; on
+/// every other CPU that reports BMI2 it is a mistake worth shouting about,
+/// because the node counts are identical and nothing else shows it.
+fn warn_if_bmi2_disabled() {
+    #[cfg(target_arch = "x86_64")]
+    if !cfg!(target_feature = "bmi2") && std::arch::is_x86_feature_detected!("bmi2") && std::env::var_os("C43D_NO_BMI2_WARN").is_none() {
+        eprintln!(
+            "warning: this CPU has BMI2 but the binary was built without it, which is about 2x slower.\n\
+             \x20        Rebuild with `cargo build --release` (no `-C target-feature=-bmi2`).\n\
+             \x20        Keep the no-BMI2 build only on Zen 1 / Zen 2 (Ryzen 1000-3000), where\n\
+             \x20        pdep/pext are microcoded; set C43D_NO_BMI2_WARN=1 to silence this."
+        );
+    }
+}
+
 fn main() {
+    warn_if_bmi2_disabled();
     let (cmd, a) = parse_args();
     match cmd.as_str() {
         "gen" => generate(&a),

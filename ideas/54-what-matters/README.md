@@ -34,7 +34,7 @@ column: 24 positions, geo mean of nodes relative to the job configuration
 | limited discrepancy `--rule-first 8 --rule-disc 2 --rule-ddepth 3` | 45 | n/a (needs df-pn) | **0.75** geo, 0.62 total | the only reordering-adjacent change that moves a total |
 | `--narrow` (4 on the benchmark, 2 in proofs) | 48 | 0.948 | 0.93 geo, 1.40 total | real ~5 %, invisible in proofs |
 | `--dist-order 4` | 51 | 0.958 | 0.92 geo, 1.06 total | real ~5 %, invisible in proofs |
-| both ordering terms | 48+51 | **0.931** | — | nearly multiplicative |
+| both ordering terms | 48+51 | **0.931** nodes, 0.99 time | — | nearly multiplicative in nodes, neutral in time |
 | `--twothreats` | — | 0.979 | in the job config | small |
 | `--etc 64` | — | 0.771 nodes, **1.81 time** | — | saves nodes, loses time |
 | `--vcf 4` (must-play) | 19 | 0.804 alone | 0.978 on top of `--vcf-or` | good alone, redundant with `--vcf-or` |
@@ -108,13 +108,20 @@ three seeds.
 
 ## Recommended configurations
 
-Benchmark, fastest known (5.31× fewer nodes and 1.63× less time than Romen's
-configuration over 5000 positions, identical results):
+Benchmark, fastest known in **time** (5.09× fewer nodes and 3.40× less time
+than Romen's configuration over 5000 positions, identical results):
 
 ```
 --pairing --oddthreat --oddthreat2 --xae --aftereven --table tempo \
-  --twothreats --vcf-or 4 --vcf-sib --dist-order 4 --narrow 4
+  --twothreats --vcf-or 4 --vcf-sib
 ```
+
+Adding `--dist-order 4 --narrow 4` reaches 5.31× in nodes but falls back to
+3.20× in time: on a BMI2 build the key is cheap enough that the extra
+ordering work (about a third more per node) outweighs the 4 % of nodes it
+saves. Those two belong in the proof regime, not here. **All of these
+require a build with BMI2** — see idea 56, where a flag meant for AMD Zen 1/2
+cost a factor of two on an Intel CPU.
 
 Proof jobs. Nothing measured in ideas 46–53 improved this — `--vcf-or 8`,
 `--vcf`, `--narrow`, `--dist-order`, `--windist`, `--def-block` and
@@ -157,7 +164,13 @@ new experiments did.
    (idea 53). Prefer ones that change which corridor is walked or how far the
    search may leave it.
 5. Before measuring anything new, check that the recommended configuration is
-   the one the scripts run. That check paid better here than any experiment.
+   the one the scripts run, and that the *build* is the recommended one. Those
+   two checks have now paid better than any experiment in this series: the
+   discrepancy search was missing from `job.sh` (0.62× the nodes) and the
+   build carried a flag for the wrong microarchitecture (2× the time,
+   idea 56).
+6. Report nodes and time separately. A change can be clearly good in nodes
+   and neutral in time, and which one matters depends on the regime.
 
 ## What is left
 

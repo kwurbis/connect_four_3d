@@ -5,3 +5,6 @@ ideas/28-family-tempo-rules/out/
 
 # editor swap files
 .*.sw[a-p]
+
+# third-party papers dropped into ideas/ for reading
+ideas/*.pdf
