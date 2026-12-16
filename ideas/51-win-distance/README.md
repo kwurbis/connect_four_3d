@@ -4,9 +4,10 @@
 of moves before it can be filled. Can the solver use that?
 
 **Short answer.** Not as a pruning rule — it fires, but only where the
-subtree is already finished. As a *move-ordering* weight it is worth a core:
-one run with distance-weighted ordering plus the normal run is faster than
-three racing seeds.
+subtree is already finished. Not as a proof number either — clearly worse. As
+a *move-ordering* weight it buys a better median but no better total, and its
+real value is that it is a near-independent portfolio member: one run with it
+plus the normal run is as fast as three racing seeds.
 
 | Portfolio (one run per core) | Cores | All 24: geo / total | 8 largest: geo / total |
 |---|---|---|---|
@@ -16,6 +17,7 @@ three racing seeds.
 | **seed 0 + distance order** | 2 | **0.50 / 0.64** | **0.49 / 0.65** |
 | seeds 0, 1, 2 | 3 | 0.49 / 0.61 | 0.48 / 0.62 |
 | seeds 0, 1 + distance order | 3 | 0.49 / 0.61 | 0.46 / 0.61 |
+| seeds 0–2 + distance order | 4 | 0.45 / 0.58 | 0.45 / 0.60 |
 
 Nodes until the first member finishes, relative to the mean LDS run (seeds
 0–2); 24 test positions of 12 stones, all runs with LDS
@@ -62,36 +64,59 @@ subtree below the leaf is a handful of nodes anyway. The parity term `2k−1`
 does not reach deeper either. The flag stays in for completeness; it is off
 by default.
 
-## As a move-ordering weight: worth a core
+## As a move-ordering weight: a better median, no better total
 
 `move_score` scores a move by the lines through it, weighted by how many of
 the mover's stones they already hold. It cannot see gravity: a line whose
-last cell sits 8 stones above the current height counts the same as one
-whose last cell is playable now. `--dist-order P` keeps the same base
-weights and scales each line by `256 / (16 + P·d)`, `d` its distance after
-the move; `P = 0` is exactly `move_score`.
+last cell sits 8 stones above the current height counts the same as one whose
+last cell is playable now. Two flags scale each line by `256 / (16 + P·d)`,
+`d` its distance after the move, leaving the base weights alone (`P = 0` is
+exactly `move_score`):
 
-| `P` | nodes vs `P = 0`: geo | total | better on |
+* `--dist-order P` in the depth-first probes (`src/solver.rs`),
+* `--pn-dist P` in df-pn's own ordering (`src/dfpn.rs`).
+
+24 positions × seeds 0–2, against the same run with the weight off:
+
+| Setting | Runs | Nodes: geo | Total | Better on | Total without its single worst run |
+|---|---|---|---|---|---|
+| `--dist-order 4` | 72 | 0.92 | 1.06 | 43 | — |
+| `--pn-dist 4` | 72 | 1.00 | 1.29 | 42 | 0.97 |
+| both | 72 | 0.91 | 1.10 | 48 | 0.97 |
+| both, seed 0 only | 24 | 0.90 | 0.83 | 16 | — |
+
+**The median improves by 8–10 %, the total does not.** Both totals are
+decided by one run out of 72: `--pn-dist 4` costs 3.8× on `…79ac` at seed 1,
+and both flags together cost 7.5× on `…7ed324dbb0` at seed 1. Drop that one
+run and either total reads 0.97. Nothing in the change controls the tail, and
+on seed 0 alone it looked like a 17 % total win — which it is not. Per-node
+cost is 2–3 % (measured sequentially on an idle machine; the ordering
+replaces `move_score`, which already walks the same lines).
+
+The parameter is not delicate and not informative either: at seed 0,
+`--pn-dist` with P = 2, 4, 8, 16 all give a total of 0.83–0.88, and
+`--dist-order` P = 2 and P = 4 correlate at **+0.88**, P = 4 and P = 8 at
+**+0.99**. They are one member, not four.
+
+Adding `--windist 16` on top changes nothing (0.904 / 0.825 against
+0.905 / 0.826), as the pruning section predicts.
+
+## As an initial proof number: clearly worse
+
+df-pn starts an attacker node at `pn = 1`. `--pn-init-dist W` starts it at
+`1 + W·(own plies the nearest line still needs − 1)`, so that a node whose
+nearest line is four of its own moves away does not look as easy to prove as
+one with a line next door.
+
+| | geo | total | better on |
 |---|---|---|---|
-| 2 | 0.93 | 1.08 | 15 of 24 |
-| 4 | 0.90 | 1.06 | 15 of 24 |
+| `--pn-init-dist 1` | 1.45 | 2.06 | 9 of 24 |
 
-Alone it is a wash: better on most positions, worse in total, because it
-loses badly on a few (`…7a9d23cb80a8` 2.9×, `…75119c02fd` 1.4×) while
-winning big on others (`…79ab` 0.36×, `…79a9` 0.39×, `…7d0c7095c0` 0.43×).
-Wall time per node is 2–3 % worse (measured sequentially on an idle machine;
-the ordering replaces `move_score`, which already walks the same lines).
-
-**Why it pays anyway.** Its wins are on *different* positions than a second
-seed's: the correlation of log(nodes / nodes at seed 0) between
-`--dist-order 4` and seed 1 is **+0.13**. Nearly independent members are
-what a race needs (idea 50), so `seed 0 + dist-order 4` on two cores beats
-`seeds 0, 1` on two cores on every measure, and nearly matches three seeds
-on three cores.
-
-`P = 2` and `P = 4` correlate at **+0.88** with each other, so they are the
-same member: running both (3 cores, 0.50 / 0.63) is no better than one of
-them with seed 0 on 2 cores.
+This is the Simon–Kadane distinction that idea 45 already ran into: **the
+distance says which move to try first, not how hard the node is.** The
+attacker's winning plan usually starts with a quiet build-up move whose
+nearest line is far away; inflating its proof number steers df-pn into
+shallow tactical shots that do not work.
 
 ## What this says about portfolios
 
@@ -111,15 +136,26 @@ heuristic makes an equally good run that differs for a reason.
 ## Files
 
 * `run.sh`: one run (label, seed, position, extra flags).
-* `results.txt`: 72 runs, `P = 0, 2, 4` at seed 0.
-* `race.py`: the portfolio table and the correlations (reads `results.txt`
-  and the seed references in `ideas/45-limited-discrepancy/results.txt`).
+* `results.txt`: 480 runs (`d` = `--dist-order`, `pn` = `--pn-dist`,
+  `both` = both, `pi` = `--pn-init-dist`, `pnb` = both + `--windist 16`).
+* `race2.py`: the portfolio table and the correlations.
+* `an.py`: the per-setting table. `tail.py`: the heavy-tail runs.
+
+## Why this is not a tuning failure
+
+The same signature — better median, total decided by one run of 72 — showed
+up in idea 48 (`--narrow 2`: 0.93 geo, 1.40 total, 0.69 without its worst
+run). Idea 52 collects all seven ordering refinements of ideas 44–51 and the
+cost distribution behind them: 7 of 72 baseline runs hold 53 % of all nodes,
+so a 10 % median gain cannot move the total either way.
 
 ## Caveats
 
 * 24 positions of 12 stones, 10⁵–3·10⁸ nodes; the open replies are ~10⁴×
-  larger. `P` was picked on the same 24 positions, but `P = 2` and `P = 4`
+  larger. `P` was picked on the same 24 positions, but all values of `P`
   behave alike, so the choice is not delicate.
+* The portfolio rows are node counts, not time: a distance member costs 2–3 %
+  more per node, and a race costs one core per member.
 * All portfolio rows are measured on one machine (20-thread i9-13900H). Node
   counts are machine-independent: seeds 0, 1 and 2 each reproduce the
   container references of idea 45 on all 24 positions exactly.
