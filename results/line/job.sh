@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # job.sh NAME POSITION [extra df-pn options]: runs (or resumes) one df-pn
 # proof with a checkpoint in $CKPT/NAME; output appended to
 # $CKPT/logs/NAME.txt (outside the repository; the watcher copies it into

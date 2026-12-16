@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Keeps N checkpointed df-pn jobs running: starts the next entry of
 # $CKPT/queue.txt (name position options) whenever a slot is free.
 # N is read from $CKPT/slots on every round (default 4), so it can be changed

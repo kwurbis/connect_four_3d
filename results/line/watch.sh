@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Commit finished df-pn results of the line runs as soon as they appear
 # (set C43D_NO_PUSH=1 to commit without pushing).
 source "$(dirname "$0")/env.sh"

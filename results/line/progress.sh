@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # progress.sh: one line per unfinished job: probe nodes, root pn/dn, and from
 # the report line "replies won/lost/all" (runs started after 2026-12-05):
 # the root X move with the most O replies already won, and how many root X
