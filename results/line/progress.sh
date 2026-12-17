@@ -9,6 +9,8 @@
 # to the root, so they can stay the same for hours.
 # Appended to $CKPT/progress.log.
 source "$(dirname "$0")/env.sh"
+# printf %e must use a dot: a German or French locale would print "4,7e+08"
+export LC_NUMERIC=C
 now=$(date -u +%FT%H:%M)
 for f in "$CKPT"/logs/*.txt; do
   n=$(basename "$f" .txt)
