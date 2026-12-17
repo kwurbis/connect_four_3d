@@ -78,9 +78,26 @@ not a memory-for-speed trade.)
 ```sh
 mkdir -p ~/c43d-ckpt
 echo 4 > ~/c43d-ckpt/slots      # the number from step 2; can be changed any time
+cargo build --release --example rootorder   # for the root-split members
+results/line/queue10.sh                     # check the plan it prints
+results/line/queue10.sh --write             # append it to the queue
+results/line/resume.sh          # starts the scheduler (runs the queue) and the watcher (commits results)
+```
+
+`queue10.sh` writes all ten open replies followed by root-split members for
+the four known-hard ones (`75`–`78`), in that order: with fewer slots than
+jobs the finish time is set by the longest job, so the hard replies start
+first and the split members only start once slots free up. The scheduler
+stops a split member as soon as its parent is decided. The flags it writes
+are exactly those measured in ideas 19, 43 and 56 — **leave `--eps 2.0
+--mobility --vcf-or 4 --vcf-sib` in**, a queue line without them costs a
+factor of 24 on a test position and nothing warns about it.
+
+To queue the replies by hand instead:
+
+```sh
 O="--pn-mb 512 --tt-mb 64 --eps 2.0 --mobility --vcf-or 4 --vcf-sib"   # job.sh adds the rules and the discrepancy search
 for r in 5 6 7 8 a b c d e f; do echo "r$r 0fc3484b7$r $O" >> ~/c43d-ckpt/queue.txt; done
-results/line/resume.sh          # starts the scheduler (runs the queue) and the watcher (commits results)
 ```
 
 With more cores than open replies, queue root-split members after the main
